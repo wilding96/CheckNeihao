@@ -1,4 +1,4 @@
-<template>
+﻿<template>
     <view class="gq-container">
         <view class="result-area animate-fade">
             <!-- 顶部冷淡标签 -->
@@ -12,6 +12,38 @@
                 <text class="rs-score-num">{{ displayScore }}</text>
                 <text class="rs-score-unit">%</text>
                 <text class="rs-score-label">{{ scoreLabel }}</text>
+            </view>
+
+                        <!-- ★ 内耗释放器 — 长按蓄力 -->
+            <view
+                v-if="hasPickedAnyA && clearingPhase === 'idle'"
+                class="fw-zone"
+            >
+                <view
+                    class="fw-card"
+                    :class="{
+                        'fw-stage-1': firewallPressing && firewallStage === 1,
+                        'fw-stage-2': firewallPressing && firewallStage === 2,
+                        'fw-stage-3': firewallPressing && firewallStage === 3,
+                    }"
+                    @touchstart.prevent="onFirewallTouchStart"
+                    @touchmove.prevent
+                    @touchend.prevent="onFirewallTouchEnd"
+                    @touchcancel.prevent="onFirewallTouchEnd"
+                >
+                    <view class="fw-dots">
+                        <view class="fw-dot" :class="{ 'is-lit': firewallStage >= 1 }"></view>
+                        <view class="fw-dot" :class="{ 'is-lit': firewallStage >= 2 }"></view>
+                        <view class="fw-dot" :class="{ 'is-lit': firewallStage >= 3 }"></view>
+                    </view>
+                    <text class="fw-label">{{ fwLabelText }}</text>
+                    <view class="fw-track">
+                        <view
+                            class="fw-track-bar"
+                            :class="'fw-bar-s' + firewallStage"
+                        ></view>
+                    </view>
+                </view>
             </view>
 
             <!-- 判词卡片 -->
@@ -33,35 +65,7 @@
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
             </view>
 
-            <!-- 防火墙交互区 -->
-            <view
-                v-if="hasPickedAnyA && clearingPhase === 'idle'"
-                class="fw-zone"
-            >
-                <view
-                    class="fw-card"
-                    :class="{
-                        'fw-stage-1': firewallPressing && firewallStage === 1,
-                        'fw-stage-2': firewallPressing && firewallStage === 2,
-                        'fw-stage-3': firewallPressing && firewallStage === 3,
-                    }"
-                    @touchstart.prevent="onFirewallTouchStart"
-                    @touchmove.prevent
-                    @touchend.prevent="onFirewallTouchEnd"
-                    @touchcancel.prevent="onFirewallTouchEnd"
-                >
-                    <text class="fw-label">内耗释放器 · 长按清空 ↓</text>
-                    <view class="fw-track">
-                        <view
-                            class="fw-track-bar"
-                            :class="'fw-bar-s' + firewallStage"
-                        ></view>
-                    </view>
-                    <text class="fw-prompt">{{ fwStageText }}</text>
-                </view>
-            </view>
-
-            <!-- 治愈文本区 -->
+            <!-- 治愈文本区 — 完结撒花 -->
             <view
                 v-if="clearingPhase === 'healing'"
                 class="rs-healing"
@@ -69,34 +73,28 @@
                 @touchmove.stop.prevent
                 @touchend.stop.prevent
             >
-                <view class="rs-healing-emojis">
-                    <text class="emoji e-1">🎉</text>
-                    <text class="emoji e-2">🎊</text>
-                    <text class="emoji e-3">✨</text>
-                    <text class="emoji e-4">💥</text>
-                    <text class="emoji e-5">🎈</text>
-                    <text class="emoji e-6">🌟</text>
-                    <text class="emoji e-7">🎆</text>
-                    <text class="emoji e-8">🦄</text>
-                    <text class="emoji e-9">🔥</text>
-                    <text class="emoji e-10">💫</text>
-                    <text class="emoji e-11">🍀</text>
-                    <text class="emoji e-12">🌻</text>
-                    <text class="emoji e-13">🕊️</text>
-                    <text class="emoji e-14">🎶</text>
-                    <text class="emoji e-15">🍃</text>
-                    <text class="emoji e-16">⭐</text>
-                    <text class="emoji e-17">💖</text>
-                    <text class="emoji e-18">🌈</text>
+                <view class="confetti-layer">
+                    <text class="confetti-p p-1">🎉</text>
+                    <text class="confetti-p p-2">✨</text>
+                    <text class="confetti-p p-3">🌸</text>
+                    <text class="confetti-p p-4">🎊</text>
+                    <text class="confetti-p p-5">💫</text>
+                    <text class="confetti-p p-6">🌟</text>
+                    <text class="confetti-p p-7">🎀</text>
+                    <text class="confetti-p p-8">🎈</text>
+                    <text class="confetti-p p-9">🌺</text>
+                    <text class="confetti-p p-10">🕊</text>
+                    <text class="confetti-p p-11">🌼</text>
+                    <text class="confetti-p p-12">✨</text>
+                    <text class="confetti-p p-13">🎉</text>
+                    <text class="confetti-p p-14">🌸</text>
+                    <text class="confetti-p p-15">🎊</text>
+                    <text class="confetti-p p-16">💫</text>
                 </view>
                 <text class="rs-healing-text">{{ healingText }}</text>
                 <view class="rs-healing-divider"></view>
-                <text class="rs-healing-hint"
-                    >长按保存平静 · 截图分享给同样需要喘口气的朋友</text
-                >
-            </view>
-
-            <!-- 底部操作 -->
+                <text class="rs-healing-hint">长按保存 · 截图分享给朋友</text>
+            </view><!-- 底部操作 -->
             <view class="rs-footer">
                 <view class="rs-btn rs-btn-back" @click="backToHome"
                     >← 重新选择场景</view
@@ -133,7 +131,6 @@ const totalScore = ref(0);
 
 const firewallPressing = ref(false);
 const firewallDone = ref(false);
-const firewallBonus = ref(0);
 const firewallStage = ref(0);
 const firewallTimer = ref<ReturnType<typeof setTimeout> | null>(null);
 const stage1Timer = ref<ReturnType<typeof setTimeout> | null>(null);
@@ -152,7 +149,6 @@ onLoad(() => {
     }
 
     // 重置防火墙状态
-    firewallBonus.value = 0;
     firewallDone.value = false;
     firewallPressing.value = false;
     firewallStage.value = 0;
@@ -174,20 +170,19 @@ const sceneScore = computed(() => {
 });
 
 const displayScore = computed(() => {
-    if (firewallDone.value)
-        return Math.min(sceneScore.value + firewallBonus.value, 100);
+    if (firewallDone.value) return 0;
     return sceneScore.value;
 });
 
 const scoreMoodClass = computed(() => {
-    const s = sceneScore.value;
+    const s = displayScore.value;
     if (s <= 33) return "score-faded";
     if (s <= 66) return "score-neon";
     return "score-fever";
 });
 
 const scoreLabel = computed(() => {
-    const s = sceneScore.value;
+    const s = displayScore.value;
     if (s <= 33) return "内耗 · 低";
     if (s <= 66) return "内耗 · 中";
     return "内耗 · 高";
@@ -222,12 +217,18 @@ const healingText = computed(() => {
 
 const fwStageText = computed(() => {
     if (!firewallPressing.value && firewallStage.value === 0)
-        return "🔥 按住释放 · 一键清空内耗存量";
-    if (firewallStage.value === 1) return "[   ] 扫描高能耗进程中…";
-    if (firewallStage.value === 2) return "[>  ] 定位过度负责模块…";
-    return "[>>] 即将强制终止 — 保持按压 即将释放!";
+        return "☁ 长按释放紧绷的思绪";
+    if (firewallStage.value === 1) return "○ 扫描思绪气泡中...";
+    if (firewallStage.value === 2) return "◎ 释放紧绷神经...";
+    return "● 即将清空 · 保持按压!";
 });
 
+const fwLabelText = computed(() => {
+    if (!firewallPressing.value) return "✦ 内耗释放器";
+    if (firewallStage.value === 1) return "✦ 蓄力中 · 一阶";
+    if (firewallStage.value === 2) return "✦ 蓄力中 · 二阶";
+    return "✦ 即将爆发!";
+});
 // ===== 导航 =====
 const backToHome = () => {
     uni.reLaunch({ url: "/pages/home/index" });
@@ -256,7 +257,6 @@ const onFirewallTouchStart = () => {
         firewallPressing.value = false;
         firewallStage.value = 0;
         firewallDone.value = true;
-        firewallBonus.value = 15 + Math.floor(Math.random() * 11);
         clearingPhase.value = "shattering";
         setTimeout(() => {
             clearingPhase.value = "healing";
@@ -443,164 +443,212 @@ page {
     100% { opacity: 0; filter: blur(12rpx); transform: translateY(16rpx) scale(0.94); }
 }
 
-/* 防火墙 */
+/* ★ 内耗释放器 — 长按蓄力 */
 .fw-zone {
     margin-bottom: 28rpx;
 }
 .fw-card {
-    background: linear-gradient(135deg, #ffffff 0%, #fdf5f3 50%, #fff 100%);
-    border: 2rpx solid #cc4b37;
-    padding: 32rpx 36rpx 28rpx;
+    background: #ffffff;
+    border: 2rpx solid #1a1a1a;
+    padding: 28rpx 36rpx;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
     position: relative;
     overflow: hidden;
-    box-shadow: 4rpx 4rpx 0 #cc4b37, 0 0 0 0 rgba(204, 75, 55, 0);
-    animation: fwIdleGlow 2.4s ease-in-out infinite;
+    transition: background 0.2s;
 }
-@keyframes fwIdleGlow {
-    0%, 100% { box-shadow: 4rpx 4rpx 0 #cc4b37, 0 0 0 0 rgba(204, 75, 55, 0); }
-    50% { box-shadow: 4rpx 4rpx 0 #cc4b37, 0 0 28rpx 8rpx rgba(204, 75, 55, 0.18); }
+.fw-card:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
 }
+
+/* Charge dots — game-style stage indicator */
+.fw-dots {
+    display: flex;
+    gap: 10rpx;
+    margin-bottom: 18rpx;
+    justify-content: center;
+}
+.fw-dot {
+    width: 14rpx;
+    height: 14rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #f9f8f6;
+    transition: all 0.35s ease;
+    flex-shrink: 0;
+}
+.fw-dot.is-lit { background: #1a1a1a; }
+
+/* Stage-specific dot animations */
+.fw-stage-1 .fw-dot.d2 { }
+.fw-stage-1 .fw-dot.d3 { }
+
+.fw-stage-2 .fw-dot.is-lit { }
+
+.fw-stage-3 .fw-dot.is-lit {
+    animation: dotPulse 0.5s ease infinite alternate;
+}
+@keyframes dotPulse {
+    from { opacity: 0.6; transform: scale(0.8); }
+    to { opacity: 1; transform: scale(1.1); }
+}
+
 .fw-label {
     font-size: 26rpx;
     font-weight: 900;
-    color: #cc4b37;
-    letter-spacing: 6rpx;
+    color: #1a1a1a;
+    letter-spacing: 4rpx;
     display: block;
-    margin-bottom: 16rpx;
+    margin-bottom: 20rpx;
     text-align: center;
 }
+.fw-stage-1 .fw-label { letter-spacing: 6rpx; }
+.fw-stage-2 .fw-label { letter-spacing: 8rpx; }
+.fw-stage-3 .fw-label {
+    letter-spacing: 10rpx;
+    animation: labelBreathe 0.6s ease infinite alternate;
+}
+@keyframes labelBreathe {
+    from { opacity: 0.7; }
+    to { opacity: 1; }
+}
+
+/* Progress track */
 .fw-track {
-    height: 22rpx;
-    background: #f0e8e6;
-    margin-bottom: 16rpx;
-    border: 1rpx solid #d4c8c4;
+    height: 16rpx;
+    background: #f0efea;
+    border: 2rpx solid #1a1a1a;
+    overflow: hidden;
 }
 .fw-track-bar {
     height: 100%;
     width: 100%;
-    background: linear-gradient(90deg, #ff6b5b, #cc4b37);
-    transition: transform 0.25s ease;
+    background: #1a1a1a;
+    transform-origin: right center;
+    transition: none;
 }
-.fw-stage-1 { border-color: #cc4b37; }
+/* Stage 1 — smooth drain */
+.fw-stage-1 {
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+}
 .fw-stage-1 .fw-track-bar {
-    animation: fwShrink1 0.7s ease forwards;
+    animation: barDrain1 0.7s ease forwards;
 }
-@keyframes fwShrink1 {
+@keyframes barDrain1 {
     from { transform: scaleX(1); }
     to { transform: scaleX(0.7); }
 }
-.fw-stage-2 { border-color: #cc4b37; }
+
+/* Stage 2 — faster drain + card shift */
+.fw-stage-2 {
+    background: #f5f4f0;
+}
 .fw-stage-2 .fw-track-bar {
-    animation: fwShrink2 0.35s ease forwards;
+    animation: barDrain2 0.35s ease forwards;
     transform: scaleX(0.7);
 }
-@keyframes fwShrink2 {
+@keyframes barDrain2 {
     from { transform: scaleX(0.7); }
-    to { transform: scaleX(0.45); }
-}
-.fw-stage-3 {
-    border-color: #a83122;
-    animation: fwPulse 0.5s ease infinite alternate;
-}
-@keyframes fwPulse {
-    from { opacity: 1; }
-    to { opacity: 0.75; }
-}
-.fw-stage-3 .fw-track-bar {
-    background: #a83122;
-    transform: scaleX(0.3);
-}
-.fw-prompt {
-    font-size: 22rpx;
-    color: #999;
-    text-align: center;
-    display: block;
-    font-family: "Courier New", "Menlo", "Consolas", monospace;
-    letter-spacing: 1rpx;
-    transition: color 0.2s;
-}
-.fw-stage-1 .fw-prompt { color: #aa6b5b; }
-.fw-stage-2 .fw-prompt { color: #cc4b37; }
-.fw-stage-3 .fw-prompt {
-    color: #a83122;
-    animation: promptBlink 0.4s ease infinite alternate;
-}
-@keyframes promptBlink {
-    from { opacity: 1; }
-    to { opacity: 0.35; }
+    to { transform: scaleX(0.4); }
 }
 
-/* 治愈文本区 */
+/* Stage 3 — intense, pulsing */
+.fw-stage-3 {
+    background: #1a1a1a;
+    animation: cardQuake 0.5s ease infinite alternate;
+}
+@keyframes cardQuake {
+    from { transform: translate(0, 0); box-shadow: 6rpx 6rpx 0 #1a1a1a; }
+    to { transform: translate(1rpx, 1rpx); box-shadow: 4rpx 4rpx 0 #1a1a1a; }
+}
+.fw-stage-3 .fw-label { color: #f9f8f6; }
+.fw-stage-3 .fw-dot { border-color: #f9f8f6; }
+.fw-stage-3 .fw-dot.is-lit { background: #f9f8f6; }
+.fw-stage-3 .fw-track {
+    background: #333;
+    border-color: #f9f8f6;
+}
+.fw-stage-3 .fw-track-bar {
+    background: #f9f8f6;
+    animation: barDrain3 0.4s ease forwards;
+    transform: scaleX(0.4);
+}
+@keyframes barDrain3 {
+    from { transform: scaleX(0.4); }
+    to { transform: scaleX(0.1); }
+}/* 治愈文本区 — 完结撒花 */
 .rs-healing {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 60rpx 40rpx 60rpx;
+    padding: 80rpx 40rpx 60rpx;
     animation: healFadeIn 0.8s ease 0.1s both;
     position: relative;
     overflow: visible;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    margin-bottom: 36rpx;
+    background: #ffffff;
 }
 @keyframes healFadeIn {
     from { opacity: 0; transform: translateY(24rpx); }
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* emoji 爆裂 */
-.rs-healing-emojis {
+/* Confetti burst — 完结撒花 */
+.confetti-layer {
     position: absolute;
-    top: 30rpx;
+    top: 0;
     left: 50%;
     width: 0;
     height: 0;
     pointer-events: none;
-    z-index: 2;
+    z-index: 5;
 }
-.emoji {
+.confetti-p {
     position: absolute;
     opacity: 0;
+    z-index: 5;
 }
-.e-1 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0s; font-size: 72rpx; left: -10rpx; --dx: 0rpx; --dy: -260rpx; }
-.e-2 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.04s; font-size: 60rpx; left: -50rpx; --dx: -80rpx; --dy: -210rpx; }
-.e-3 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.08s; font-size: 68rpx; left: 40rpx; --dx: 80rpx; --dy: -230rpx; }
-.e-4 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.03s; font-size: 80rpx; left: 80rpx; --dx: 160rpx; --dy: -150rpx; }
-.e-5 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.07s; font-size: 56rpx; left: 120rpx; --dx: 220rpx; --dy: -60rpx; }
-.e-6 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.05s; font-size: 64rpx; left: -80rpx; --dx: -180rpx; --dy: -170rpx; }
-.e-7 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.1s; font-size: 58rpx; left: -120rpx; --dx: -210rpx; --dy: -80rpx; }
-.e-8 { animation: emojiBlast1 1.6s cubic-bezier(0, 0.7, 0.2, 1) forwards; animation-delay: 0.02s; font-size: 76rpx; left: -30rpx; --dx: -50rpx; --dy: -280rpx; }
-.e-9 { animation: emojiBlast2 1.6s cubic-bezier(0.1, 0.6, 0.2, 1) forwards; animation-delay: 0.25s; font-size: 52rpx; left: 60rpx; --dx: 150rpx; --dy: -30rpx; }
-.e-10 { animation: emojiBlast2 1.6s cubic-bezier(0.1, 0.6, 0.2, 1) forwards; animation-delay: 0.28s; font-size: 48rpx; left: -70rpx; --dx: -160rpx; --dy: 40rpx; }
-.e-11 { animation: emojiBlast2 1.6s cubic-bezier(0.1, 0.6, 0.2, 1) forwards; animation-delay: 0.22s; font-size: 56rpx; left: 10rpx; --dx: 30rpx; --dy: 220rpx; }
-.e-12 { animation: emojiBlast2 1.6s cubic-bezier(0.1, 0.6, 0.2, 1) forwards; animation-delay: 0.32s; font-size: 50rpx; left: 130rpx; --dx: 200rpx; --dy: 60rpx; }
-.e-13 { animation: emojiBlast2 1.6s cubic-bezier(0.1, 0.6, 0.2, 1) forwards; animation-delay: 0.26s; font-size: 54rpx; left: -130rpx; --dx: -220rpx; --dy: 0rpx; }
-.e-14 { animation: emojiBlast3 2s cubic-bezier(0.2, 0.5, 0.3, 0.9) forwards; animation-delay: 0.52s; font-size: 44rpx; left: 30rpx; --dx: 110rpx; --dy: 200rpx; }
-.e-15 { animation: emojiBlast3 2s cubic-bezier(0.2, 0.5, 0.3, 0.9) forwards; animation-delay: 0.58s; font-size: 40rpx; left: -40rpx; --dx: -120rpx; --dy: 170rpx; }
-.e-16 { animation: emojiBlast3 2s cubic-bezier(0.2, 0.5, 0.3, 0.9) forwards; animation-delay: 0.5s; font-size: 48rpx; left: 100rpx; --dx: 150rpx; --dy: 150rpx; }
-.e-17 { animation: emojiBlast3 2s cubic-bezier(0.2, 0.5, 0.3, 0.9) forwards; animation-delay: 0.62s; font-size: 38rpx; left: -100rpx; --dx: -150rpx; --dy: 130rpx; }
-.e-18 { animation: emojiBlast3 2s cubic-bezier(0.2, 0.5, 0.3, 0.9) forwards; animation-delay: 0.65s; font-size: 42rpx; left: 0rpx; --dx: 0rpx; --dy: -200rpx; }
+.p-1 { font-size: 44rpx; animation: bloomL 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0s; left: -10rpx; }
+.p-2 { font-size: 36rpx; animation: bloomR 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.06s; left: 10rpx; }
+.p-3 { font-size: 48rpx; animation: bloomC 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.1s; left: -5rpx; }
+.p-4 { font-size: 40rpx; animation: bloomL 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.12s; left: -20rpx; }
+.p-5 { font-size: 32rpx; animation: bloomR 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.18s; left: 25rpx; }
+.p-6 { font-size: 44rpx; animation: bloomC 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.04s; left: 0rpx; }
+.p-7 { font-size: 36rpx; animation: bloomL 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.2s; left: -30rpx; }
+.p-8 { font-size: 40rpx; animation: bloomR 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.08s; left: 35rpx; }
+.p-9 { font-size: 48rpx; animation: bloomC 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.15s; left: -15rpx; }
+.p-10 { font-size: 34rpx; animation: bloomL 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.25s; left: -40rpx; }
+.p-11 { font-size: 38rpx; animation: bloomR 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.16s; left: 45rpx; }
+.p-12 { font-size: 30rpx; animation: bloomC 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.22s; left: -8rpx; }
+.p-13 { font-size: 42rpx; animation: bloomL 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.28s; left: -50rpx; }
+.p-14 { font-size: 36rpx; animation: bloomR 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.3s; left: 55rpx; }
+.p-15 { font-size: 44rpx; animation: bloomC 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.14s; left: 5rpx; }
+.p-16 { font-size: 32rpx; animation: bloomL 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.26s; left: -25rpx; }
 
-@keyframes emojiBlast1 {
+@keyframes bloomL {
     0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0deg); }
-    12% { opacity: 1; transform: translate(0, 0) scale(2.5) rotate(20deg); }
-    28% { opacity: 1; transform: translate(0, 0) scale(1.6) rotate(80deg); }
-    45% { opacity: 1; transform: translate(calc(var(--dx) * 0.35), calc(var(--dy) * 0.35)) scale(1.8) rotate(220deg); }
-    70% { opacity: 0.8; transform: translate(calc(var(--dx) * 0.75), calc(var(--dy) * 0.75)) scale(1.1) rotate(400deg); }
-    90% { opacity: 0.35; transform: translate(calc(var(--dx) * 0.95), calc(var(--dy) * 0.95)) scale(0.5) rotate(520deg); }
-    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.15) rotate(580deg); }
+    8% { opacity: 1; transform: translate(-20rpx, -40rpx) scale(1.8) rotate(30deg); }
+    25% { opacity: 1; transform: translate(-60rpx, -120rpx) scale(1.4) rotate(140deg); }
+    50% { opacity: 0.85; transform: translate(-120rpx, -220rpx) scale(1) rotate(300deg); }
+    75% { opacity: 0.5; transform: translate(-180rpx, -300rpx) scale(0.6) rotate(440deg); }
+    100% { opacity: 0; transform: translate(-240rpx, -360rpx) scale(0.1) rotate(580deg); }
 }
-@keyframes emojiBlast2 {
-    0% { opacity: 0; transform: translate(0, 0) scale(0.1) rotate(-30deg); }
-    18% { opacity: 1; transform: translate(calc(var(--dx) * 0.15), calc(var(--dy) * 0.15)) scale(2) rotate(60deg); }
-    45% { opacity: 1; transform: translate(calc(var(--dx) * 0.55), calc(var(--dy) * 0.55)) scale(1.5) rotate(260deg); }
-    75% { opacity: 0.6; transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.85)) scale(0.7) rotate(420deg); }
-    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.1) rotate(520deg); }
+@keyframes bloomR {
+    0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0deg); }
+    8% { opacity: 1; transform: translate(20rpx, -40rpx) scale(1.8) rotate(-30deg); }
+    25% { opacity: 1; transform: translate(60rpx, -120rpx) scale(1.4) rotate(-140deg); }
+    50% { opacity: 0.85; transform: translate(120rpx, -220rpx) scale(1) rotate(-300deg); }
+    75% { opacity: 0.5; transform: translate(180rpx, -300rpx) scale(0.6) rotate(-440deg); }
+    100% { opacity: 0; transform: translate(240rpx, -360rpx) scale(0.1) rotate(-580deg); }
 }
-@keyframes emojiBlast3 {
-    0% { opacity: 0; transform: translate(0, 20rpx) scale(0); }
-    10% { opacity: 1; transform: translate(calc(var(--dx) * 0.05), calc(var(--dy) * 0.05)) scale(1.5); }
-    30% { opacity: 0.95; transform: translate(calc(var(--dx) * 0.3), calc(var(--dy) * 0.3)) scale(1.2) rotate(50deg); }
-    55% { opacity: 0.7; transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.6)) scale(0.9) rotate(140deg); }
-    80% { opacity: 0.35; transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.85)) scale(0.5) rotate(200deg); }
-    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.1) rotate(260deg); }
+@keyframes bloomC {
+    0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0deg); }
+    8% { opacity: 1; transform: translate(0, -60rpx) scale(2) rotate(20deg); }
+    25% { opacity: 1; transform: translate(-10rpx, -160rpx) scale(1.5) rotate(100deg); }
+    50% { opacity: 0.85; transform: translate(-5rpx, -260rpx) scale(1) rotate(220deg); }
+    75% { opacity: 0.5; transform: translate(0, -340rpx) scale(0.5) rotate(360deg); }
+    100% { opacity: 0; transform: translate(-10rpx, -400rpx) scale(0.1) rotate(500deg); }
 }
 
 .rs-healing-text {
@@ -610,6 +658,8 @@ page {
     line-height: 2;
     text-align: center;
     white-space: pre-line;
+    position: relative;
+    z-index: 3;
 }
 .rs-healing-divider {
     width: 48rpx;
@@ -617,6 +667,8 @@ page {
     background: #1a1a1a;
     margin: 48rpx 0 28rpx;
     opacity: 0.12;
+    position: relative;
+    z-index: 3;
 }
 .rs-healing-hint {
     font-size: 20rpx;
@@ -624,8 +676,9 @@ page {
     font-weight: 500;
     text-align: center;
     letter-spacing: 1rpx;
+    position: relative;
+    z-index: 3;
 }
-
 /* 底部 */
 .rs-footer {
     display: flex;
@@ -664,3 +717,11 @@ page {
     to { opacity: 1; transform: translateY(0); }
 }
 </style>
+
+
+
+
+
+
+
+
