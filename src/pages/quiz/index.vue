@@ -1,0 +1,704 @@
+<template>
+    <view class="gq-container">
+        <view class="quiz-area animate-fade">
+            <!-- 顶部轻量栏 -->
+            <view class="qz-top-bar">
+                <text class="qz-back" @click="backToHome">← 返回</text>
+                <text class="qz-scene-tag">{{ currentSceneShort }}</text>
+                <text class="qz-progress"
+                    >{{ currentIndex + 1 }} / {{ currentQuestions.length }}</text
+                >
+            </view>
+
+            <!-- 轻量进度条 -->
+            <view class="qz-progress-line">
+                <view
+                    class="qz-progress-fill"
+                    :style="{ width: progressPercent + '%' }"
+                ></view>
+            </view>
+
+            <!-- 呼吸进度圆点 -->
+            <view class="qz-dots">
+                <view
+                    v-for="i in currentQuestions.length"
+                    :key="i"
+                    class="qz-dot"
+                    :class="[
+                        i - 1 < currentIndex ? 'dot-done' : '',
+                        i - 1 === currentIndex ? 'dot-current' : '',
+                        i - 1 > currentIndex ? 'dot-pending' : '',
+                    ]"
+                ></view>
+            </view>
+
+            <!-- 题干 + 选项 -->
+            <view
+                class="qz-block"
+                :class="{
+                    'slide-out': slideDir === 'left',
+                    'slide-in': slideDir === 'right',
+                }"
+            >
+                <!-- 题干区 -->
+                <view class="qz-question-zone">
+                    <text class="qz-deco-quote">"</text>
+                    <text class="qz-question-text">{{
+                        currentQuestion.title
+                    }}</text>
+                </view>
+
+                <!-- 选项卡片 -->
+                <view
+                    class="qz-options"
+                    :class="
+                        clickAttempt === 1 && currentTrick === 3
+                            ? 'trick-swap'
+                            : ''
+                    "
+                >
+                    <view
+                        v-for="(opt, idx) in currentQuestion.options"
+                        :key="opt.letter"
+                        class="qz-option"
+                        :class="[
+                            selectedOptionIndex === idx ? 'is-selected' : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 1
+                                ? 'trick-dangle'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 2
+                                ? 'trick-soul'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 4
+                                ? 'trick-loading'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 5
+                                ? 'trick-flick'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 6
+                                ? 'trick-dodge'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 7
+                                ? 'trick-shake'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick === 8
+                                ? 'trick-tremble'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick <= 2
+                                ? 'shadow-red'
+                                : '',
+                            idx === 0 && clickAttempt === 1 && currentTrick >= 5
+                                ? 'shadow-red'
+                                : '',
+                        ]"
+                        @click="onOptionClick(idx, opt)"
+                    >
+                        <text class="qz-opt-letter">{{ opt.letter }}</text>
+                        <text class="qz-opt-text">{{ opt.label }}</text>
+                    </view>
+                </view>
+
+                <!-- 情绪反馈条 -->
+                <view
+                    v-if="systemFeedback"
+                    class="qz-feedback"
+                    :class="feedbackEmotionClass"
+                >
+                    <view class="qz-fb-emotion-line"></view>
+                    <view class="qz-fb-body">
+                        <text class="qz-fb-text">{{ systemFeedback }}</text>
+                    </view>
+                </view>
+            </view>
+
+            <!-- 下一题按钮 -->
+            <view
+                v-if="showNextArrow"
+                class="qz-next-btn"
+                @click="goNextQuestion"
+            >
+                <text class="qz-next-text">{{
+                    isLastQuestion ? "查看诊断报告" : "下一题"
+                }}</text>
+                <text class="qz-next-arrow">→</text>
+            </view>
+        </view>
+    </view>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from "vue";
+import { onLoad, onBackPress } from "@dcloudio/uni-app";
+import sceneList from "@/data/questions.json";
+
+interface Option {
+    letter: string;
+    label: string;
+    score: number;
+    feedback: string;
+}
+
+interface Question {
+    title: string;
+    options: Option[];
+}
+
+interface Scene {
+    id: string;
+    short: string;
+    eyebrow: string;
+    name: string;
+    tagline: string;
+    questions: Question[];
+    verdicts: { high: string; mid: string; low: string };
+    healing: string;
+}
+
+// ===== 状态 =====
+const activeSceneId = ref("");
+const currentIndex = ref(0);
+const totalScore = ref(0);
+const systemFeedback = ref("");
+const selectedOptionIndex = ref<number | null>(null);
+const showNextArrow = ref(false);
+const slideDir = ref<string>("");
+const clickAttempt = ref(0);
+const currentTrick = ref(0);
+const trickHistory = ref<number[]>([]);
+const isLocked = ref(false);
+
+// 从路由参数获取场景 id
+onLoad((query) => {
+    if (query && query.sceneId) {
+        activeSceneId.value = query.sceneId as string;
+    } else {
+        uni.showToast({ title: "参数错误", icon: "none" });
+    }
+});
+
+// ===== 计算属性 =====
+const activeScene = computed(() =>
+    (sceneList as Scene[]).find((s) => s.id === activeSceneId.value),
+);
+const currentSceneShort = computed(() => activeScene.value?.short ?? "");
+const currentQuestions = computed(() => {
+    return activeScene.value?.questions ?? [];
+});
+const currentQuestion = computed(
+    () => currentQuestions.value[currentIndex.value],
+);
+const isLastQuestion = computed(
+    () => currentIndex.value >= currentQuestions.value.length - 1,
+);
+const progressPercent = computed(() => {
+    if (currentQuestions.value.length === 0) return 0;
+    return (currentIndex.value / currentQuestions.value.length) * 100;
+});
+
+const feedbackEmotionClass = computed(() => {
+    if (clickAttempt.value === 1) return "fb-fled";
+    if (selectedOptionIndex.value === null) return "";
+    return selectedOptionIndex.value === 0 ? "fb-high" : "fb-chill";
+});
+
+// ===== 导航 =====
+const backToHome = () => {
+    uni.navigateBack();
+};
+
+// 答题结束后跳转到结果页
+const goToResult = () => {
+    const data = {
+        sceneId: activeSceneId.value,
+        totalScore: totalScore.value,
+    };
+    uni.setStorageSync("quizResult", data);
+    uni.navigateTo({
+        url: "/pages/result/index",
+    });
+};
+
+// ===== 答题交互 =====
+const onOptionClick = (idx: number, opt: Option) => {
+    if (isLocked.value) return;
+
+    // 选项 A 首次点击：随机整蛊拦截
+    if (idx === 0 && clickAttempt.value === 0) {
+        clickAttempt.value = 1;
+        const pool: number[] = [];
+        for (let i = 1; i <= 8; i++) {
+            if (!trickHistory.value.includes(i)) pool.push(i);
+        }
+        if (pool.length === 0) {
+            trickHistory.value = [];
+            for (let i = 1; i <= 8; i++) pool.push(i);
+        }
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        currentTrick.value = pick;
+        trickHistory.value.push(pick);
+        while (trickHistory.value.length > 3) trickHistory.value.shift();
+
+        const messages: Record<number, string> = {
+            1: "歪了歪了！这边好像不太稳，要不看看别的？当然你要是认准了，再点。",
+            2: "魂都飘了，就剩个影子。旁边还有个选项挺踏实的——想换就换，不换接着选。",
+            3: "AB 偷偷换了位，要是没看清可就不一定点到哪个了。想好了再下手。",
+            4: "加载条卡在99%不动了……另一个选项已经在旁边等半天了。非它不可？再碰一下。",
+            5: "弹飞了！这个念头太重扛不住。另一个选项轻巧多了——非要它的话再按。",
+            6: "它自己缩到角落去了……旁边那个敞亮大方。还选它？那继续吧。",
+            7: "别摇了！它在替你急。别的选项都很淡定。你要坚持的话，再点它一次。",
+            8: "卡片抖成这样——别的选项可没动静。不过你说了算，要它就点下去。",
+        };
+        systemFeedback.value = messages[pick];
+        return;
+    }
+
+    // 第二次点击：归位 → 正常选中
+    if (idx === 0 && clickAttempt.value === 1) {
+        clickAttempt.value = 2;
+        currentTrick.value = 0;
+    }
+
+    // 正常选中
+    selectedOptionIndex.value = idx;
+    systemFeedback.value = opt.feedback;
+    totalScore.value += opt.score;
+    isLocked.value = true;
+
+    setTimeout(() => {
+        showNextArrow.value = true;
+    }, 350);
+};
+
+const goNextQuestion = () => {
+    slideDir.value = "left";
+    setTimeout(() => {
+        if (currentIndex.value < currentQuestions.value.length - 1) {
+            currentIndex.value++;
+            systemFeedback.value = "";
+            selectedOptionIndex.value = null;
+            showNextArrow.value = false;
+            clickAttempt.value = 0;
+            currentTrick.value = 0;
+            isLocked.value = false;
+            slideDir.value = "right";
+            setTimeout(() => {
+                slideDir.value = "";
+            }, 80);
+        } else {
+            goToResult();
+        }
+    }, 200);
+};
+
+// ===== 物理返回键处理 =====
+onBackPress(() => {
+    return false; // 默认返回行为
+});
+</script>
+
+<style>
+page {
+    background-color: #f9f8f6;
+}
+</style>
+
+<style scoped>
+/* ========================================
+   答题页样式
+   ======================================== */
+.gq-container {
+    padding: 40rpx 48rpx 80rpx;
+    background-color: #f9f8f6;
+    min-height: 100vh;
+    color: #1a1a1a;
+    font-family:
+        -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
+        "Microsoft YaHei", sans-serif;
+}
+
+.quiz-area {
+    display: flex;
+    flex-direction: column;
+}
+
+/* 顶部栏 */
+.qz-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20rpx;
+}
+.qz-back {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #999;
+}
+.qz-back:active {
+    color: #1a1a1a;
+}
+.qz-scene-tag {
+    font-size: 22rpx;
+    font-weight: 700;
+    color: #999;
+    letter-spacing: 3rpx;
+}
+.qz-progress {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #999;
+    font-family: "Courier New", "Menlo", monospace;
+}
+
+/* 轻量进度条 */
+.qz-progress-line {
+    width: 100%;
+    height: 4rpx;
+    background: #e8e6e0;
+    margin-bottom: 28rpx;
+}
+.qz-progress-fill {
+    height: 100%;
+    background: #1a1a1a;
+    transition: width 0.35s ease;
+}
+
+/* 呼吸进度圆点 */
+.qz-dots {
+    display: flex;
+    gap: 14rpx;
+    margin-bottom: 64rpx;
+}
+.qz-dot {
+    width: 10rpx;
+    height: 10rpx;
+    background: #ddd;
+    transition: all 0.3s ease;
+}
+.qz-dot.dot-done {
+    background: #1a1a1a;
+}
+.qz-dot.dot-pending {
+    background: #e0dcd4;
+}
+.qz-dot.dot-current {
+    background: #1a1a1a;
+    transform: scale(1.6);
+    animation: dotBreathe 1.4s ease-in-out infinite;
+}
+@keyframes dotBreathe {
+    0%,
+    100% {
+        transform: scale(1.6);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1);
+        opacity: 0.35;
+    }
+}
+
+/* 题目区块 */
+.qz-block {
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+}
+.qz-block.slide-out {
+    opacity: 0;
+    transform: translateX(-20rpx);
+}
+.qz-block.slide-in {
+    opacity: 0;
+    transform: translateX(20rpx);
+    animation: qzSlideIn 0.25s ease forwards;
+}
+@keyframes qzSlideIn {
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* 题干区 */
+.qz-question-zone {
+    position: relative;
+    margin-bottom: 48rpx;
+    padding: 0;
+}
+.qz-deco-quote {
+    position: absolute;
+    left: -12rpx;
+    top: -36rpx;
+    font-size: 160rpx;
+    color: #1a1a1a;
+    opacity: 0.03;
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1;
+    pointer-events: none;
+}
+.qz-question-text {
+    font-size: 36rpx;
+    font-weight: 700;
+    line-height: 1.75;
+    color: #1a1a1a;
+}
+
+/* 选项卡片 */
+.qz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 16rpx;
+}
+
+.qz-option {
+    background-color: #ffffff;
+    border: 2rpx solid #1a1a1a;
+    padding: 36rpx 36rpx;
+    display: flex;
+    align-items: flex-start;
+    gap: 24rpx;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+    will-change: transform, box-shadow;
+    position: relative;
+}
+.qz-option:active {
+    transform: translate(4rpx, 4rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.qz-option.is-selected {
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.qz-option.is-selected .qz-opt-letter {
+    color: #1a1a1a;
+}
+
+.qz-option.shadow-red {
+    box-shadow: 6rpx 6rpx 0 #ff3b30;
+}
+
+/* ==== 整蛊动效 ==== */
+.qz-option.trick-dangle {
+    transform-origin: left bottom;
+    animation: dangleFall 0.8s ease forwards;
+}
+@keyframes dangleFall {
+    0% { transform: rotate(0deg); }
+    20% { transform: rotate(-32deg); }
+    40% { transform: rotate(-40deg); }
+    55% { transform: rotate(-34deg); }
+    70% { transform: rotate(-39deg); }
+    85% { transform: rotate(-36deg); }
+    100% { transform: rotate(-37deg); }
+}
+
+.qz-option.trick-soul {
+    animation: soulFly 0.45s ease forwards;
+}
+@keyframes soulFly {
+    0% { transform: translateY(0); }
+    30% { transform: translateY(-100rpx); }
+    50% { transform: translateY(-80rpx); }
+    70% { transform: translateY(-88rpx); }
+    100% { transform: translateY(-85rpx); }
+}
+
+.qz-options.trick-swap {
+    flex-direction: column-reverse !important;
+    transition: none;
+}
+
+.qz-option.trick-loading {
+    overflow: hidden;
+}
+.qz-option.trick-loading::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 99%;
+    height: 8rpx;
+    background: #ddd;
+    border: 2rpx solid #1a1a1a;
+    animation: loadStuck 2.6s steps(60) infinite;
+}
+@keyframes loadStuck {
+    0% { width: 0%; background-color: #ddd; }
+    25% { width: 60%; background-color: #ddd; }
+    40% { width: 86%; background-color: #ffd4c4; }
+    50% { width: 99%; background-color: #ffb3a0; }
+    60% { width: 99.3%; background-color: #ff8a70; }
+    70% { width: 99.1%; background-color: #ffb3a0; }
+    80% { width: 99.5%; background-color: #ff5e3a; }
+    85% { width: 99.8%; background-color: #ff3b30; }
+    90% { width: 99.2%; background-color: #ff8a70; }
+    95% { width: 99.6%; background-color: #ff5e3a; }
+    100% { width: 99.4%; background-color: #ff3b30; }
+}
+
+.qz-option.trick-flick {
+    animation: flickOut 0.5s ease forwards;
+}
+@keyframes flickOut {
+    0% { transform: translateX(0); }
+    30% { transform: translateX(120rpx); opacity: 0.7; }
+    55% { transform: translateX(-60rpx); opacity: 0.85; }
+    75% { transform: translateX(20rpx); }
+    90% { transform: translateX(-6rpx); }
+    100% { transform: translateX(0); }
+}
+
+.qz-option.trick-dodge {
+    animation: dodgeCorner 0.5s ease forwards;
+}
+@keyframes dodgeCorner {
+    0% { transform: translate(0, 0); }
+    40% { transform: translate(60rpx, 40rpx); }
+    70% { transform: translate(70rpx, 50rpx); }
+    100% { transform: translate(0, 0); }
+}
+
+.qz-option.trick-shake {
+    animation: shakePanic 0.55s ease forwards;
+}
+@keyframes shakePanic {
+    0% { transform: translateX(0); }
+    10% { transform: translateX(-20rpx); }
+    20% { transform: translateX(18rpx); }
+    30% { transform: translateX(-16rpx); }
+    40% { transform: translateX(14rpx); }
+    50% { transform: translateX(-12rpx); }
+    60% { transform: translateX(10rpx); }
+    70% { transform: translateX(-8rpx); }
+    80% { transform: translateX(6rpx); }
+    90% { transform: translateX(-4rpx); }
+    100% { transform: translateX(0); }
+}
+
+.qz-option.trick-tremble {
+    animation: tremble 0.6s ease forwards;
+}
+@keyframes tremble {
+    0% { transform: rotate(0deg) scale(1); }
+    15% { transform: rotate(-4deg) scale(1.01); }
+    30% { transform: rotate(4deg) scale(1.01); }
+    45% { transform: rotate(-3deg) scale(1.005); }
+    60% { transform: rotate(3deg) scale(1.005); }
+    75% { transform: rotate(-2deg) scale(1); }
+    90% { transform: rotate(2deg) scale(1); }
+    100% { transform: rotate(0deg) scale(1); }
+}
+
+.qz-opt-letter {
+    font-size: 28rpx;
+    font-weight: 900;
+    color: #ccc;
+    line-height: 1.3;
+    flex-shrink: 0;
+    min-width: 40rpx;
+}
+.qz-option.is-selected .qz-opt-letter {
+    color: #1a1a1a;
+}
+.qz-opt-text {
+    font-size: 28rpx;
+    font-weight: 500;
+    line-height: 1.75;
+    color: #1a1a1a;
+    flex: 1;
+}
+
+/* 情绪反馈条 */
+.qz-feedback {
+    margin-top: 32rpx;
+    background-color: #1a1a1a;
+    display: flex;
+    border-left: 6rpx solid transparent;
+}
+.qz-feedback.fb-chill {
+    border-left-color: #2e8b57;
+}
+.qz-feedback.fb-high {
+    border-left-color: #cc4b37;
+}
+.qz-feedback.fb-fled {
+    border-left-color: #ff3b30;
+}
+.qz-fb-emotion-line {
+    display: none;
+}
+.qz-fb-body {
+    padding: 24rpx 28rpx 24rpx 22rpx;
+    display: flex;
+    flex-direction: column;
+    gap: 12rpx;
+    flex: 1;
+}
+.qz-fb-text {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #ddd;
+    line-height: 1.7;
+    letter-spacing: 0.5rpx;
+}
+
+/* 下一题按钮 */
+.qz-next-btn {
+    margin-top: 48rpx;
+    padding: 28rpx 36rpx;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12rpx;
+    background-color: #ffffff;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    animation:
+        nextBtnIn 0.35s ease 0.15s both,
+        nextBtnPulse 2s ease 0.5s infinite;
+}
+.qz-next-btn:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    background-color: #1a1a1a;
+}
+.qz-next-btn:active .qz-next-text,
+.qz-next-btn:active .qz-next-arrow {
+    color: #f9f8f6;
+}
+.qz-next-text {
+    font-size: 28rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+}
+.qz-next-arrow {
+    font-size: 28rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+    animation: arrowNudge 0.7s ease-in-out infinite;
+}
+
+@keyframes nextBtnIn {
+    from { opacity: 0; transform: translateY(12rpx); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes nextBtnPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+}
+@keyframes arrowNudge {
+    0%, 100% { transform: translateX(0); }
+    60% { transform: translateX(6rpx); }
+}
+
+/* ===== 通用动效 ===== */
+.animate-fade {
+    animation: fadeIn 0.4s ease forwards;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(16rpx); }
+    to { opacity: 1; transform: translateY(0); }
+}
+</style>
