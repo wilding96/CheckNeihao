@@ -1,4 +1,4 @@
-<template>
+﻿<template>
     <view class="gq-container">
         <view class="quiz-area animate-fade">
             <!-- 顶部轻量栏 -->
@@ -104,7 +104,6 @@
                     class="qz-feedback"
                     :class="feedbackEmotionClass"
                 >
-                    <view class="qz-fb-emotion-line"></view>
                     <view class="qz-fb-body">
                         <text class="qz-fb-text">{{ systemFeedback }}</text>
                     </view>
@@ -184,6 +183,11 @@ const currentSceneShort = computed(() => activeScene.value?.short ?? "");
 const currentQuestions = computed(() => {
     return activeScene.value?.questions ?? [];
 });
+const maxPossibleScore = computed(() => {
+    return currentQuestions.value.reduce((sum, q) => {
+        return sum + Math.max(...q.options.map((o) => o.score));
+    }, 0);
+});
 const currentQuestion = computed(
     () => currentQuestions.value[currentIndex.value],
 );
@@ -211,6 +215,7 @@ const goToResult = () => {
     const data = {
         sceneId: activeSceneId.value,
         totalScore: totalScore.value,
+        maxScore: maxPossibleScore.value,
     };
     uni.setStorageSync("quizResult", data);
     uni.navigateTo({
@@ -239,14 +244,14 @@ const onOptionClick = (idx: number, opt: Option) => {
         while (trickHistory.value.length > 3) trickHistory.value.shift();
 
         const messages: Record<number, string> = {
-            1: "歪了歪了！这边好像不太稳，要不看看别的？当然你要是认准了，再点。",
-            2: "魂都飘了，就剩个影子。旁边还有个选项挺踏实的——想换就换，不换接着选。",
-            3: "AB 偷偷换了位，要是没看清可就不一定点到哪个了。想好了再下手。",
-            4: "加载条卡在99%不动了……另一个选项已经在旁边等半天了。非它不可？再碰一下。",
-            5: "弹飞了！这个念头太重扛不住。另一个选项轻巧多了——非要它的话再按。",
-            6: "它自己缩到角落去了……旁边那个敞亮大方。还选它？那继续吧。",
-            7: "别摇了！它在替你急。别的选项都很淡定。你要坚持的话，再点它一次。",
-            8: "卡片抖成这样——别的选项可没动静。不过你说了算，要它就点下去。",
+            1: "歪了歪了！这个选项好像不太稳，要不看看其他选项？当然你要是认准了，再点。",
+            2: "魂都飘了，就剩个影子。其他选项看起来挺踏实的——想换就换，不换接着选。",
+            3: "选项偷偷换了位，要是没看清可就不一定点到哪个了。想好了再下手。",
+            4: "加载条卡在99%不动了……其他选项已经在旁边等半天了。非它不可？再碰一下。",
+            5: "弹飞了！这个念头太重扛不住。其他选项轻巧多了——非要它的话再按。",
+            6: "它自己缩到角落去了……其他选项敞亮大方。还选它？那继续吧。",
+            7: "别摇了！它在替你急。其他选项都很淡定。你要坚持的话，再点它一次。",
+            8: "卡片抖成这样——其他选项可没动静。不过你说了算，要它就点下去。",
         };
         systemFeedback.value = messages[pick];
         return;
@@ -470,9 +475,13 @@ page {
 }
 .qz-option.is-selected {
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    border-left: 8rpx solid #1a1a1a;
+    padding-left: 28rpx;
+    background-color: #f5f4f0;
 }
 .qz-option.is-selected .qz-opt-letter {
     color: #1a1a1a;
+    font-weight: 900;
 }
 
 .qz-option.shadow-red {
@@ -599,9 +608,6 @@ page {
     flex-shrink: 0;
     min-width: 40rpx;
 }
-.qz-option.is-selected .qz-opt-letter {
-    color: #1a1a1a;
-}
 .qz-opt-text {
     font-size: 28rpx;
     font-weight: 500;
@@ -611,39 +617,73 @@ page {
 }
 
 /* 情绪反馈条 */
+/* 情绪反馈条 */
 .qz-feedback {
+    position: relative;
     margin-top: 32rpx;
     background-color: #1a1a1a;
     display: flex;
-    border-left: 6rpx solid transparent;
+    min-height: 80rpx;
+    overflow: hidden;
+    animation: fbSlideUp 0.4s ease;
 }
+
+/* 左侧渐变色带 */
+.qz-feedback::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 14rpx;
+    height: 100%;
+    z-index: 1;
+}
+
+.qz-feedback.fb-chill::before {
+    background: linear-gradient(180deg, #2e8b57 0%, rgba(46, 139, 87, 0.15) 100%);
+}
+
+.qz-feedback.fb-high::before {
+    background: linear-gradient(180deg, #cc4b37 0%, rgba(204, 75, 55, 0.15) 100%);
+}
+
+.qz-feedback.fb-fled::before {
+    background: linear-gradient(180deg, #ff3b30 0%, rgba(255, 59, 48, 0.15) 100%);
+}
+
+/* 极淡的色相光晕 */
 .qz-feedback.fb-chill {
-    border-left-color: #2e8b57;
+    box-shadow: inset 0 0 40rpx 0 rgba(46, 139, 87, 0.04);
 }
 .qz-feedback.fb-high {
-    border-left-color: #cc4b37;
+    box-shadow: inset 0 0 40rpx 0 rgba(204, 75, 55, 0.04);
 }
 .qz-feedback.fb-fled {
-    border-left-color: #ff3b30;
+    box-shadow: inset 0 0 40rpx 0 rgba(255, 59, 48, 0.04);
 }
-.qz-fb-emotion-line {
-    display: none;
+
+@keyframes fbSlideUp {
+    from { opacity: 0; transform: translateY(16rpx); }
+    to { opacity: 1; transform: translateY(0); }
 }
+
 .qz-fb-body {
-    padding: 24rpx 28rpx 24rpx 22rpx;
+    padding: 28rpx 36rpx 28rpx 34rpx;
     display: flex;
     flex-direction: column;
-    gap: 12rpx;
+    justify-content: center;
     flex: 1;
+    position: relative;
+    z-index: 2;
 }
+
 .qz-fb-text {
     font-size: 24rpx;
     font-weight: 500;
-    color: #ddd;
-    line-height: 1.7;
+    color: #d4d4d4;
+    line-height: 1.8;
     letter-spacing: 0.5rpx;
 }
-
 /* 下一题按钮 */
 .qz-next-btn {
     margin-top: 48rpx;
@@ -702,3 +742,4 @@ page {
     to { opacity: 1; transform: translateY(0); }
 }
 </style>
+
