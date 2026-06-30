@@ -25,6 +25,7 @@
                         'fw-stage-1': firewallPressing && firewallStage === 1,
                         'fw-stage-2': firewallPressing && firewallStage === 2,
                         'fw-stage-3': firewallPressing && firewallStage === 3,
+                        [combo?.theme?.cls ?? '']: true,
                     }"
                     @touchstart.prevent="onFirewallTouchStart"
                     @touchmove.prevent
@@ -38,11 +39,9 @@
                     </view>
                     <text class="fw-label">{{ fwLabelText }}</text>
                     <view class="fw-track">
-                        <view
-                            class="fw-track-bar"
-                            :class="'fw-bar-s' + firewallStage"
-                        ></view>
+                        <view class="fw-track-bar"></view>
                     </view>
+                    <text class="fw-meta">{{ fwMetaText }}</text>
                 </view>
             </view>
 
@@ -50,7 +49,6 @@
             <view
                 v-if="clearingPhase === 'idle'"
                 class="rs-verdict"
-                :class="{ 'is-dissolving': clearingPhase === 'shattering' }"
             >
                 <text class="rs-verdict-title">{{ verdictTitle }}</text>
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
@@ -65,35 +63,21 @@
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
             </view>
 
-            <!-- 治愈文本区 — 完结撒花 -->
+            <!-- 治愈海报区 — 完结撒花 -->
             <view
-                v-if="clearingPhase === 'healing'"
+                v-if="clearingPhase === 'healing' && combo"
                 class="rs-healing"
                 @touchstart.stop.prevent
                 @touchmove.stop.prevent
                 @touchend.stop.prevent
             >
-                <view class="confetti-layer">
-                    <text class="confetti-p p-1">🎉</text>
-                    <text class="confetti-p p-2">✨</text>
-                    <text class="confetti-p p-3">🌸</text>
-                    <text class="confetti-p p-4">🎊</text>
-                    <text class="confetti-p p-5">💫</text>
-                    <text class="confetti-p p-6">🌟</text>
-                    <text class="confetti-p p-7">🎀</text>
-                    <text class="confetti-p p-8">🎈</text>
-                    <text class="confetti-p p-9">🌺</text>
-                    <text class="confetti-p p-10">🕊</text>
-                    <text class="confetti-p p-11">🌼</text>
-                    <text class="confetti-p p-12">✨</text>
-                    <text class="confetti-p p-13">🎉</text>
-                    <text class="confetti-p p-14">🌸</text>
-                    <text class="confetti-p p-15">🎊</text>
-                    <text class="confetti-p p-16">💫</text>
-                </view>
-                <text class="rs-healing-text">{{ healingText }}</text>
-                <view class="rs-healing-divider"></view>
-                <text class="rs-healing-hint">长按保存 · 截图分享给朋友</text>
+                <ReleasePoster
+                    :cat-variant="Number(combo.cat.id.slice(1))"
+                    :message="combo.msg"
+                    :foot-note="combo.foot"
+                    :err-text="combo.theme.err"
+                    :confetti-theme="combo.theme.id"
+                />
             </view><!-- 底部操作 -->
             <view class="rs-footer">
                 <view class="rs-btn rs-btn-back" @click="backToHome"
@@ -111,6 +95,9 @@
 import { ref, computed } from "vue";
 import { onLoad } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
+import { useRelease } from "@/composables/use-release";
+import type { ReleaseTheme } from "@/data/release-themes";
+import ReleasePoster from "@/components/release-poster.vue";
 
 interface Scene {
     id: string;
@@ -137,6 +124,11 @@ const stage1Timer = ref<ReturnType<typeof setTimeout> | null>(null);
 const stage2Timer = ref<ReturnType<typeof setTimeout> | null>(null);
 const clearingPhase = ref<ClearingPhase>("idle");
 
+const { combo, randomize } = useRelease();
+
+// 用于模板中直接读取的当前主题，避免 undefined 时的 ?. 链过长
+const currentTheme = computed<ReleaseTheme | null>(() => combo.value?.theme ?? null);
+
 // 读取数据
 onLoad(() => {
     // 先从 storage 读取结果
@@ -153,6 +145,9 @@ onLoad(() => {
     firewallPressing.value = false;
     firewallStage.value = 0;
     clearingPhase.value = "idle";
+
+    // 随机组合主题 / 猫 / 文案 / 脚注
+    randomize();
 });
 
 // ===== 计算属性 =====
@@ -215,19 +210,23 @@ const healingText = computed(() => {
     );
 });
 
-const fwStageText = computed(() => {
-    if (!firewallPressing.value && firewallStage.value === 0)
-        return "☁ 长按释放紧绷的思绪";
-    if (firewallStage.value === 1) return "○ 扫描思绪气泡中...";
-    if (firewallStage.value === 2) return "◎ 释放紧绷神经...";
-    return "● 即将清空 · 保持按压!";
+const fwMetaText = computed(() => {
+    const t = currentTheme.value;
+    if (firewallPressing.value && t) {
+        const s = firewallStage.value;
+        if (s >= 1 && s <= 3) return t.fwHint[s - 1];
+    }
+    return t?.meta ?? "☁ 长按释放紧绷的思绪";
 });
 
 const fwLabelText = computed(() => {
-    if (!firewallPressing.value) return "✦ 内耗释放器";
-    if (firewallStage.value === 1) return "✦ 蓄力中 · 一阶";
-    if (firewallStage.value === 2) return "✦ 蓄力中 · 二阶";
-    return "✦ 即将爆发!";
+    const t = currentTheme.value;
+    if (firewallPressing.value) {
+        if (firewallStage.value === 1) return "蓄力中 · 一阶";
+        if (firewallStage.value === 2) return "蓄力中 · 二阶";
+        return "即将爆发!";
+    }
+    return t?.title ?? "✦ 内耗释放器";
 });
 // ===== 导航 =====
 const backToHome = () => {
@@ -454,12 +453,32 @@ page {
     box-shadow: 6rpx 6rpx 0 #1a1a1a;
     position: relative;
     overflow: hidden;
-    transition: background 0.2s;
+    transition: background 0.3s, border-color 0.3s, box-shadow 0.2s;
 }
 .fw-card:active {
     transform: translate(2rpx, 2rpx);
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
 }
+
+/* Theme variants */
+.fw-theme-terminal .fw-label { font-family: 'Courier New', 'Consolas', monospace; letter-spacing: 0; }
+.fw-theme-terminal .fw-meta { color: #4a4; font-family: 'Courier New', 'Consolas', monospace; }
+.fw-theme-terminal.fw-stage-3 .fw-label { color: #0f0; }
+
+.fw-theme-recycle .fw-meta { color: #8a8a8a; }
+
+.fw-theme-quantum .fw-label::after { content: " ⚛️"; font-size: 14px; }
+.fw-theme-quantum .fw-meta { font-family: Georgia, serif; font-style: italic; color: #8a8a8a; }
+.fw-theme-quantum.fw-stage-3 .fw-label::after { animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.fw-theme-loading .fw-track { height: 16rpx; border-color: transparent; background: linear-gradient(90deg, #ddd, #f0efea, #ddd); background-size: 200%; animation: loadBg 1.5s linear infinite; }
+@keyframes loadBg { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.fw-theme-loading .fw-label { font-family: 'Courier New', 'Consolas', monospace; }
+
+.fw-theme-battery .fw-label::before { content: "🔋 "; font-size: 14px; }
+.fw-theme-battery .fw-track { height: 28rpx; border-radius: 4rpx; border: 2rpx solid #1a1a1a; background: linear-gradient(90deg, #1a1a1a, #1a1a1a, #f0efea); }
+.fw-theme-battery .fw-track-bar { background: #d34b36; }
 
 /* Charge dots — game-style stage indicator */
 .fw-dots {
@@ -526,6 +545,15 @@ page {
     transform-origin: right center;
     transition: none;
 }
+.fw-meta {
+    font-size: 20rpx;
+    color: #bbb;
+    text-align: center;
+    letter-spacing: 2rpx;
+    font-weight: 500;
+    margin-top: 12rpx;
+    transition: color 0.3s;
+}
 /* Stage 1 — smooth drain */
 .fw-stage-1 {
     box-shadow: 6rpx 6rpx 0 #1a1a1a;
@@ -575,109 +603,18 @@ page {
 @keyframes barDrain3 {
     from { transform: scaleX(0.4); }
     to { transform: scaleX(0.1); }
-}/* 治愈文本区 — 完结撒花 */
+}/* 治愈文本区 */
 .rs-healing {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 80rpx 40rpx 60rpx;
     animation: healFadeIn 0.8s ease 0.1s both;
     position: relative;
-    overflow: visible;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
     margin-bottom: 36rpx;
-    background: #ffffff;
+    width: 100%;
 }
 @keyframes healFadeIn {
     from { opacity: 0; transform: translateY(24rpx); }
     to { opacity: 1; transform: translateY(0); }
-}
-
-/* Confetti burst — 完结撒花 */
-.confetti-layer {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: 0;
-    height: 0;
-    pointer-events: none;
-    z-index: 5;
-}
-.confetti-p {
-    position: absolute;
-    opacity: 0;
-    z-index: 5;
-}
-.p-1 { font-size: 44rpx; animation: bloomL 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0s; left: -10rpx; }
-.p-2 { font-size: 36rpx; animation: bloomR 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.06s; left: 10rpx; }
-.p-3 { font-size: 48rpx; animation: bloomC 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.1s; left: -5rpx; }
-.p-4 { font-size: 40rpx; animation: bloomL 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.12s; left: -20rpx; }
-.p-5 { font-size: 32rpx; animation: bloomR 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.18s; left: 25rpx; }
-.p-6 { font-size: 44rpx; animation: bloomC 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.04s; left: 0rpx; }
-.p-7 { font-size: 36rpx; animation: bloomL 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.2s; left: -30rpx; }
-.p-8 { font-size: 40rpx; animation: bloomR 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.08s; left: 35rpx; }
-.p-9 { font-size: 48rpx; animation: bloomC 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.15s; left: -15rpx; }
-.p-10 { font-size: 34rpx; animation: bloomL 2.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.25s; left: -40rpx; }
-.p-11 { font-size: 38rpx; animation: bloomR 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.16s; left: 45rpx; }
-.p-12 { font-size: 30rpx; animation: bloomC 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.22s; left: -8rpx; }
-.p-13 { font-size: 42rpx; animation: bloomL 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.28s; left: -50rpx; }
-.p-14 { font-size: 36rpx; animation: bloomR 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.3s; left: 55rpx; }
-.p-15 { font-size: 44rpx; animation: bloomC 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.14s; left: 5rpx; }
-.p-16 { font-size: 32rpx; animation: bloomL 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; animation-delay: 0.26s; left: -25rpx; }
-
-@keyframes bloomL {
-    0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0deg); }
-    8% { opacity: 1; transform: translate(-20rpx, -40rpx) scale(1.8) rotate(30deg); }
-    25% { opacity: 1; transform: translate(-60rpx, -120rpx) scale(1.4) rotate(140deg); }
-    50% { opacity: 0.85; transform: translate(-120rpx, -220rpx) scale(1) rotate(300deg); }
-    75% { opacity: 0.5; transform: translate(-180rpx, -300rpx) scale(0.6) rotate(440deg); }
-    100% { opacity: 0; transform: translate(-240rpx, -360rpx) scale(0.1) rotate(580deg); }
-}
-@keyframes bloomR {
-    0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0deg); }
-    8% { opacity: 1; transform: translate(20rpx, -40rpx) scale(1.8) rotate(-30deg); }
-    25% { opacity: 1; transform: translate(60rpx, -120rpx) scale(1.4) rotate(-140deg); }
-    50% { opacity: 0.85; transform: translate(120rpx, -220rpx) scale(1) rotate(-300deg); }
-    75% { opacity: 0.5; transform: translate(180rpx, -300rpx) scale(0.6) rotate(-440deg); }
-    100% { opacity: 0; transform: translate(240rpx, -360rpx) scale(0.1) rotate(-580deg); }
-}
-@keyframes bloomC {
-    0% { opacity: 0; transform: translate(0, 0) scale(0) rotate(0deg); }
-    8% { opacity: 1; transform: translate(0, -60rpx) scale(2) rotate(20deg); }
-    25% { opacity: 1; transform: translate(-10rpx, -160rpx) scale(1.5) rotate(100deg); }
-    50% { opacity: 0.85; transform: translate(-5rpx, -260rpx) scale(1) rotate(220deg); }
-    75% { opacity: 0.5; transform: translate(0, -340rpx) scale(0.5) rotate(360deg); }
-    100% { opacity: 0; transform: translate(-10rpx, -400rpx) scale(0.1) rotate(500deg); }
-}
-
-.rs-healing-text {
-    font-size: 32rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-    line-height: 2;
-    text-align: center;
-    white-space: pre-line;
-    position: relative;
-    z-index: 3;
-}
-.rs-healing-divider {
-    width: 48rpx;
-    height: 2rpx;
-    background: #1a1a1a;
-    margin: 48rpx 0 28rpx;
-    opacity: 0.12;
-    position: relative;
-    z-index: 3;
-}
-.rs-healing-hint {
-    font-size: 20rpx;
-    color: #bbb;
-    font-weight: 500;
-    text-align: center;
-    letter-spacing: 1rpx;
-    position: relative;
-    z-index: 3;
 }
 /* 底部 */
 .rs-footer {

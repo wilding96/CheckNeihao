@@ -1,1 +1,18 @@
-// 此处放 uni-app 的全局类型声明
+/// <reference types="@dcloudio/types" />
+
+declare module "*.jpg" {
+  const src: string;
+  export default src;
+}
+declare module "*.png" {
+  const src: string;
+  export default src;
+}
+declare module "*.gif" {
+  const src: string;
+  export default src;
+}
+declare module "*.svg" {
+  const src: string;
+  export default src;
+}
