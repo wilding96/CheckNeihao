@@ -127,7 +127,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { onLoad, onBackPress } from "@dcloudio/uni-app";
+import { onLoad, onBackPress, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
 
 interface Option {
@@ -198,6 +198,18 @@ const progressPercent = computed(() => {
     if (currentQuestions.value.length === 0) return 0;
     return (currentIndex.value / currentQuestions.value.length) * 100;
 });
+
+const shareSceneName = computed(() => activeScene.value?.name ?? "精神内耗");
+
+onShareAppMessage(() => ({
+    title: `${shareSceneName.value} · 这道题你会怎么选？`,
+    path: `/pages/quiz/index?sceneId=${activeSceneId.value}`,
+}));
+
+onShareTimeline(() => ({
+    title: `${shareSceneName.value} · 这道题你会怎么选？`,
+    query: `sceneId=${activeSceneId.value}`,
+}));
 
 const feedbackEmotionClass = computed(() => {
     if (clickAttempt.value === 1) return "fb-fled";

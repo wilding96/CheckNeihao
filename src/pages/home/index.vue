@@ -56,7 +56,7 @@
             </view>
 
             <view class="home-footnote">
-                <text>仅供截图发朋友圈使用 · 不构成任何心理诊断</text>
+                <text>仅供截图发朋友圈装酷 · 不构成任何心理诊断</text>
             </view>
         </view>
     </view>
@@ -64,6 +64,7 @@
 
 <script setup lang="ts">
 import sceneList from "@/data/questions.json";
+import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 
 interface Scene {
     id: string;
@@ -71,9 +72,17 @@ interface Scene {
     eyebrow: string;
     name: string;
     tagline: string;
-    // include other fields for type completeness
     [key: string]: any;
 }
+
+onShareAppMessage(() => ({
+    title: "今天又在烦什么？来测测你的精神内耗值",
+    path: "/pages/home/index",
+}));
+
+onShareTimeline(() => ({
+    title: "今天又在烦什么？来测测你的精神内耗值",
+}));
 
 const startScene = (id: string) => {
     uni.navigateTo({

@@ -93,7 +93,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
 import { useRelease } from "@/composables/use-release";
 import type { ReleaseTheme } from "@/data/release-themes";
@@ -183,6 +183,17 @@ const scoreLabel = computed(() => {
     return "内耗 · 高";
 });
 
+const shareSceneName = computed(() => activeScene.value?.name ?? "精神内耗");
+
+onShareAppMessage(() => ({
+    title: `${shareSceneName.value} · 我的内耗检测结果：${displayScore.value}%`,
+    path: "/pages/home/index",
+}));
+
+onShareTimeline(() => ({
+    title: `${shareSceneName.value} · 我的内耗检测结果：${displayScore.value}%`,
+}));
+
 const hasPickedAnyA = computed(() => totalScore.value > 0);
 
 const verdictTitle = computed(() => {
@@ -197,10 +208,10 @@ const verdictTitle = computed(() => {
 const verdictDesc = computed(() => {
     const s = sceneScore.value;
     if (s >= 70)
-        return "你的大脑在免费替所有人跑马拉松。良心的闹钟已经震到整栋楼都听得见了。建议立即执行一次系统性心理断电——停止免费赠送你的注意力和脑力，关掉那些根本不属于你的警报器，把精力还给唯一值得的人：你自己。";
+        return "你的大脑在免费替所有人跑马拉松。良心闹钟震到整栋楼都听得见了。建议立即关机——停止免费赠送你的注意力和脑力，把精力还给唯一值得的人：你自己。";
     if (s >= 40)
-        return '你间歇性地替全人类操心，但偶尔也能清醒地对自己说"关我什么事"。还需要多刷几遍认知，才能彻底卸载那个名叫"不好意思拒绝"的出厂预装软件。你已经在路上了——方向是对的。';
-    return '身体已经很诚实地执行了午休摆烂策略，脑子里的焦虑闹钟也懒得响了。你已经摸到了成年人最舒适的生存状态——不替别人动脑子，只做自己该做的，下班心无挂碍。这很难得。不要觉得这是"不上进"，这叫活得明白。';
+        return '间歇性替全人类操心，偶尔也能对自己说"关我什么事"。就差最后一步——彻底卸载那个名叫"不好意思拒绝"的出厂预装软件。方向是对的。';
+    return '你已经摸到了成年人最舒适的生存状态——不替别人动脑子，只做自己该做的，下班心无挂碍。不要觉得这是不上进。这叫活得明白。';
 });
 
 const healingText = computed(() => {
