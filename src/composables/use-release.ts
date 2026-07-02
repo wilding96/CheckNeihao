@@ -4,7 +4,6 @@ import {
   themes,
   cats,
   msgs,
-  footNotes,
 } from "@/data/release-themes";
 
 function pick<T>(arr: T[], exclude?: number): { idx: number; item: T } {
@@ -23,13 +22,11 @@ export function useRelease() {
     const t = pick(themes, old ? themes.indexOf(old.theme) : undefined);
     const c = pick(cats, old ? cats.indexOf(old.cat) : undefined);
     const m = pick(msgs, old ? msgs.indexOf(old.msg) : undefined);
-    const f = pick(footNotes, old ? footNotes.indexOf(old.foot) : undefined);
 
     const result: ReleaseCombo = {
       theme: t.item,
       cat: c.item,
       msg: m.item,
-      foot: f.item,
     };
     combo.value = result;
     return result;

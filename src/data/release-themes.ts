@@ -15,18 +15,11 @@ export interface CatMeta {
   label: string;
 }
 
-// ===== 双行底部标注 =====
-export interface FootNote {
-  l1: string;
-  l2: string;
-}
-
 // ===== 随机组合结果 =====
 export interface ReleaseCombo {
   theme: ReleaseTheme;
   cat: CatMeta;
   msg: string;
-  foot: FootNote;
 }
 
 export const themes: ReleaseTheme[] = [
@@ -98,17 +91,17 @@ export const msgs: string[] = [
   "今天允许自己\n放下那些没回的消息\n没做完的事情\n天不会塌下来\n你值得喘一口气",
   "今天不想努力了\n只想躺着被猫踩\n被踩一下算一下\n踩完了就起来\n继续搬砖",
   "把烦恼压缩打包\n扔进系统垃圾箱\n清空回收站\n释放 256MB\n心情内存",
-  "允许自己卡在\n 99% 不动\n等一会就好了\n生活不是进度条\n不用每次都加载完",
+  "允许自己卡在\n99% 不动\n等一会就好了\n生活不是进度条\n不用每次都加载完",
   "今天允许你\n把待办划掉一半\n剩下的一半\n明天再说\n不够就后天",
-];
+  "那些让你焦虑的事\n三个月后再看\n根本不是事\n现在先喝口水",
+  "你已经做得够好了\n不是的——\n这句话不是安慰\n是事实",
+  "允许自己\n偶尔摆烂\n地球照转\n工资照发\n没什么大不了",
+  "别把网图\n当成别人的人生\n你看到的\n只是他们的精选集",
+  "今天起\n下班后不回非紧急消息\n这不是摸鱼\n这是对自己负责",
+  "别人的评价\n是他的作业\n你的感受\n才是你的答案",
+  "累了就休息\n这不是偷懒\n这是系统维护\n强制重启",
+  "今天的你\n已经达标了\n剩下的\n明天再说"];
 
-export const footNotes: FootNote[] = [
-  { l1: "生活不是考卷", l2: "允许自己搞砸" },
-  { l1: "允许自己躺平", l2: "明天再说" },
-  { l1: "及格就行", l2: "真的。" },
-  { l1: "不是不上进", l2: "是活得明白了" },
-  { l1: "系统提示", l2: "你已用完今天的焦虑配额" },
-];
 
 export const themeConfetti: Record<string, string[]> = {
   default: ["🌸", "✨", "🎉", "🎊", "💫", "🌟", "🎀", "🎈", "🌼", "🕊", "🌺", "✧"],

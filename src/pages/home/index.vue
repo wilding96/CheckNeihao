@@ -18,8 +18,8 @@
                 </view>
                 <view class="hero-duo">
                     <view class="hero-duo-lines">
-                        <text class="hero-line1">今天又在</text>
-                        <text class="hero-line2">烦什么</text>
+                        <text class="hero-line1">{{ heroLine1 }}</text>
+                        <text class="hero-line2">{{ heroLine2 }}</text>
                     </view>
                     <text class="hero-line-bigq">?</text>
                 </view>
@@ -27,7 +27,7 @@
 
             <view class="scene-grid">
                 <view
-                    v-for="scene in sceneList"
+                    v-for="scene in sceneListShuffled"
                     :key="scene.id"
                     class="scene-card"
                     :class="'scene-card-' + scene.id"
@@ -63,8 +63,9 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
 import sceneList from "@/data/questions.json";
-import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 
 interface Scene {
     id: string;
@@ -74,6 +75,46 @@ interface Scene {
     tagline: string;
     [key: string]: any;
 }
+
+// 首页 Hero 区随机文案（冷幽默反讽风·内耗疑问句）
+const heroPhrases: { l1: string; l2: string }[] = [
+    { l1: "晚上不会又", l2: "要加班吧" },
+    { l1: "什么时", l2: "候发工资" },
+    { l1: "我是不是", l2: "回错消息了" },
+    { l1: "领导刚才那", l2: "句话什么意思" },
+    { l1: "余额还够", l2: "撑到月底吗" },
+    { l1: "刚才那个", l2: "消息我回什么" },
+    { l1: "我是不是", l2: "说错话了" },
+    { l1: "别人是不是", l2: "觉得我很蠢" },
+    { l1: "再这样下去", l2: "怎么办" },
+    { l1: "周末到底有", l2: "没有自己的时间" },
+    { l1: "我是不是该", l2: "换个活法了" },
+    { l1: "刚才他看了我", l2: "那一眼什么意思" },
+    { l1: "这活真做", l2: "不完了吧" },
+    { l1: "房租马", l2: "上要交了" },
+    { l1: "我这样", l2: "正常吗" },
+];
+
+const heroLine1 = ref("今天又在");
+const heroLine2 = ref("烦什么");
+
+onLoad(() => {
+    const pick = heroPhrases[Math.floor(Math.random() * heroPhrases.length)];
+    heroLine1.value = pick.l1;
+    heroLine2.value = pick.l2;
+});
+
+// Fisher-Yates 洗牌
+const shuffle = <T>(arr: T[]): T[] => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+};
+
+const sceneListShuffled = shuffle(sceneList as Scene[]);
 
 onShareAppMessage(() => ({
     title: "今天又在烦什么？来测测你的精神内耗值",

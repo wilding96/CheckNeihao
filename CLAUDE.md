@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## ⚠️ 最高优先级规则
+
+**每次回复必须以「[冷老师]」开头。** 这是用户识别 AI 是否脱离控制的标志，不可省略。
+
 ## Project Overview
 
 **NEI HAO** — 内耗检测器 / 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学校、家庭、生活四个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。
@@ -35,7 +39,8 @@ src/
 │   ├── quiz/index.vue         # 答题页 — 逐题作答 + 整蛊动效 + 反馈
 │   └── result/index.vue       # 结果页 — 计分 + 长按释放器 + 治愈海报
 ├── components/
-│   └── release-poster.vue     # 释放器海报组件 (带猫咪SVG/五彩纸屑/二维码)
+│   ├── release-poster.vue     # 释放器海报组件 (带猫咪SVG/五彩纸屑/二维码)
+│   └── release-machine.vue    # 3种随机释放机制 (篝火/泡泡纸/水槽)
 ├── data/
 │   ├── questions.json         # 全部题库数据 (4个场景, 每题3个选项含评分)
 │   └── release-themes.ts      # 释放器主题配置 (6种主题风格/猫咪/文案/脚注)

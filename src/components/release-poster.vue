@@ -1,5 +1,6 @@
 <template>
     <view class="poster">
+        <!-- 彩纸层 -->
         <view class="confetti-layer">
             <text
                 v-for="(e, i) in confettiParticles"
@@ -11,30 +12,37 @@
                     left: e.left + '%',
                     animationDelay: e.delay + 's',
                 }"
-                >{{ e.char }}</text
             >
+                {{ e.char }}
+            </text>
         </view>
+
+        <!-- 猫（右侧放大） -->
         <view class="poster-cat">
             <image :src="catSrc" mode="aspectFit" class="poster-cat-img" />
         </view>
+
+        <!-- 治愈主文 -->
         <text class="poster-text">{{ message }}</text>
-        <text class="poster-error">{{ errText }}</text>
+
+        <!-- 底部：二维码(左下) + 截屏保存(下方) -->
         <view class="poster-footer">
-            <text class="poster-footer-l1">{{ footNote.l1 }}</text>
-            <text class="poster-footer-l2">{{ footNote.l2 }}</text>
-        </view>
-        <view class="poster-bottom-right">
-            <view class="poster-qr">
-                <image :src="qrSrc" mode="aspectFit" class="poster-qr-img" />
+            <view class="poster-qr-group">
+                <view class="poster-qr">
+                    <image
+                        :src="qrSrc"
+                        mode="aspectFit"
+                        class="poster-qr-img"
+                    />
+                </view>
+                <text class="poster-hint">截屏保存</text>
             </view>
-            <text class="poster-hint">长按保存 · 截图分享给朋友</text>
         </view>
     </view>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import type { FootNote } from "@/data/release-themes";
 import { themeConfetti } from "@/data/release-themes";
 import qrSrc from "@/static/erweima.jpg";
 import cat1Src from "@/static/cats/cat-1.svg";
@@ -52,8 +60,6 @@ const catMap: Record<number, string> = {
 const props = defineProps<{
     catVariant: number;
     message: string;
-    footNote: FootNote;
-    errText: string;
     confettiTheme?: string;
 }>();
 
@@ -76,10 +82,10 @@ const confettiParticles = computed(() => {
 .poster {
     position: relative;
     border: 2rpx solid #1a1a1a;
-    padding: 64rpx 40rpx 156rpx;
+    padding: 64rpx 40rpx 40rpx;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
     background: #f9f8f6;
-    overflow: visible;
+    overflow: hidden;
     animation: posterIn 0.5s ease;
     margin-bottom: 36rpx;
     width: 100%;
@@ -96,77 +102,51 @@ const confettiParticles = computed(() => {
     }
 }
 
+/* ── 猫（右侧放大） ── */
+.poster-cat {
+    position: absolute;
+    right: -20rpx;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 320rpx;
+    height: 320rpx;
+    opacity: 0.75;
+    pointer-events: none;
+    z-index: 1;
+}
+.poster-cat-img {
+    width: 100%;
+    height: 100%;
+}
+
+/* ── 主文案 ── */
 .poster-text {
-    font-size: 28rpx;
+    font-size: 30rpx;
     font-weight: 400;
     line-height: 2;
     white-space: pre-line;
     position: relative;
     z-index: 2;
-    max-width: 75%;
-    color: #555;
+    color: #333;
     font-style: italic;
-    padding-top: 56rpx;
+    padding-top: 12rpx;
+    padding-right: 180rpx;
 }
 
-.poster-error {
-    position: absolute;
-    left: 40rpx;
-    bottom: 48rpx;
-    font-size: 36rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-    opacity: 0.08;
-    font-family: Georgia, serif;
-    pointer-events: none;
-    z-index: 1;
-    letter-spacing: 2rpx;
-}
-
+/* ── 底部：二维码 + 截屏保存（左下角） ── */
 .poster-footer {
-    position: absolute;
-    right: 48rpx;
-    bottom: 176rpx;
-    text-align: right;
-    z-index: 2;
+    margin-top: 56rpx;
 }
-.poster-footer-l1 {
-    font-size: 28rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    letter-spacing: 2rpx;
-    display: block;
-}
-.poster-footer-l2 {
-    font-size: 20rpx;
-    font-weight: 500;
-    color: #555;
-    margin-top: 4rpx;
-    letter-spacing: 2rpx;
-    display: block;
-}
-
-.poster-bottom-right {
-    position: absolute;
-    right: 48rpx;
-    bottom: 48rpx;
+.poster-qr-group {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    gap: 10rpx;
-    z-index: 2;
-}
-.poster-hint {
-    font-size: 18rpx;
-    color: #aaa;
-    font-weight: 400;
-    letter-spacing: 1rpx;
-    text-align: right;
+    align-items: flex-start;
+    gap: 6rpx;
 }
 .poster-qr {
-    width: 112rpx;
-    height: 112rpx;
-    border: 2rpx solid #ddd;
+    width: 120rpx;
+    height: 120rpx;
+    border: 2rpx solid #1a1a1a;
     background: #fff;
     overflow: hidden;
 }
@@ -174,23 +154,14 @@ const confettiParticles = computed(() => {
     width: 100%;
     height: 100%;
 }
-
-.poster-cat {
-    position: absolute;
-    right: -20rpx;
-    top: -20rpx;
-    width: 200rpx;
-    height: 200rpx;
-    opacity: 0.85;
-    pointer-events: none;
-    z-index: 10;
-}
-.poster-cat-img {
-    width: 100%;
-    height: 100%;
+.poster-hint {
+    margin-left: 15rpx;
+    font-size: 20rpx;
+    color: #888;
+    letter-spacing: 2rpx;
 }
 
-/* Confetti */
+/* ── 彩纸 ── */
 .confetti-layer {
     position: absolute;
     top: 0;

@@ -46,6 +46,7 @@
                     <text class="qz-question-text">{{
                         currentQuestion.title
                     }}</text>
+                    <text v-if="clickAttempt === 1" class="qz-retap-badge">再选一次</text>
                 </view>
 
                 <!-- 选项卡片 -->
@@ -84,6 +85,9 @@
                             idx === 0 && clickAttempt === 1 && currentTrick === 8
                                 ? 'trick-tremble'
                                 : '',
+                            clickAttempt === 1
+                                ? 'opt-pulse'
+                                : '',
                             idx === 0 && clickAttempt === 1 && currentTrick <= 2
                                 ? 'shadow-red'
                                 : '',
@@ -96,6 +100,25 @@
                         <text class="qz-opt-letter">{{ opt.letter }}</text>
                         <text class="qz-opt-text">{{ opt.label }}</text>
                     </view>
+                </view>
+
+                <!-- 释放粒子 -->
+                <view v-if="particles.length" class="qz-particle-layer">
+                    <text
+                        v-for="(p, i) in particles"
+                        :key="i"
+                        class="qz-particle"
+                        :class="'qz-p' + ((i % 9) + 1)"
+                        :style="{
+                            left: p.left + '%',
+                            animationDelay: p.delay + 's',
+                            '--drift': p.drift + 'px',
+                            '--rot': p.rotate + 'deg',
+                            fontSize: p.size + 'rpx',
+                            color: p.color,
+                            textShadow: '0 0 8rpx ' + p.color,
+                        }"
+                    >{{ p.char }}</text>
                 </view>
 
                 <!-- 情绪反馈条 -->
@@ -157,6 +180,7 @@ interface Scene {
 const activeSceneId = ref("");
 const currentIndex = ref(0);
 const totalScore = ref(0);
+const answerHistory = ref<number[]>([]);
 const systemFeedback = ref("");
 const selectedOptionIndex = ref<number | null>(null);
 const showNextArrow = ref(false);
@@ -165,11 +189,25 @@ const clickAttempt = ref(0);
 const currentTrick = ref(0);
 const trickHistory = ref<number[]>([]);
 const isLocked = ref(false);
+const particles = ref<{ left: number; delay: number; drift: number; size: number; color: string; char: string; rotate: number }[]>([]);
+const shuffledQuestions = ref<Question[]>([]);
+
+// Fisher-Yates 洗牌
+const shuffleQuestions = <T>(arr: T[]): T[] => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+};
 
 // 从路由参数获取场景 id
 onLoad((query) => {
     if (query && query.sceneId) {
         activeSceneId.value = query.sceneId as string;
+        const scene = (sceneList as Scene[]).find((s) => s.id === query.sceneId);
+        shuffledQuestions.value = scene ? shuffleQuestions(scene.questions) : [];
     } else {
         uni.showToast({ title: "参数错误", icon: "none" });
     }
@@ -181,7 +219,7 @@ const activeScene = computed(() =>
 );
 const currentSceneShort = computed(() => activeScene.value?.short ?? "");
 const currentQuestions = computed(() => {
-    return activeScene.value?.questions ?? [];
+    return shuffledQuestions.value;
 });
 const maxPossibleScore = computed(() => {
     return currentQuestions.value.reduce((sum, q) => {
@@ -214,7 +252,9 @@ onShareTimeline(() => ({
 const feedbackEmotionClass = computed(() => {
     if (clickAttempt.value === 1) return "fb-fled";
     if (selectedOptionIndex.value === null) return "";
-    return selectedOptionIndex.value === 0 ? "fb-high" : "fb-chill";
+    if (selectedOptionIndex.value === 0) return "fb-high";
+    if (selectedOptionIndex.value === 1) return "fb-cool";
+    return "fb-clear";
 });
 
 // ===== 导航 =====
@@ -228,6 +268,7 @@ const goToResult = () => {
         sceneId: activeSceneId.value,
         totalScore: totalScore.value,
         maxScore: maxPossibleScore.value,
+        answerHistory: answerHistory.value,
     };
     uni.setStorageSync("quizResult", data);
     uni.navigateTo({
@@ -279,7 +320,37 @@ const onOptionClick = (idx: number, opt: Option) => {
     selectedOptionIndex.value = idx;
     systemFeedback.value = opt.feedback;
     totalScore.value += opt.score;
+    answerHistory.value[currentIndex.value] = idx;
     isLocked.value = true;
+
+    // B/C 选中时释放粒子（几何符号 + 欢快 emoji）
+    if (idx >= 1) {
+        const count = 10 + Math.floor(Math.random() * 6);
+        const geoshapes: string[] = idx === 1 ? ["✦", "◆", "●", "◈", "▪"] : ["✦", "◇", "○", "◈", "▫"];
+        const emojis = ["😌", "🫧", "🌱", "💚", "✨"];
+        // 所有粒子混入 1~2 个 emoji，其余为几何符号
+        const pool = [...geoshapes];
+        const emojiCount = 1 + Math.floor(Math.random() * 2);
+        const emojiPicks = emojis.sort(() => Math.random() - 0.5).slice(0, emojiCount);
+        for (let e = 0; e < emojiCount; e++) pool.push(emojiPicks[e]);
+        const palette =
+            idx === 1
+                ? ["rgba(248,208,120,0.95)", "rgba(228,168,72,0.88)", "rgba(252,220,148,0.82)", "rgba(216,152,56,0.9)", "rgba(240,188,104,0.86)"]
+                : ["rgba(104,216,192,0.95)", "rgba(136,224,208,0.88)", "rgba(88,188,176,0.82)", "rgba(152,232,216,0.86)", "rgba(120,216,200,0.9)"];
+        const ps: typeof particles.value = [];
+        for (let i = 0; i < count; i++) {
+            ps.push({
+                char: pool[Math.floor(Math.random() * pool.length)],
+                left: 10 + Math.floor(Math.random() * 80),
+                delay: Math.random() * 0.25,
+                drift: -90 + Math.floor(Math.random() * 180),
+                size: 20 + Math.floor(Math.random() * 22),
+                color: palette[Math.floor(Math.random() * palette.length)],
+                rotate: -180 + Math.floor(Math.random() * 360),
+            });
+        }
+        particles.value = ps;
+    }
 
     setTimeout(() => {
         showNextArrow.value = true;
@@ -296,6 +367,7 @@ const goNextQuestion = () => {
             showNextArrow.value = false;
             clickAttempt.value = 0;
             currentTrick.value = 0;
+            particles.value = [];
             isLocked.value = false;
             slideDir.value = "right";
             setTimeout(() => {
@@ -629,54 +701,106 @@ page {
 }
 
 /* 情绪反馈条 */
-/* 情绪反馈条 */
 .qz-feedback {
     position: relative;
     margin-top: 32rpx;
     background-color: #1a1a1a;
     display: flex;
     min-height: 80rpx;
-    overflow: hidden;
     animation: fbSlideUp 0.4s ease;
+    overflow: hidden;
 }
 
-/* 左侧渐变色带 */
-.qz-feedback::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 14rpx;
-    height: 100%;
-    z-index: 1;
-}
-
-.qz-feedback.fb-chill::before {
-    background: linear-gradient(180deg, #2e8b57 0%, rgba(46, 139, 87, 0.15) 100%);
-}
-
-.qz-feedback.fb-high::before {
-    background: linear-gradient(180deg, #cc4b37 0%, rgba(204, 75, 55, 0.15) 100%);
-}
-
-.qz-feedback.fb-fled::before {
-    background: linear-gradient(180deg, #ff3b30 0%, rgba(255, 59, 48, 0.15) 100%);
-}
-
-/* 极淡的色相光晕 */
-.qz-feedback.fb-chill {
-    box-shadow: inset 0 0 40rpx 0 rgba(46, 139, 87, 0.04);
+/* 情绪色渐变背景 + 呼吸光效 */
+.qz-feedback.fb-fled {
+    background: linear-gradient(135deg, #1a1a1a 0%, #3a1015 30%, #501820 50%, #3a1015 70%, #1a1a1a 100%);
+    background-size: 200% 100%;
+    animation: fbSlideUp 0.4s ease, fbBreatheFled 8s ease-in-out infinite;
 }
 .qz-feedback.fb-high {
-    box-shadow: inset 0 0 40rpx 0 rgba(204, 75, 55, 0.04);
+    background: linear-gradient(135deg, #1a1a1a 0%, #3a1515 30%, #4a1a18 50%, #3a1515 70%, #1a1a1a 100%);
+    background-size: 200% 100%;
+    animation: fbSlideUp 0.4s ease, fbBreatheHigh 8s ease-in-out infinite;
 }
-.qz-feedback.fb-fled {
-    box-shadow: inset 0 0 40rpx 0 rgba(255, 59, 48, 0.04);
+.qz-feedback.fb-cool {
+    background: linear-gradient(135deg, #1a1a1a 0%, #34281a 30%, #4a3820 50%, #34281a 70%, #1a1a1a 100%);
+    background-size: 200% 100%;
+    animation: fbSlideUp 0.4s ease, fbBreatheCool 8s ease-in-out infinite;
+}
+.qz-feedback.fb-clear {
+    background: linear-gradient(135deg, #1a1a1a 0%, #1e3530 30%, #255548 50%, #1e3530 70%, #1a1a1a 100%);
+    background-size: 200% 100%;
+    animation: fbSlideUp 0.4s ease, fbBreatheClear 8s ease-in-out infinite;
 }
 
 @keyframes fbSlideUp {
     from { opacity: 0; transform: translateY(16rpx); }
     to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fbBreatheFled {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+@keyframes fbBreatheHigh {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+@keyframes fbBreatheCool {
+    0%, 100% { background-position: 100% 50%; }
+    50% { background-position: 0% 50%; }
+}
+@keyframes fbBreatheClear {
+    0%, 100% { background-position: 100% 50%; }
+    50% { background-position: 0% 50%; }
+}
+
+/* 释放粒子 */
+.qz-particle-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 20;
+    overflow: hidden;
+}
+
+.qz-particle {
+    position: absolute;
+    top: 55%;
+    opacity: 0;
+    line-height: 1;
+    will-change: transform, opacity;
+}
+
+.qz-p1 { animation: particleUp1 1.2s ease-out forwards; }
+.qz-p2 { animation: particleUp2 1.4s ease-out forwards; }
+.qz-p3 { animation: particleUp3 1s ease-out forwards; }
+.qz-p4 { animation: particleUp1 1.3s ease-out forwards; }
+.qz-p5 { animation: particleUp2 1.1s ease-out forwards; }
+.qz-p6 { animation: particleUp3 1.5s ease-out forwards; }
+.qz-p7 { animation: particleUp1 1s ease-out forwards; }
+.qz-p8 { animation: particleUp2 1.35s ease-out forwards; }
+.qz-p9 { animation: particleUp3 1.15s ease-out forwards; }
+
+@keyframes particleUp1 {
+    0% { opacity: 0; transform: translate(0, 0) scale(0.3) rotate(var(--rot, 0deg)); }
+    15% { opacity: 1; transform: translate(var(--drift, 0px), -40rpx) scale(1.2) rotate(calc(var(--rot, 0deg) + 30deg)); }
+    50% { opacity: 0.7; transform: translate(calc(var(--drift, 0px) * 0.5), -120rpx) scale(0.9) rotate(calc(var(--rot, 0deg) + 15deg)); }
+    100% { opacity: 0; transform: translate(calc(var(--drift, 0px) * 1.5), -260rpx) scale(0.3) rotate(calc(var(--rot, 0deg) + 60deg)); }
+}
+@keyframes particleUp2 {
+    0% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(var(--rot, 0deg)); }
+    20% { opacity: 0.9; transform: translate(var(--drift, 0px), -50rpx) scale(1.4) rotate(calc(var(--rot, 0deg) - 20deg)); }
+    55% { opacity: 0.6; transform: translate(calc(var(--drift, 0px) * 0.7), -140rpx) scale(1) rotate(calc(var(--rot, 0deg) - 10deg)); }
+    100% { opacity: 0; transform: translate(calc(var(--drift, 0px) * 1.3), -280rpx) scale(0.2) rotate(calc(var(--rot, 0deg) - 40deg)); }
+}
+@keyframes particleUp3 {
+    0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(var(--rot, 0deg)); }
+    10% { opacity: 0.8; transform: translate(var(--drift, 0px), -30rpx) scale(1) rotate(calc(var(--rot, 0deg) + 10deg)); }
+    45% { opacity: 0.8; transform: translate(calc(var(--drift, 0px) * 0.3), -100rpx) scale(0.7) rotate(calc(var(--rot, 0deg) + 5deg)); }
+    100% { opacity: 0; transform: translate(calc(var(--drift, 0px) * 1.2), -240rpx) scale(0.1) rotate(calc(var(--rot, 0deg) + 30deg)); }
 }
 
 .qz-fb-body {
@@ -695,6 +819,49 @@ page {
     color: #d4d4d4;
     line-height: 1.8;
     letter-spacing: 0.5rpx;
+}
+
+/* 题目后"再选一次"徽章 */
+.qz-retap-badge {
+    display: inline-block;
+    margin-left: 16rpx;
+    padding: 6rpx 20rpx;
+    font-size: 22rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    background: #f9f8f6;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 3rpx 3rpx 0 #1a1a1a;
+    letter-spacing: 2rpx;
+    vertical-align: middle;
+    animation: retapBadgePulse 1s ease-in-out infinite;
+}
+@keyframes retapBadgePulse {
+    0%,
+    100% {
+        transform: scale(1);
+        box-shadow: 3rpx 3rpx 0 #1a1a1a;
+    }
+    50% {
+        transform: scale(1.05);
+        box-shadow: 5rpx 5rpx 0 #1a1a1a;
+    }
+}
+
+/* 选项 A 再点脉冲 */
+.qz-opt.opt-pulse {
+    animation: optPulse 1s ease-in-out infinite;
+}
+@keyframes optPulse {
+    0%,
+    100% {
+        box-shadow: 4rpx 4rpx 0 #1a1a1a;
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 6rpx 6rpx 0 #1a1a1a;
+        transform: scale(1.015);
+    }
 }
 /* 下一题按钮 */
 .qz-next-btn {

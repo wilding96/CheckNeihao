@@ -1,4 +1,4 @@
-﻿<template>
+<template>
     <view class="gq-container">
         <view class="result-area animate-fade">
             <!-- 顶部冷淡标签 -->
@@ -14,36 +14,12 @@
                 <text class="rs-score-label">{{ scoreLabel }}</text>
             </view>
 
-                        <!-- ★ 内耗释放器 — 长按蓄力 -->
-            <view
+            <!-- ★ 内耗释放器 -->
+            <ReleaseMachine
                 v-if="hasPickedAnyA && clearingPhase === 'idle'"
-                class="fw-zone"
-            >
-                <view
-                    class="fw-card"
-                    :class="{
-                        'fw-stage-1': firewallPressing && firewallStage === 1,
-                        'fw-stage-2': firewallPressing && firewallStage === 2,
-                        'fw-stage-3': firewallPressing && firewallStage === 3,
-                        [combo?.theme?.cls ?? '']: true,
-                    }"
-                    @touchstart.prevent="onFirewallTouchStart"
-                    @touchmove.prevent
-                    @touchend.prevent="onFirewallTouchEnd"
-                    @touchcancel.prevent="onFirewallTouchEnd"
-                >
-                    <view class="fw-dots">
-                        <view class="fw-dot" :class="{ 'is-lit': firewallStage >= 1 }"></view>
-                        <view class="fw-dot" :class="{ 'is-lit': firewallStage >= 2 }"></view>
-                        <view class="fw-dot" :class="{ 'is-lit': firewallStage >= 3 }"></view>
-                    </view>
-                    <text class="fw-label">{{ fwLabelText }}</text>
-                    <view class="fw-track">
-                        <view class="fw-track-bar"></view>
-                    </view>
-                    <text class="fw-meta">{{ fwMetaText }}</text>
-                </view>
-            </view>
+                :score="sceneScore"
+                @cleared="onReleaseCleared"
+            />
 
             <!-- 判词卡片 -->
             <view
@@ -51,6 +27,7 @@
                 class="rs-verdict"
             >
                 <text class="rs-verdict-title">{{ verdictTitle }}</text>
+                <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{ personalDiagnosis }}</text>
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
             </view>
 
@@ -60,6 +37,7 @@
                 class="rs-verdict rs-verdict-dissolve"
             >
                 <text class="rs-verdict-title">{{ verdictTitle }}</text>
+                <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{ personalDiagnosis }}</text>
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
             </view>
 
@@ -67,18 +45,18 @@
             <view
                 v-if="clearingPhase === 'healing' && combo"
                 class="rs-healing"
-                @touchstart.stop.prevent
-                @touchmove.stop.prevent
-                @touchend.stop.prevent
             >
                 <ReleasePoster
                     :cat-variant="Number(combo.cat.id.slice(1))"
                     :message="combo.msg"
-                    :foot-note="combo.foot"
-                    :err-text="combo.theme.err"
                     :confetti-theme="combo.theme.id"
                 />
-            </view><!-- 底部操作 -->
+                <view class="rs-share-bar">
+                    <text class="rs-share-bar-text">· · · · · · · · · · · · · · ·</text>
+                </view>
+            </view>
+
+            <!-- 底部操作 -->
             <view class="rs-footer">
                 <view class="rs-btn rs-btn-back" @click="backToHome"
                     >← 重新选择场景</view
@@ -92,12 +70,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onBeforeUnmount } from "vue";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
 import { useRelease } from "@/composables/use-release";
-import type { ReleaseTheme } from "@/data/release-themes";
 import ReleasePoster from "@/components/release-poster.vue";
+import ReleaseMachine from "@/components/release-machine.vue";
 
 interface Scene {
     id: string;
@@ -115,39 +93,28 @@ type ClearingPhase = "idle" | "shattering" | "healing";
 // ===== 状态 =====
 const activeSceneId = ref("");
 const totalScore = ref(0);
-
-const firewallPressing = ref(false);
-const firewallDone = ref(false);
-const firewallStage = ref(0);
-const firewallTimer = ref<ReturnType<typeof setTimeout> | null>(null);
-const stage1Timer = ref<ReturnType<typeof setTimeout> | null>(null);
-const stage2Timer = ref<ReturnType<typeof setTimeout> | null>(null);
+const answerHistory = ref<number[]>([]);
+const shareScore = ref(0);
 const clearingPhase = ref<ClearingPhase>("idle");
 
 const { combo, randomize } = useRelease();
 
-// 用于模板中直接读取的当前主题，避免 undefined 时的 ?. 链过长
-const currentTheme = computed<ReleaseTheme | null>(() => combo.value?.theme ?? null);
-
 // 读取数据
 onLoad(() => {
-    // 先从 storage 读取结果
     const saved = uni.getStorageSync("quizResult");
     if (saved) {
         activeSceneId.value = saved.sceneId || "";
         totalScore.value = saved.totalScore || 0;
-        // 用完清除，避免下次还读到
+        answerHistory.value = saved.answerHistory ?? [];
         uni.removeStorageSync("quizResult");
     }
-
-    // 重置防火墙状态
-    firewallDone.value = false;
-    firewallPressing.value = false;
-    firewallStage.value = 0;
     clearingPhase.value = "idle";
-
-    // 随机组合主题 / 猫 / 文案 / 脚注
     randomize();
+    const curScene = (sceneList as Scene[]).find((s) => s.id === activeSceneId.value);
+    const qLen = curScene?.questions?.length ?? 0;
+    if (qLen > 0) {
+        shareScore.value = Math.round((totalScore.value / (qLen * 30)) * 100);
+    }
 });
 
 // ===== 计算属性 =====
@@ -164,9 +131,43 @@ const sceneScore = computed(() => {
     return Math.round((totalScore.value / totalMax) * 100);
 });
 
+// 动画分数：释放时从当前值渐变到 0（用 setInterval 兼容小程序）
+const animatedScore = ref(0);
+let scoreTimer: ReturnType<typeof setInterval> | null = null;
+
 const displayScore = computed(() => {
-    if (firewallDone.value) return 0;
-    return sceneScore.value;
+    if (clearingPhase.value === "idle") {
+        if (scoreTimer !== null) {
+            clearInterval(scoreTimer);
+            scoreTimer = null;
+        }
+        animatedScore.value = sceneScore.value;
+        return sceneScore.value;
+    }
+    return animatedScore.value;
+});
+
+const startScoreAnimation = () => {
+    const from = sceneScore.value;
+    const duration = 800;
+    const start = Date.now();
+    scoreTimer = setInterval(() => {
+        const elapsed = Date.now() - start;
+        const t = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3);
+        animatedScore.value = Math.round(from * (1 - eased));
+        if (t >= 1) {
+            animatedScore.value = 0;
+            if (scoreTimer !== null) {
+                clearInterval(scoreTimer);
+                scoreTimer = null;
+            }
+        }
+    }, 16);
+};
+
+onBeforeUnmount(() => {
+    if (scoreTimer !== null) clearInterval(scoreTimer);
 });
 
 const scoreMoodClass = computed(() => {
@@ -186,12 +187,12 @@ const scoreLabel = computed(() => {
 const shareSceneName = computed(() => activeScene.value?.name ?? "精神内耗");
 
 onShareAppMessage(() => ({
-    title: `${shareSceneName.value} · 我的内耗检测结果：${displayScore.value}%`,
+    title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
     path: "/pages/home/index",
 }));
 
 onShareTimeline(() => ({
-    title: `${shareSceneName.value} · 我的内耗检测结果：${displayScore.value}%`,
+    title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
 }));
 
 const hasPickedAnyA = computed(() => totalScore.value > 0);
@@ -214,6 +215,16 @@ const verdictDesc = computed(() => {
     return '你已经摸到了成年人最舒适的生存状态——不替别人动脑子，只做自己该做的，下班心无挂碍。不要觉得这是不上进。这叫活得明白。';
 });
 
+const personalDiagnosis = computed(() => {
+    const scene = activeScene.value;
+    const history = answerHistory.value;
+    if (!scene || !history || history.length === 0) return "";
+    const aIndex = history.findIndex((idx) => idx === 0);
+    if (aIndex === -1) return "";
+    const q = scene.questions[aIndex];
+    return q?.aDiagnosis ?? "";
+});
+
 const healingText = computed(() => {
     return (
         activeScene.value?.healing ??
@@ -221,24 +232,15 @@ const healingText = computed(() => {
     );
 });
 
-const fwMetaText = computed(() => {
-    const t = currentTheme.value;
-    if (firewallPressing.value && t) {
-        const s = firewallStage.value;
-        if (s >= 1 && s <= 3) return t.fwHint[s - 1];
-    }
-    return t?.meta ?? "☁ 长按释放紧绷的思绪";
-});
+// ===== 释放器回调 =====
+const onReleaseCleared = () => {
+    startScoreAnimation();
+    clearingPhase.value = "shattering";
+    setTimeout(() => {
+        clearingPhase.value = "healing";
+    }, 500);
+};
 
-const fwLabelText = computed(() => {
-    const t = currentTheme.value;
-    if (firewallPressing.value) {
-        if (firewallStage.value === 1) return "蓄力中 · 一阶";
-        if (firewallStage.value === 2) return "蓄力中 · 二阶";
-        return "即将爆发!";
-    }
-    return t?.title ?? "✦ 内耗释放器";
-});
 // ===== 导航 =====
 const backToHome = () => {
     uni.reLaunch({ url: "/pages/home/index" });
@@ -247,49 +249,6 @@ const backToHome = () => {
 const retryScene = () => {
     const id = activeSceneId.value;
     uni.reLaunch({ url: "/pages/quiz/index?sceneId=" + id });
-};
-
-// ===== 防火墙长按 =====
-const onFirewallTouchStart = () => {
-    if (firewallDone.value) return;
-    firewallPressing.value = true;
-    firewallStage.value = 1;
-
-    stage1Timer.value = setTimeout(() => {
-        firewallStage.value = 2;
-    }, 700);
-
-    stage2Timer.value = setTimeout(() => {
-        firewallStage.value = 3;
-    }, 1400);
-
-    firewallTimer.value = setTimeout(() => {
-        firewallPressing.value = false;
-        firewallStage.value = 0;
-        firewallDone.value = true;
-        clearingPhase.value = "shattering";
-        setTimeout(() => {
-            clearingPhase.value = "healing";
-        }, 500);
-    }, 2000);
-};
-
-const onFirewallTouchEnd = () => {
-    if (firewallDone.value) return;
-    firewallPressing.value = false;
-    firewallStage.value = 0;
-    if (firewallTimer.value) {
-        clearTimeout(firewallTimer.value);
-        firewallTimer.value = null;
-    }
-    if (stage1Timer.value) {
-        clearTimeout(stage1Timer.value);
-        stage1Timer.value = null;
-    }
-    if (stage2Timer.value) {
-        clearTimeout(stage2Timer.value);
-        stage2Timer.value = null;
-    }
 };
 </script>
 
@@ -424,6 +383,8 @@ page {
     margin-bottom: 36rpx;
     border: 2rpx solid #1a1a1a;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    position: relative;
+    overflow: visible;
 }
 .rs-verdict-title {
     font-size: 28rpx;
@@ -442,6 +403,19 @@ page {
     font-weight: 500;
 }
 
+.rs-verdict-diagnosis {
+    font-size: 24rpx;
+    line-height: 1.8;
+    color: #f0c040;
+    display: block;
+    margin-bottom: 24rpx;
+    text-align: center;
+    font-style: italic;
+    padding: 16rpx 20rpx;
+    border-left: 4rpx solid #f0c040;
+    background: rgba(240, 192, 64, 0.06);
+}
+
 /* 判词消散动效 */
 .rs-verdict-dissolve {
     animation: verdictDissolve 0.5s ease forwards;
@@ -453,168 +427,7 @@ page {
     100% { opacity: 0; filter: blur(12rpx); transform: translateY(16rpx) scale(0.94); }
 }
 
-/* ★ 内耗释放器 — 长按蓄力 */
-.fw-zone {
-    margin-bottom: 28rpx;
-}
-.fw-card {
-    background: #ffffff;
-    border: 2rpx solid #1a1a1a;
-    padding: 28rpx 36rpx;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
-    position: relative;
-    overflow: hidden;
-    transition: background 0.3s, border-color 0.3s, box-shadow 0.2s;
-}
-.fw-card:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-}
-
-/* Theme variants */
-.fw-theme-terminal .fw-label { font-family: 'Courier New', 'Consolas', monospace; letter-spacing: 0; }
-.fw-theme-terminal .fw-meta { color: #4a4; font-family: 'Courier New', 'Consolas', monospace; }
-.fw-theme-terminal.fw-stage-3 .fw-label { color: #0f0; }
-
-.fw-theme-recycle .fw-meta { color: #8a8a8a; }
-
-.fw-theme-quantum .fw-label::after { content: " ⚛️"; font-size: 14px; }
-.fw-theme-quantum .fw-meta { font-family: Georgia, serif; font-style: italic; color: #8a8a8a; }
-.fw-theme-quantum.fw-stage-3 .fw-label::after { animation: spin 0.6s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-.fw-theme-loading .fw-track { height: 16rpx; border-color: transparent; background: linear-gradient(90deg, #ddd, #f0efea, #ddd); background-size: 200%; animation: loadBg 1.5s linear infinite; }
-@keyframes loadBg { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-.fw-theme-loading .fw-label { font-family: 'Courier New', 'Consolas', monospace; }
-
-.fw-theme-battery .fw-label::before { content: "🔋 "; font-size: 14px; }
-.fw-theme-battery .fw-track { height: 28rpx; border-radius: 4rpx; border: 2rpx solid #1a1a1a; background: linear-gradient(90deg, #1a1a1a, #1a1a1a, #f0efea); }
-.fw-theme-battery .fw-track-bar { background: #d34b36; }
-
-/* Charge dots — game-style stage indicator */
-.fw-dots {
-    display: flex;
-    gap: 10rpx;
-    margin-bottom: 18rpx;
-    justify-content: center;
-}
-.fw-dot {
-    width: 14rpx;
-    height: 14rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #f9f8f6;
-    transition: all 0.35s ease;
-    flex-shrink: 0;
-}
-.fw-dot.is-lit { background: #1a1a1a; }
-
-/* Stage-specific dot animations */
-.fw-stage-1 .fw-dot.d2 { }
-.fw-stage-1 .fw-dot.d3 { }
-
-.fw-stage-2 .fw-dot.is-lit { }
-
-.fw-stage-3 .fw-dot.is-lit {
-    animation: dotPulse 0.5s ease infinite alternate;
-}
-@keyframes dotPulse {
-    from { opacity: 0.6; transform: scale(0.8); }
-    to { opacity: 1; transform: scale(1.1); }
-}
-
-.fw-label {
-    font-size: 26rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    letter-spacing: 4rpx;
-    display: block;
-    margin-bottom: 20rpx;
-    text-align: center;
-}
-.fw-stage-1 .fw-label { letter-spacing: 6rpx; }
-.fw-stage-2 .fw-label { letter-spacing: 8rpx; }
-.fw-stage-3 .fw-label {
-    letter-spacing: 10rpx;
-    animation: labelBreathe 0.6s ease infinite alternate;
-}
-@keyframes labelBreathe {
-    from { opacity: 0.7; }
-    to { opacity: 1; }
-}
-
-/* Progress track */
-.fw-track {
-    height: 16rpx;
-    background: #f0efea;
-    border: 2rpx solid #1a1a1a;
-    overflow: hidden;
-}
-.fw-track-bar {
-    height: 100%;
-    width: 100%;
-    background: #1a1a1a;
-    transform-origin: right center;
-    transition: none;
-}
-.fw-meta {
-    font-size: 20rpx;
-    color: #bbb;
-    text-align: center;
-    letter-spacing: 2rpx;
-    font-weight: 500;
-    margin-top: 12rpx;
-    transition: color 0.3s;
-}
-/* Stage 1 — smooth drain */
-.fw-stage-1 {
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
-}
-.fw-stage-1 .fw-track-bar {
-    animation: barDrain1 0.7s ease forwards;
-}
-@keyframes barDrain1 {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0.7); }
-}
-
-/* Stage 2 — faster drain + card shift */
-.fw-stage-2 {
-    background: #f5f4f0;
-}
-.fw-stage-2 .fw-track-bar {
-    animation: barDrain2 0.35s ease forwards;
-    transform: scaleX(0.7);
-}
-@keyframes barDrain2 {
-    from { transform: scaleX(0.7); }
-    to { transform: scaleX(0.4); }
-}
-
-/* Stage 3 — intense, pulsing */
-.fw-stage-3 {
-    background: #1a1a1a;
-    animation: cardQuake 0.5s ease infinite alternate;
-}
-@keyframes cardQuake {
-    from { transform: translate(0, 0); box-shadow: 6rpx 6rpx 0 #1a1a1a; }
-    to { transform: translate(1rpx, 1rpx); box-shadow: 4rpx 4rpx 0 #1a1a1a; }
-}
-.fw-stage-3 .fw-label { color: #f9f8f6; }
-.fw-stage-3 .fw-dot { border-color: #f9f8f6; }
-.fw-stage-3 .fw-dot.is-lit { background: #f9f8f6; }
-.fw-stage-3 .fw-track {
-    background: #333;
-    border-color: #f9f8f6;
-}
-.fw-stage-3 .fw-track-bar {
-    background: #f9f8f6;
-    animation: barDrain3 0.4s ease forwards;
-    transform: scaleX(0.4);
-}
-@keyframes barDrain3 {
-    from { transform: scaleX(0.4); }
-    to { transform: scaleX(0.1); }
-}/* 治愈文本区 */
+/* 治愈文本区 */
 .rs-healing {
     display: flex;
     flex-direction: column;
@@ -627,32 +440,50 @@ page {
     from { opacity: 0; transform: translateY(24rpx); }
     to { opacity: 1; transform: translateY(0); }
 }
+/* 分享分隔条 */
+.rs-share-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 28rpx 0 16rpx;
+    user-select: none;
+}
+.rs-share-bar-text {
+    font-size: 20rpx;
+    color: #ccc;
+    letter-spacing: 4rpx;
+    font-weight: 400;
+}
+
 /* 底部 */
 .rs-footer {
     display: flex;
     flex-direction: column;
-    gap: 20rpx;
-    margin-top: 40rpx;
+    gap: 16rpx;
+    margin-top: 48rpx;
     padding-bottom: 40rpx;
 }
 .rs-btn {
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 28rpx;
-    font-size: 26rpx;
-    font-weight: 700;
+    padding: 22rpx;
+    font-size: 22rpx;
+    font-weight: 500;
 }
 .rs-btn-back {
-    background: #1a1a1a;
-    color: #f9f8f6;
-    letter-spacing: 2rpx;
-}
-.rs-btn-back:active { opacity: 0.7; }
-.rs-btn-retry {
     background: transparent;
     color: #999;
+    border: 2rpx solid #ddd;
+    letter-spacing: 1rpx;
+}
+.rs-btn-back:active { opacity: 0.6; }
+.rs-btn-retry {
+    background: transparent;
+    color: #bbb;
     border: 2rpx solid transparent;
+    text-decoration: underline;
+    text-underline-offset: 4rpx;
 }
 .rs-btn-retry:active { opacity: 0.5; }
 
@@ -665,11 +496,3 @@ page {
     to { opacity: 1; transform: translateY(0); }
 }
 </style>
-
-
-
-
-
-
-
-
