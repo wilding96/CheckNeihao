@@ -47,7 +47,6 @@
                 class="rs-healing"
             >
                 <ReleasePoster
-                    :cat-variant="Number(combo.cat.id.slice(1))"
                     :message="combo.msg"
                     :confetti-theme="combo.theme.id"
                 />

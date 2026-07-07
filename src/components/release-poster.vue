@@ -1,5 +1,8 @@
 <template>
     <view class="poster">
+        <!-- 噪点颗粒层 -->
+        <view class="poster-noise"></view>
+
         <!-- 彩纸层 -->
         <view class="confetti-layer">
             <text
@@ -17,9 +20,9 @@
             </text>
         </view>
 
-        <!-- 猫（右侧放大） -->
-        <view class="poster-cat">
-            <image :src="catSrc" mode="aspectFit" class="poster-cat-img" />
+        <!-- 猫（右侧放大）+ 背景底色 -->
+        <view class="poster-cat" :style="catBgStyle">
+            <image :src="catSvg" mode="aspectFit" class="poster-cat-img" />
         </view>
 
         <!-- 治愈主文 -->
@@ -42,28 +45,37 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, onMounted } from "vue";
 import { themeConfetti } from "@/data/release-themes";
+import { useCatGenerator } from "@/composables/use-cat-generator";
 import qrSrc from "@/static/erweima.jpg";
-import cat1Src from "@/static/cats/cat-1.svg";
-import cat2Src from "@/static/cats/cat-2.svg";
-import cat3Src from "@/static/cats/cat-3.svg";
-import cat4Src from "@/static/cats/cat-4.svg";
 
-const catMap: Record<number, string> = {
-    1: cat1Src,
-    2: cat2Src,
-    3: cat3Src,
-    4: cat4Src,
-};
+const { svg, randomize } = useCatGenerator();
+
+onMounted(() => {
+    randomize();
+});
 
 const props = defineProps<{
-    catVariant: number;
     message: string;
     confettiTheme?: string;
 }>();
 
-const catSrc = computed(() => catMap[props.catVariant] ?? cat1Src);
+const catSvg = computed(() => svg.value);
+
+// 猫背景色：从当前配色中选一个柔和色
+const catBgStyle = computed(() => {
+    const paleColors = [
+        "rgba(235,159,39,0.12)",
+        "rgba(154,153,149,0.12)",
+        "rgba(248,236,210,0.18)",
+        "rgba(58,41,22,0.06)",
+        "rgba(212,160,86,0.12)",
+        "rgba(240,160,48,0.15)",
+    ];
+    const color = paleColors[Math.floor(Math.random() * paleColors.length)];
+    return { backgroundColor: color };
+});
 
 const confettiParticles = computed(() => {
     const set =
@@ -91,6 +103,22 @@ const confettiParticles = computed(() => {
     width: 100%;
     box-sizing: border-box;
 }
+
+/* ── 噪点颗粒 ── */
+.poster-noise {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 120px 120px;
+    mix-blend-mode: multiply;
+}
 @keyframes posterIn {
     from {
         opacity: 0;
@@ -102,17 +130,22 @@ const confettiParticles = computed(() => {
     }
 }
 
-/* ── 猫（右侧放大） ── */
+/* ── 猫（右侧放大 + 半透明底色） ── */
 .poster-cat {
     position: absolute;
-    right: -20rpx;
+    right: 0rpx;
     top: 50%;
     transform: translateY(-50%);
-    width: 320rpx;
-    height: 320rpx;
-    opacity: 0.75;
+    width: 340rpx;
+    height: 340rpx;
+    opacity: 0.85;
     pointer-events: none;
     z-index: 1;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 60rpx;
 }
 .poster-cat-img {
     width: 100%;

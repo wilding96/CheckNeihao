@@ -1,0 +1,256 @@
+/**
+ * 猫咪生成器 composable
+ *
+ * 用法:
+ *   const { svg, genome, randomize } = useCatGenerator()
+ *   randomize()  // 生成一只新猫
+ *   svg.value    // → "data:image/svg+xml,..." 可直接用在 <image :src="svg" />
+ *
+ * 也可以指定基因组:
+ *   const cat = useCatGenerator({ srcIdx: 6, morphIdx: 0, strength: 3.2, ... })
+ */
+
+import { ref, computed } from "vue";
+import { SPLIT_CATS, type CatSource } from "@/data/split-cats";
+import { GENEPOOL, type CatGenome } from "@/data/cat-genepool";
+
+// ===== 配色方案 =====
+export interface ColorScheme {
+  name: string
+  colors: string[]
+}
+
+export const SCHEMES: ColorScheme[] = [
+  { name: "橘猫", colors: ["#EB9F27","#E2841B","#F9A941","#F9EFDD","#643A0B","#3A2916","#F4A13E"] },
+  { name: "灰猫", colors: ["#9A9995","#675B4C","#D5A183","#F7F0E3","#4F3B22","#1A1511","#EAB8AA"] },
+  { name: "奶油", colors: ["#F8ECD2","#827560","#F4A13E","#FBEFDD","#5E5139","#3A2916","#F0B693"] },
+  { name: "黑猫", colors: ["#3A2916","#5E5139","#A39683","#8B7D68","#1A1511","#010101","#675B4C"] },
+  { name: "虎斑", colors: ["#D4A056","#B5843E","#F5B85A","#F5E6C8","#7A5C2E","#3A2916","#E8A060"] },
+  { name: "三花", colors: ["#F0A030","#3A2916","#E8D5B0","#F5E6C8","#B08040","#1A1511","#D49050"] },
+];
+
+// ===== SVG 滤镜变形预设 =====
+export interface MorphPreset {
+  name: string
+  freq: string
+  scale: string
+  octaves: string
+}
+
+export const MORPH_PRESETS: MorphPreset[] = [
+  { name: "微扭", freq: "0.015", scale: "6",  octaves: "3" },
+  { name: "荡漾", freq: "0.025", scale: "10", octaves: "2" },
+  { name: "软泥", freq: "0.035", scale: "12", octaves: "4" },
+  { name: "胖头", freq: "0.012", scale: "14", octaves: "2" },
+  { name: "波浪", freq: "0.018", scale: "18", octaves: "3" },
+  { name: "懒散", freq: "0.008", scale: "20", octaves: "2" },
+];
+
+// ===== 工具函数 =====
+function seededRandom(seed: number): () => number {
+  return function () {
+    let t = (seed += 0x6d2b79f5);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+// ===== 颜色映射 =====
+function colorFromPath(fill: string, schemeColors: string[]): string {
+  if (!fill || fill === "none" || fill === "#010101" || fill === "#000") return schemeColors[5];
+  if (fill === "#3A2916") return schemeColors[5];
+  if (fill === "#1A1511") return schemeColors[5];
+  const hex = fill.replace("#", "");
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
+  const lum = (r * 299 + g * 587 + b * 114) / 1000;
+  if (lum < 50) return schemeColors[5];
+  if (lum < 100) return schemeColors[1];
+  if (lum < 160) return schemeColors[2] || schemeColors[3];
+  if (lum < 200) return schemeColors[3] || schemeColors[4];
+  return schemeColors[3] || schemeColors[0];
+}
+
+// ===== SVG 路径解析与变形 =====
+interface PathSegment {
+  cmd: string
+  nums: number[]
+}
+
+function parsePathCommands(d: string): PathSegment[] {
+  const segments: PathSegment[] = [];
+  const regex = /([MmLlHhVvCcSsQqTtAaZz])\s*([^MmLlHhVvCcSsQqTtAaZz]*)/g;
+  let m: RegExpExecArray | null;
+  while ((m = regex.exec(d)) !== null) {
+    const cmd = m[1];
+    const nums = m[2]
+      .trim()
+      .split(/[\s,]+/)
+      .filter((s) => s !== "")
+      .map(Number);
+    if (nums.length > 0) segments.push({ cmd, nums });
+  }
+  return segments;
+}
+
+function morphPath(d: string, strength: number, rand: () => number): string {
+  const segments = parsePathCommands(d);
+  if (segments.length === 0) return d;
+
+  const newSegments: { cmd: string; nums: number[] }[] = segments.map((seg) => {
+    const newNums: number[] = [];
+    let i = 0;
+    while (i < seg.nums.length) {
+      if ((seg.cmd === "a" || seg.cmd === "A") && seg.nums.length - i >= 7) {
+        newNums.push(
+          seg.nums[i],
+          seg.nums[i + 1],
+          seg.nums[i + 2],
+          seg.nums[i + 3],
+          seg.nums[i + 4],
+          seg.nums[i + 5] + (rand() - 0.5) * strength,
+          seg.nums[i + 6] + (rand() - 0.5) * strength,
+        );
+        i += 7;
+      } else if (seg.cmd === "h" || seg.cmd === "H") {
+        newNums.push(seg.nums[i] + (rand() - 0.5) * strength * 0.5);
+        i += 1;
+      } else if (seg.cmd === "v" || seg.cmd === "V") {
+        newNums.push(seg.nums[i] + (rand() - 0.5) * strength * 0.5);
+        i += 1;
+      } else {
+        newNums.push(
+          seg.nums[i] + (rand() - 0.5) * strength,
+          i + 1 < seg.nums.length
+            ? seg.nums[i + 1] + (rand() - 0.5) * strength
+            : seg.nums[i],
+        );
+        i += 2;
+      }
+    }
+    return { cmd: seg.cmd, nums: newNums };
+  });
+
+  return newSegments.map((s) => s.cmd + s.nums.join(",")).join(" ");
+}
+
+// ===== 核心: 猫咪 SVG 生成 =====
+export function buildCatSvg(genome: CatGenome): string {
+  const src = SPLIT_CATS[genome.srcIdx % SPLIT_CATS.length];
+  const scheme = SCHEMES[genome.schemeIdx % SCHEMES.length];
+  const morph = MORPH_PRESETS[genome.morphIdx % MORPH_PRESETS.length];
+
+  const vb = src.viewBox.split(" ").map(Number);
+  const [vbx, vby, vbw, vbh] = vb;
+
+  const mirrorXform = genome.mirror
+    ? `translate(${vbx + vbw / 2},0) scale(-1,1) translate(${-(vbx + vbw / 2)},0)`
+    : "";
+
+  // 确定性种子: 同一基因组永远生成一样的结果
+  const seedSrc =
+    genome.srcIdx * 100 +
+    genome.morphIdx * 10 +
+    Math.round(genome.strength * 10) +
+    (genome.mirror ? 5000 : 0);
+  const rand = seededRandom(seedSrc);
+
+  const svgPaths = src.paths
+    .map((p) => {
+      const mapped = colorFromPath(p.fill, scheme.colors);
+      const mp = morphPath(p.d, genome.strength, rand);
+      return `<path fill="${mapped}" d="${mp}"/>`;
+    })
+    .join("\n");
+
+  const filterSeed = genome.srcIdx * 1000 + genome.morphIdx * 100 + Math.round(genome.strength * 5);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg"
+    viewBox="${vbx} ${vby} ${vbw} ${vbh}"
+    width="${vbw}" height="${vbh}">
+  <defs>
+    <filter id="morph" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise"
+        baseFrequency="${morph.freq}"
+        numOctaves="${morph.octaves}"
+        result="n" seed="${filterSeed}"/>
+      <feDisplacementMap in="SourceGraphic" in2="n"
+        scale="${morph.scale}"
+        xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <g transform="${mirrorXform}" filter="url(#morph)">
+    <g transform="translate(${vbx + vbw / 2},${vby + vbh / 2})
+      scale(${genome.sx},${genome.sy})
+      translate(${-(vbx + vbw / 2)},${-(vby + vbh / 2)})">
+      ${svgPaths}
+    </g>
+  </g>
+</svg>`;
+}
+
+// ===== 把 SVG 字符串转为 data URL（可在 <image :src> 中使用） =====
+export function svgToDataUrl(svg: string): string {
+  const encoded = encodeURIComponent(svg);
+  return `data:image/svg+xml,${encoded}`;
+}
+
+// ===== 随机基因组生成 =====
+export function randomGenome(): CatGenome {
+  return {
+    srcIdx: Math.floor(Math.random() * SPLIT_CATS.length),
+    morphIdx: Math.floor(Math.random() * MORPH_PRESETS.length),
+    strength: 1.5 + Math.random() * 5,
+    sx: 0.85 + Math.random() * 0.3,
+    sy: 0.85 + Math.random() * 0.3,
+    rot: (Math.random() - 0.5) * 10,
+    mirror: Math.random() > 0.5,
+    schemeIdx: Math.floor(Math.random() * SCHEMES.length),
+  };
+}
+
+function mutateGenome(g: CatGenome): CatGenome {
+  return {
+    srcIdx:
+      Math.random() < 0.3 ? Math.floor(Math.random() * SPLIT_CATS.length) : g.srcIdx,
+    morphIdx:
+      Math.random() < 0.35 ? Math.floor(Math.random() * MORPH_PRESETS.length) : g.morphIdx,
+    strength: clamp(g.strength * (0.7 + Math.random() * 0.6), 0.8, 8),
+    sx: clamp(g.sx * (0.82 + Math.random() * 0.36), 0.7, 1.3),
+    sy: clamp(g.sy * (0.82 + Math.random() * 0.36), 0.7, 1.3),
+    rot: clamp(g.rot + (Math.random() - 0.5) * 6, -12, 12),
+    mirror: Math.random() < 0.2 ? !g.mirror : g.mirror,
+    schemeIdx:
+      Math.random() < 0.35 ? Math.floor(Math.random() * SCHEMES.length) : g.schemeIdx,
+  };
+}
+
+export function breedGenome(pool: CatGenome[]): { genome: CatGenome; fromPool: boolean } {
+  if (pool.length > 0 && Math.random() < 0.6) {
+    const parent = pool[Math.floor(Math.random() * pool.length)];
+    return { genome: mutateGenome(parent), fromPool: true };
+  }
+  return { genome: randomGenome(), fromPool: false };
+}
+
+// ===== Vue Composable =====
+export function useCatGenerator(initialGenome?: CatGenome) {
+  const pool = [...GENEPOOL];
+  const g = initialGenome || (pool.length > 0 ? breedGenome(pool).genome : randomGenome());
+  const genome = ref<CatGenome>(g);
+  const svg = computed(() => svgToDataUrl(buildCatSvg(genome.value)));
+
+  function randomize(): CatGenome {
+    const result = breedGenome(pool);
+    genome.value = result.genome;
+    return result.genome;
+  }
+
+  return { svg, genome, randomize };
+}
