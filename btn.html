@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>大招能量按钮特效</title>
+<style>
+  /* 页面背景暗色，衬托发光效果 */
+  body {
+    margin: 0;
+    height: 100vh;
+    background-color: #120907;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  /* 核心容器 */
+  .ult-container {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  /* 闪电画布层：覆盖在按钮周围 */
+  #lightning-canvas {
+    position: absolute;
+    top: -50px;
+    left: -50px;
+    width: 300px;
+    height: 300px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 大招按钮主体（外层蓝色发光圈） */
+  .ult-button {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #001133 30%, #002255 70%);
+    box-shadow: 0 0 25px #0055ff, 
+                0 0 50px rgba(0, 85, 255, 0.6),
+                inset 0 0 20px rgba(0, 170, 255, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    z-index: 2;
+    animation: energy-breath 2.5s infinite ease-in-out;
+  }
+
+  /* 呼吸灯动画 */
+  @keyframes energy-breath {
+    0%, 100% {
+      box-shadow: 0 0 20px #0055ff, 0 0 40px rgba(0, 85, 255, 0.4);
+      transform: scale(1);
+    }
+    50% {
+      box-shadow: 0 0 50px #00aaff, 0 0 100px rgba(0, 170, 255, 0.9), 0 0 150px rgba(0, 100, 255, 0.4);
+      transform: scale(1.06);
+    }
+  }
+
+  /* 旋转光环共用样式 */
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    pointer-events: none;
+  }
+
+  /* 内层青色亮圈 */
+  .ring-inner {
+    width: 105px;
+    height: 105px;
+    border-top: 3px solid #00f0ff;
+    border-bottom: 3px solid #00f0ff;
+    border-left: 3px solid rgba(0, 240, 255, 0.3);
+    border-right: 3px solid rgba(0, 240, 255, 0.3);
+    filter: drop-shadow(0 0 8px #00f0ff);
+    animation: rotate-clockwise 3s linear infinite;
+  }
+
+  /* 外层幽蓝色光圈 */
+  .ring-outer {
+    width: 125px;
+    height: 125px;
+    border-top: 2px solid #0055ff;
+    border-right: 2px solid #0055ff;
+    filter: drop-shadow(0 0 5px #0055ff);
+    animation: rotate-counter 4s linear infinite;
+  }
+
+  /* 旋转动画 */
+  @keyframes rotate-clockwise {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  @keyframes rotate-counter {
+    0% { transform: rotate(360deg); }
+    100% { transform: rotate(0deg); }
+  }
+
+  /* 中心电源图标（⏻ 样式） */
+  .skill-icon {
+    position: relative;
+    width: 50px;
+    height: 50px;
+    z-index: 3;
+    animation: icon-breath 3s infinite ease-in-out;
+  }
+  /* 竖线 */
+  .skill-icon::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 28px;
+    background: #ffffff;
+    border-radius: 3px;
+    box-shadow: 0 0 10px #ffffff;
+  }
+  /* 半圆 */
+  .skill-icon::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 32px;
+    height: 16px;
+    border: 5px solid #ffffff;
+    border-top: none;
+    border-radius: 0 0 20px 20px;
+    filter: drop-shadow(4px 4px 6px rgba(255,255,255,0.5))
+            drop-shadow(-4px 4px 6px rgba(255,255,255,0.5));
+  }
+
+  @keyframes icon-breath {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.92); opacity: 0.7; }
+  }
+
+  /* 底部文案 */
+  .key-hint {
+    position: absolute;
+    bottom: -25px;
+    color: #ffffff;
+    font-family: 'Arial', sans-serif;
+    font-size: 14px;
+    letter-spacing: 3px;
+    white-space: nowrap;
+    text-shadow: 0 0 8px #00aaff, 0 0 15px #0055ff;
+    animation: text-glow 2s infinite ease-in-out;
+  }
+</style>
+</head>
+<body>
+
+<div class="ult-container">
+  <canvas id="lightning-canvas" width="300" height="300"></canvas>
+  
+  <div class="ult-button">
+    <div class="ring ring-outer"></div>
+    <div class="ring ring-inner"></div>
+    <div class="skill-icon"></div><!-- ⏻ 电源符号 -->
+  </div>
+  
+  <div class="key-hint">按下清空</div>
+</div>
+
+<script>
+  // --- 随机闪电/裂痕的 JS 特效实现 ---
+  const canvas = document.getElementById('lightning-canvas');
+  const ctx = canvas.getContext('2d');
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+
+  function drawLightning() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // 触发概率：每一帧有 15% 的几率产生一道闪电
+    if (Math.random() > 0.15) return;
+
+    // 随机闪电的起点（按钮边缘附近）和终点（向外扩散）
+    let angle = Math.random() * Math.PI * 2;
+    let startRadius = 60 + Math.random() * 10;
+    let endRadius = 100 + Math.random() * 40;
+
+    let x = centerX + Math.cos(angle) * startRadius;
+    let y = centerY + Math.sin(angle) * startRadius;
+    
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+
+    // 闪电折线段数
+    const steps = 3; 
+    for (let i = 1; i <= steps; i++) {
+      let currentRadius = startRadius + (endRadius - startRadius) * (i / steps);
+      // 给角度加一点随机抖动，形成折线/裂痕感
+      let currentAngle = angle + (Math.random() - 0.5) * 0.4; 
+      
+      x = centerX + Math.cos(currentAngle) * currentRadius;
+      y = centerY + Math.sin(currentAngle) * currentRadius;
+      ctx.lineTo(x, y);
+    }
+
+    // 闪电样式：冰蓝色、发光
+    ctx.strokeStyle = '#b3f0ff';
+    ctx.lineWidth = 1.5 + Math.random() * 2;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = '#00aaff';
+    ctx.stroke();
+  }
+
+  // 循环渲染动画
+  function animate() {
+    drawLightning();
+    requestAnimationFrame(animate);
+  }
+  
+  // 启动闪电
+  animate();
+</script>
+
+</body>
+</html>
