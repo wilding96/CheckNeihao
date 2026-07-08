@@ -190,6 +190,7 @@ const clickAttempt = ref(0);
 const currentTrick = ref(0);
 const trickHistory = ref<number[]>([]);
 const isLocked = ref(false);
+let dFeedbackIndex = 0;
 const particles = ref<{ left: number; delay: number; drift: number; size: number; color: string; char: string; rotate: number }[]>([]);
 const shuffledQuestions = ref<Question[]>([]);
 
@@ -208,7 +209,20 @@ onLoad((query) => {
     if (query && query.sceneId) {
         activeSceneId.value = query.sceneId as string;
         const scene = (sceneList as Scene[]).find((s) => s.id === query.sceneId);
-        shuffledQuestions.value = scene ? shuffleQuestions(scene.questions) : [];
+        const raw = scene ? shuffleQuestions(scene.questions) : [];
+        // 每道题追加 D 选项（逃逸口：以上都不像，不计分）
+        shuffledQuestions.value = raw.map((q) => ({
+            ...q,
+            options: [
+                ...q.options,
+                {
+                    letter: "D",
+                    label: "以上都不符合",
+                    score: 0,
+                    feedback: "",
+                },
+            ],
+        }));
     } else {
         uni.showToast({ title: "参数错误", icon: "none" });
     }
@@ -311,6 +325,15 @@ const onOptionClick = (idx: number, opt: Option) => {
         return;
     }
 
+    const dFeedbackPool = [
+        "不是每道题都能刚好装下一个人，跳过没关系。",
+        "没有满意的？正常，答案本来就不止这三个。",
+        "跳过就跳过了，下一道。",
+        "有些问题确实没有标准答案，你只是发现了这一点。",
+        "不做选择本身也是一种态度。",
+        "所谓的内耗检测，本来就不用每题都对号入座。",
+    ];
+
     // 第二次点击：归位 → 正常选中
     if (idx === 0 && clickAttempt.value === 1) {
         clickAttempt.value = 2;
@@ -320,12 +343,17 @@ const onOptionClick = (idx: number, opt: Option) => {
     // 正常选中
     selectedOptionIndex.value = idx;
     systemFeedback.value = opt.feedback;
+    // D 选项：逃逸口反馈覆盖
+    if (idx === currentQuestion.value.options.length - 1) {
+        systemFeedback.value = dFeedbackPool[dFeedbackIndex % dFeedbackPool.length];
+        dFeedbackIndex++;
+    }
     totalScore.value += opt.score;
     answerHistory.value[currentIndex.value] = idx;
     isLocked.value = true;
 
-    // B/C 选中时释放粒子（几何符号 + 欢快 emoji）
-    if (idx >= 1) {
+    // B/C 选中时释放粒子（D 不放）
+    if (idx >= 1 && idx <= 2) {
         const count = 10 + Math.floor(Math.random() * 6);
         const geoshapes: string[] = idx === 1 ? ["✦", "◆", "●", "◈", "▪"] : ["✦", "◇", "○", "◈", "▫"];
         const emojis = ["😌", "🫧", "🌱", "💚", "✨"];

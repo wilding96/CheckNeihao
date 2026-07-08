@@ -97,6 +97,18 @@
                 </view>
             </view>
 
+            <!-- 0分彩蛋：全选 D 或全选 C 没触发过选项A -->
+            <view
+                v-if="sceneScore === 0 && clearingPhase === 'idle'"
+                class="rs-zero-egg"
+            >
+                <view class="rs-zero-card" @click="onZeroTap">
+                    <text class="rs-zero-line1">{{ zeroLines[zeroIndex].a }}</text>
+                    <text class="rs-zero-line2">{{ zeroLines[zeroIndex].b }}</text>
+                </view>
+                <text class="rs-zero-prompt">点一下，换一句</text>
+            </view>
+
             <!-- 底部操作 -->
             <view class="rs-footer">
                 <view class="rs-btn rs-btn-back" @click="backToHome"
@@ -137,6 +149,22 @@ const totalScore = ref(0);
 const answerHistory = ref<number[]>([]);
 const shareScore = ref(0);
 const clearingPhase = ref<ClearingPhase>("idle");
+
+// ═══ 0分彩蛋 ═══
+const zeroIndex = ref(0);
+const zeroLines = [
+    { a: "没有选项是你的形状", b: "但你已经赢了——你拒绝被输入" },
+    { a: "有些问题本来就没有答案", b: "而你选择不假装有" },
+    { a: "你跳过了所有题目", b: "所以呢？世界照转，工资照发" },
+    { a: "内耗值 0%", b: "——恭喜你，已成佛" },
+    { a: "检测报告说你没病", b: "但如果你觉得有，那就是检测的问题" },
+    { a: "今天的内耗检测仪坏了", b: "好消息：你省下了三分钟人生" },
+    { a: "你拒绝了被分类", b: "某种程度上这是最高的反抗" },
+    { a: "0 分不是因为你不存在", b: "是因为你这套题的格子太小" },
+];
+const onZeroTap = () => {
+    zeroIndex.value = (zeroIndex.value + 1) % zeroLines.length;
+};
 
 // ═══ 闪电数据驱动（双主题随机） ═══
 interface BoltSeg {
@@ -940,6 +968,44 @@ page {
     color: #ccc;
     letter-spacing: 4rpx;
     font-weight: 400;
+}
+
+/* 0分彩蛋卡片 */
+.rs-zero-egg {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 48rpx;
+}
+.rs-zero-card {
+    padding: 48rpx 40rpx;
+    background: #faf9f5;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20rpx;
+}
+.rs-zero-line1 {
+    font-size: 34rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+    text-align: center;
+    line-height: 1.6;
+}
+.rs-zero-line2 {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #777;
+    text-align: center;
+    line-height: 1.7;
+}
+.rs-zero-prompt {
+    margin-top: 20rpx;
+    font-size: 20rpx;
+    color: #bbb;
+    letter-spacing: 2rpx;
 }
 
 /* 底部 */
