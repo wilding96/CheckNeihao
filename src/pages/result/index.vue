@@ -26,17 +26,28 @@
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
             </view>
 
-            <!-- ★ 释放按钮（位于判词下方，中心对齐卡片底部） -->
+            <!-- ★ 释放按钮（位于判词下方，中心对齐卡片底部） — 双主题随机 -->
             <view
                 v-if="hasPickedAnyA && clearingPhase === 'idle'"
                 class="rs-release-trigger"
+                :class="['lt-theme', ltThemeClass]"
                 @click="onVerdictTap"
             >
-                <canvas
-                    type="2d"
-                    id="lightning-canvas"
-                    class="rs-trigger-lightning"
-                />
+                <!-- 闪电层 — Vue 数据驱动 -->
+                <view class="lightning-layer">
+                    <view
+                        v-for="bolt in bolts"
+                        :key="bolt.id"
+                        class="bolt-group"
+                    >
+                        <view
+                            v-for="(seg, si) in bolt.segments"
+                            :key="si"
+                            :class="seg.className"
+                            :style="segStyle(seg)"
+                        />
+                    </view>
+                </view>
                 <view class="rs-trigger-btn">
                     <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
                     <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
@@ -53,6 +64,7 @@
                 <ReleaseMachine
                     :score="sceneScore"
                     @started="onReleaseStarted"
+                    @score-update="onScoreUpdate"
                     @cleared="onReleaseCleared"
                 />
             </view>
@@ -125,6 +137,106 @@ const totalScore = ref(0);
 const answerHistory = ref<number[]>([]);
 const shareScore = ref(0);
 const clearingPhase = ref<ClearingPhase>("idle");
+
+// ═══ 闪电数据驱动（双主题随机） ═══
+interface BoltSeg {
+    left: number;
+    top: number;
+    width: number;
+    angle: number;
+    className: string;
+}
+interface LightningBolt {
+    id: number;
+    segments: BoltSeg[];
+}
+const bolts = ref<LightningBolt[]>([]);
+let boltIdCounter = 0;
+const ltThemeClass = ref(Math.random() > 0.5 ? "theme-a" : "theme-b");
+let lightningTimer: ReturnType<typeof setInterval> | null = null;
+
+const segStyle = (seg: BoltSeg) => {
+    const base = {
+        left: seg.left + "rpx",
+        top: seg.top + "rpx",
+        width: seg.width + "rpx",
+        transform: `rotate(${seg.angle}deg)`,
+        transformOrigin: "0 0",
+    };
+    // 需要在 style 里用 height 区分主线和白芯（白芯更细）
+    return base;
+};
+
+const startLightning = () => {
+    const cx = 210;
+    const cy = 210;
+    const isThemeA = ltThemeClass.value === "theme-a";
+
+    lightningTimer = setInterval(() => {
+        if (Math.random() > 0.16) return;
+
+        const baseAngle = Math.random() * Math.PI * 2;
+        const sr = 80 + Math.random() * 16;
+        const er = 120 + Math.random() * 70;
+        const branches = 1 + Math.floor(Math.random() * 3);
+        const jitter = 0.35;
+
+        for (let b = 0; b < branches; b++) {
+            const offset = b === 0 ? 0 : (Math.random() - 0.5) * 0.9;
+            const lenScale = b === 0 ? 1 : 0.35 + Math.random() * 0.55;
+            const segCount = b === 0 ? 4 : 2 + Math.floor(Math.random() * 3);
+            const segments: BoltSeg[] = [];
+
+            let px = cx + Math.cos(baseAngle + offset) * sr;
+            let py = cy + Math.sin(baseAngle + offset) * sr;
+
+            for (let i = 1; i <= segCount; i++) {
+                const t = i / segCount;
+                const r = sr + (er - sr) * t * lenScale;
+                const a = (baseAngle + offset) + (Math.random() - 0.5) * jitter * (0.5 + t);
+                const nx = cx + Math.cos(a) * r;
+                const ny = cy + Math.sin(a) * r;
+
+                const dx = nx - px;
+                const dy = ny - py;
+                const segLen = Math.sqrt(dx * dx + dy * dy);
+                const segAngle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+                // 主线条
+                segments.push({
+                    left: px,
+                    top: py,
+                    width: segLen,
+                    angle: segAngle,
+                    className: "lightning-bolt",
+                });
+
+                // 白芯（仅蓝光主题）
+                if (isThemeA) {
+                    segments.push({
+                        left: px,
+                        top: py,
+                        width: segLen,
+                        angle: segAngle,
+                        className: "lightning-core",
+                    });
+                }
+
+                px = nx;
+                py = ny;
+            }
+
+            const id = ++boltIdCounter;
+            bolts.value.push({ id, segments });
+
+            // 生命周期结束 → 移除
+            const life = 250 + Math.random() * 350;
+            setTimeout(() => {
+                bolts.value = bolts.value.filter((blt) => blt.id !== id);
+            }, life);
+        }
+    }, 160);
+};
 
 const { combo, randomize } = useRelease();
 
@@ -199,7 +311,7 @@ const startScoreAnimation = () => {
 
 onBeforeUnmount(() => {
     if (scoreTimer !== null) clearInterval(scoreTimer);
-    if (lightningInterval) clearInterval(lightningInterval);
+    if (lightningTimer !== null) clearInterval(lightningTimer);
 });
 
 const scoreMoodClass = computed(() => {
@@ -276,72 +388,16 @@ const onReleaseStarted = () => {
     startScoreAnimation();
 };
 
+const onScoreUpdate = (val: number) => {
+    animatedScore.value = val;
+};
+
 const onReleaseCleared = () => {
     clearingPhase.value = "healing";
 };
 
-// ═══ 闪电画布特效（仿 btn.html） ═══
-let lightningInterval: ReturnType<typeof setInterval> | null = null;
-
-const setupLightning = () => {
-    uni.createSelectorQuery()
-        .select("#lightning-canvas")
-        .fields({ node: true, size: true }, undefined as any)
-        .exec((res: any) => {
-            const data = res?.[0];
-            if (!data || !data.node) return;
-
-            const canvas = data.node;
-            const ctx = canvas.getContext("2d");
-            if (!ctx) return;
-
-            const dpr = uni.getSystemInfoSync().devicePixelRatio || 1;
-            const w = data.width || 300;
-            const h = data.height || 300;
-            canvas.width = w * dpr;
-            canvas.height = h * dpr;
-            ctx.scale(dpr, dpr);
-
-            const cx = w / 2;
-            const cy = h / 2;
-
-            const drawLightning = () => {
-                ctx.clearRect(0, 0, w, h);
-
-                if (Math.random() > 0.15) return;
-
-                const angle = Math.random() * Math.PI * 2;
-                const startR = 60 + Math.random() * 10;
-                const endR = 80 + Math.random() * 40;
-
-                let x = cx + Math.cos(angle) * startR;
-                let y = cy + Math.sin(angle) * startR;
-
-                ctx.beginPath();
-                ctx.moveTo(x, y);
-
-                for (let i = 1; i <= 3; i++) {
-                    const t = i / 3;
-                    const curR = startR + (endR - startR) * t;
-                    const curA = angle + (Math.random() - 0.5) * 0.4;
-                    x = cx + Math.cos(curA) * curR;
-                    y = cy + Math.sin(curA) * curR;
-                    ctx.lineTo(x, y);
-                }
-
-                ctx.strokeStyle = "#b3f0ff";
-                ctx.lineWidth = 1.5 + Math.random() * 2;
-                ctx.shadowBlur = 10;
-                ctx.shadowColor = "#00aaff";
-                ctx.stroke();
-            };
-
-            lightningInterval = setInterval(drawLightning, 40);
-        });
-};
-
 onMounted(() => {
-    setTimeout(setupLightning, 200);
+    setTimeout(startLightning, 200);
 });
 
 // ===== 导航 =====
@@ -593,8 +649,8 @@ page {
     z-index: 5;
 }
 
-/* 闪电画布层 */
-.rs-trigger-lightning {
+/* ===== 闪电层（Vue 数据驱动） ===== */
+.lightning-layer {
     position: absolute;
     top: -120rpx;
     left: 50%;
@@ -605,52 +661,103 @@ page {
     z-index: 1;
 }
 
-/* 按钮主体 */
+/* === 双主题共用结构 === */
 .rs-trigger-btn {
     position: relative;
     width: 180rpx;
     height: 180rpx;
     border-radius: 50%;
-    background: radial-gradient(circle at 45% 40%, #152244 30%, #0d1528 70%);
-    box-shadow:
-        0 0 24rpx rgba(40, 100, 255, 0.5),
-        0 0 48rpx rgba(40, 100, 255, 0.3),
-        inset 0 0 20rpx rgba(60, 140, 255, 0.2);
     display: flex;
     justify-content: center;
     align-items: center;
-    animation: triggerBreath 2.5s ease-in-out infinite;
 }
 .rs-release-trigger:active .rs-trigger-btn {
     transform: scale(0.92);
-    box-shadow:
-        0 0 36rpx rgba(80, 160, 255, 0.7),
-        0 0 72rpx rgba(40, 120, 255, 0.5);
 }
 
-@keyframes triggerBreath {
-    0%,
-    100% {
-        box-shadow:
-            0 0 20rpx rgba(40, 100, 255, 0.4),
-            0 0 40rpx rgba(40, 100, 255, 0.2);
-    }
-    50% {
-        box-shadow:
-            0 0 40rpx rgba(60, 160, 255, 0.7),
-            0 0 80rpx rgba(60, 160, 255, 0.4),
-            0 0 120rpx rgba(40, 100, 255, 0.2);
-    }
-}
-
-/* 旋转光环 */
 .rs-trigger-ring {
     position: absolute;
     border-radius: 50%;
     border: 2rpx solid transparent;
     pointer-events: none;
 }
-.rs-trigger-ring-inner {
+
+.rs-trigger-icon {
+    position: relative;
+    width: 64rpx;
+    height: 64rpx;
+}
+
+.rs-trigger-icon::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 6rpx;
+    height: 36rpx;
+    border-radius: 3rpx;
+}
+
+.rs-trigger-icon::after {
+    content: "";
+    position: absolute;
+    bottom: 6rpx;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 38rpx;
+    height: 18rpx;
+    border-width: 6rpx;
+    border-style: solid;
+    border-top: none;
+    border-radius: 0 0 22rpx 22rpx;
+}
+
+.rs-trigger-hint {
+    margin-top: 8rpx;
+    font-size: 22rpx;
+    font-weight: 700;
+    letter-spacing: 6rpx;
+}
+
+/* 公用旋转 */
+@keyframes ringClockwise {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+@keyframes ringCounter {
+    0% { transform: rotate(360deg); }
+    100% { transform: rotate(0deg); }
+}
+
+/* ==========================
+   ☯ 主题 A：原版蓝光能量
+   ========================== */
+.lt-theme.theme-a .rs-trigger-btn {
+    background: radial-gradient(circle at 45% 40%, #152244 30%, #0d1528 70%);
+    box-shadow:
+        0 0 24rpx rgba(40, 100, 255, 0.5),
+        0 0 48rpx rgba(40, 100, 255, 0.3),
+        inset 0 0 20rpx rgba(60, 140, 255, 0.2);
+    animation: a-breath 2.5s ease-in-out infinite;
+}
+.lt-theme.theme-a:active .rs-trigger-btn {
+    box-shadow:
+        0 0 36rpx rgba(80, 160, 255, 0.7),
+        0 0 72rpx rgba(40, 120, 255, 0.5);
+}
+@keyframes a-breath {
+    0%, 100% {
+        box-shadow: 0 0 20rpx rgba(40, 100, 255, 0.4), 0 0 40rpx rgba(40, 100, 255, 0.2);
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 0 0 40rpx rgba(60, 160, 255, 0.7), 0 0 80rpx rgba(60, 160, 255, 0.4), 0 0 120rpx rgba(40, 100, 255, 0.2);
+        transform: scale(1.06);
+    }
+}
+
+.lt-theme.theme-a .rs-trigger-ring-inner {
     width: 136rpx;
     height: 136rpx;
     border-top: 3rpx solid rgba(0, 220, 255, 0.8);
@@ -660,7 +767,7 @@ page {
     filter: drop-shadow(0 0 6rpx rgba(0, 220, 255, 0.6));
     animation: ringClockwise 3s linear infinite;
 }
-.rs-trigger-ring-outer {
+.lt-theme.theme-a .rs-trigger-ring-outer {
     width: 162rpx;
     height: 162rpx;
     border-top: 2rpx solid rgba(60, 100, 255, 0.6);
@@ -670,74 +777,135 @@ page {
     filter: drop-shadow(0 0 4rpx rgba(60, 100, 255, 0.4));
     animation: ringCounter 4s linear infinite;
 }
-@keyframes ringClockwise {
-    0% {
-        transform: rotate(0deg);
-    }
-    100% {
-        transform: rotate(360deg);
-    }
-}
-@keyframes ringCounter {
-    0% {
-        transform: rotate(360deg);
-    }
-    100% {
-        transform: rotate(0deg);
-    }
-}
 
-/* 电源图标 ⏻ */
-.rs-trigger-icon {
-    position: relative;
-    width: 64rpx;
-    height: 64rpx;
-    animation: iconBreath 3s ease-in-out infinite;
+.lt-theme.theme-a .rs-trigger-icon {
+    animation: a-icon 3s ease-in-out infinite;
 }
-.rs-trigger-icon::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 6rpx;
-    height: 36rpx;
+.lt-theme.theme-a .rs-trigger-icon::before {
     background: #ffffff;
-    border-radius: 3rpx;
     box-shadow: 0 0 8rpx rgba(255, 255, 255, 0.6);
 }
-.rs-trigger-icon::after {
-    content: "";
-    position: absolute;
-    bottom: 6rpx;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 38rpx;
-    height: 18rpx;
-    border: 6rpx solid #ffffff;
-    border-top: none;
-    border-radius: 0 0 22rpx 22rpx;
+.lt-theme.theme-a .rs-trigger-icon::after {
+    border-color: #ffffff;
     filter: drop-shadow(4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3))
-        drop-shadow(-4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3));
+            drop-shadow(-4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3));
 }
-@keyframes iconBreath {
-    0%,
-    100% {
-        opacity: 1;
+@keyframes a-icon {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+}
+
+.lt-theme.theme-a .rs-trigger-hint {
+    color: #5599cc;
+    text-shadow: 0 0 6rpx rgba(80, 140, 200, 0.4);
+}
+
+/* 闪电样式 — 蓝光 */
+.lt-theme.theme-a .bolt-group {
+    filter: drop-shadow(0 0 8rpx #00aaff) drop-shadow(0 0 3rpx #ffffff);
+    pointer-events: none;
+}
+.lt-theme.theme-a .lightning-bolt {
+    position: absolute;
+    height: 3rpx;
+    border-radius: 1.5rpx;
+    background: linear-gradient(90deg, #ffffff, #b3f0ff);
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+.lt-theme.theme-a .lightning-core {
+    position: absolute;
+    height: 1rpx;
+    border-radius: 0.5rpx;
+    background: #ffffff;
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+/* ==========================
+   ☯ 主题 B：黑白极简
+   ========================== */
+.lt-theme.theme-b .rs-trigger-btn {
+    background: radial-gradient(circle at 40% 35%, #fafafa 0%, #e8e4df 50%, #d5d0ca 100%);
+    box-shadow:
+        0 2rpx 20rpx rgba(0, 0, 0, 0.06),
+        0 0 0 1rpx rgba(0, 0, 0, 0.04),
+        inset 0 1rpx 0 rgba(255, 255, 255, 0.8);
+    animation: b-breath 3s ease-in-out infinite;
+}
+.lt-theme.theme-b:active .rs-trigger-btn {
+    box-shadow:
+        0 4rpx 30rpx rgba(0, 0, 0, 0.12),
+        0 0 0 1rpx rgba(0, 0, 0, 0.08);
+}
+@keyframes b-breath {
+    0%, 100% {
+        box-shadow: 0 2rpx 20rpx rgba(0, 0, 0, 0.06), 0 0 0 1rpx rgba(0, 0, 0, 0.04);
+        transform: scale(1);
     }
     50% {
-        opacity: 0.65;
+        box-shadow: 0 4rpx 30rpx rgba(0, 0, 0, 0.12), 0 0 0 1rpx rgba(0, 0, 0, 0.08);
+        transform: scale(1.02);
     }
 }
 
-/* 按钮下方提示文字 */
-.rs-trigger-hint {
-    margin-top: 8rpx;
-    font-size: 22rpx;
-    font-weight: 700;
-    color: #5599cc;
+.lt-theme.theme-b .rs-trigger-ring-inner {
+    width: 136rpx;
+    height: 136rpx;
+    border-top: 1rpx solid #1a1a1a;
+    border-bottom: 1rpx solid #1a1a1a;
+    border-left: 1rpx solid rgba(0, 0, 0, 0.15);
+    border-right: 1rpx solid rgba(0, 0, 0, 0.15);
+    filter: drop-shadow(0 0 4rpx rgba(0, 0, 0, 0.1));
+    animation: ringClockwise 4s linear infinite;
+}
+.lt-theme.theme-b .rs-trigger-ring-outer {
+    width: 162rpx;
+    height: 162rpx;
+    border-top: 1rpx solid #1a1a1a;
+    border-right: 1rpx solid #1a1a1a;
+    border-left: 1rpx solid rgba(0, 0, 0, 0.05);
+    border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
+    filter: drop-shadow(0 0 3rpx rgba(0, 0, 0, 0.08));
+    animation: ringCounter 5s linear infinite;
+}
+
+.lt-theme.theme-b .rs-trigger-icon {
+    animation: b-icon 4s ease-in-out infinite;
+}
+.lt-theme.theme-b .rs-trigger-icon::before {
+    background: #1a1a1a;
+    box-shadow: 0 0 4rpx rgba(0, 0, 0, 0.15);
+}
+.lt-theme.theme-b .rs-trigger-icon::after {
+    border-color: #1a1a1a;
+    filter: drop-shadow(3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15))
+            drop-shadow(-3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15));
+}
+@keyframes b-icon {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.75; }
+}
+
+.lt-theme.theme-b .rs-trigger-hint {
+    color: #4a4a4a;
+    font-weight: 300;
     letter-spacing: 6rpx;
-    text-shadow: 0 0 6rpx rgba(80, 140, 200, 0.4);
+}
+
+/* 闪电样式 — 黑白 */
+.lt-theme.theme-b .bolt-group {
+    filter: drop-shadow(0 0 4rpx rgba(255,255,255,0.3))
+            drop-shadow(0 0 8rpx rgba(255,255,255,0.1));
+    pointer-events: none;
+}
+.lt-theme.theme-b .lightning-bolt {
+    position: absolute;
+    height: 2rpx;
+    border-radius: 0.5rpx;
+    background: #cccccc;
+    transform-origin: 0 0;
+    pointer-events: none;
 }
 
 /* 治愈文本区 */

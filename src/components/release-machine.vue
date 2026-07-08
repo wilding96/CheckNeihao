@@ -137,6 +137,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   cleared: [];
   started: [];
+  'score-update': [value: number];
 }>();
 
 // 随机选机制 (B/C/D)
@@ -297,11 +298,14 @@ const starPool = ["✦", "✧", "✨", "💫", "🌟"];
 
 const popBubble = (idx: number) => {
   if (cleared.value || bubbleState.value[idx] !== 0) return;
-  const isFirstPop = bubbleState.value.filter((b) => b === 1).length === 0;
-  if (isFirstPop) emit("started");
   // 标记为正在破
   bubbleState.value[idx] = 2;
   bubblePopping.value = idx;
+
+  // 按比例同步父组件分数（泡泡逐个清零，不用 startDrain）
+  const poppedSoFar = bubbleState.value.filter((b) => b === 1).length;
+  const remaining = BUBBLE_COUNT - poppedSoFar - 1;
+  emit("score-update", Math.round(props.score * remaining / BUBBLE_COUNT));
 
   // 星星参数
   starChar.value = starPool[Math.floor(Math.random() * starPool.length)];
@@ -318,6 +322,8 @@ const popBubble = (idx: number) => {
     // 检查是否全部捏完
     if (bubbleState.value.filter((b) => b === 1).length >= BUBBLE_COUNT) {
       cleared.value = true;
+      // 最后一个泡泡捏完，分数归零
+      emit("score-update", 0);
       setTimeout(() => emit("cleared"), 500);
     }
   }, 300);
@@ -577,15 +583,15 @@ const onTubClick = () => {
 
 .rm-cf-stage {
   margin-top: 16rpx;
-  font-size: 24rpx;
+  font-size: 26rpx;
   font-weight: 700;
-  color: #999;
+  color: #777;
   letter-spacing: 1rpx;
 }
 .rm-cf-hint {
-  margin-top: 6rpx;
-  font-size: 20rpx;
-  color: #bbb;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #666;
   letter-spacing: 1rpx;
 }
 
@@ -681,9 +687,9 @@ const onTubClick = () => {
   text-align: right;
 }
 .rm-bb-hint {
-  margin-top: 12rpx;
-  font-size: 20rpx;
-  color: #bbb;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: #666;
   letter-spacing: 1rpx;
 }
 
@@ -831,15 +837,15 @@ const onTubClick = () => {
 
 .rm-tb-label {
   margin-top: 28rpx;
-  font-size: 22rpx;
-  color: #999;
+  font-size: 26rpx;
+  color: #666;
   font-weight: 500;
   letter-spacing: 1rpx;
 }
 .rm-tb-hint {
-  margin-top: 6rpx;
-  font-size: 20rpx;
-  color: #bbb;
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #666;
   letter-spacing: 1rpx;
   transition: color 0.3s;
 }

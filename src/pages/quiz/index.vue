@@ -34,6 +34,7 @@
 
             <!-- 题干 + 选项 -->
             <view
+                v-if="currentQuestion"
                 class="qz-block"
                 :class="{
                     'slide-out': slideDir === 'left',
