@@ -14,21 +14,30 @@
                 <text class="rs-score-label">{{ scoreLabel }}</text>
             </view>
 
-            <!-- ★ 内耗释放器 -->
-            <ReleaseMachine
-                v-if="hasPickedAnyA && clearingPhase === 'idle'"
-                :score="sceneScore"
-                @cleared="onReleaseCleared"
-            />
-
-            <!-- 判词卡片 -->
+            <!-- 判词卡片（内嵌释放入口） -->
             <view
-                v-if="clearingPhase === 'idle'"
+                v-if="hasPickedAnyA && clearingPhase === 'idle'"
                 class="rs-verdict"
             >
                 <text class="rs-verdict-title">{{ verdictTitle }}</text>
                 <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{ personalDiagnosis }}</text>
                 <text class="rs-verdict-text">{{ verdictDesc }}</text>
+                <view class="rs-verdict-cta" @click="onVerdictTap">
+                    <text class="rs-verdict-cta-text">释放内耗</text>
+                    <text class="rs-verdict-cta-arrow">→</text>
+                </view>
+            </view>
+
+            <!-- ★ 内耗释放器（带入场动画） -->
+            <view
+                v-if="hasPickedAnyA && clearingPhase === 'releasing'"
+                class="rs-release-stage"
+            >
+                <ReleaseMachine
+                    :score="sceneScore"
+                    @started="onReleaseStarted"
+                    @cleared="onReleaseCleared"
+                />
             </view>
 
             <!-- 判词消散过渡层 -->
@@ -87,7 +96,7 @@ interface Scene {
     healing: string;
 }
 
-type ClearingPhase = "idle" | "shattering" | "healing";
+type ClearingPhase = "idle" | "shattering" | "releasing" | "healing";
 
 // ===== 状态 =====
 const activeSceneId = ref("");
@@ -232,12 +241,19 @@ const healingText = computed(() => {
 });
 
 // ===== 释放器回调 =====
-const onReleaseCleared = () => {
-    startScoreAnimation();
+const onVerdictTap = () => {
     clearingPhase.value = "shattering";
     setTimeout(() => {
-        clearingPhase.value = "healing";
-    }, 500);
+        clearingPhase.value = "releasing";
+    }, 350);
+};
+
+const onReleaseStarted = () => {
+    startScoreAnimation();
+};
+
+const onReleaseCleared = () => {
+    clearingPhase.value = "healing";
 };
 
 // ===== 导航 =====
@@ -417,14 +433,66 @@ page {
 
 /* 判词消散动效 */
 .rs-verdict-dissolve {
-    animation: verdictDissolve 0.5s ease forwards;
+    animation: verdictDissolve 0.35s ease forwards;
 }
 @keyframes verdictDissolve {
     0% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
-    30% { opacity: 0.7; filter: blur(2rpx); }
-    60% { opacity: 0.3; filter: blur(6rpx); transform: translateY(8rpx) scale(0.98); }
-    100% { opacity: 0; filter: blur(12rpx); transform: translateY(16rpx) scale(0.94); }
+    40% { opacity: 0.7; filter: blur(2rpx); }
+    100% { opacity: 0; filter: blur(10rpx); transform: translateY(12rpx) scale(0.96); }
 }
+
+/* 释放器入场动效 */
+.rs-release-stage {
+    animation: releaseRise 0.4s ease both;
+}
+@keyframes releaseRise {
+    from {
+        opacity: 0;
+        transform: translateY(32rpx) scale(0.96);
+        filter: blur(4rpx);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+    }
+}
+
+/* 判词底部 CTA（释放内耗按钮） */
+.rs-verdict-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12rpx;
+    margin-top: 40rpx;
+    padding: 24rpx 36rpx;
+    background: #f9f8f6;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    cursor: pointer;
+}
+.rs-verdict-cta:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.rs-verdict-cta-text {
+    font-size: 26rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 8rpx;
+}
+.rs-verdict-cta-arrow {
+    font-size: 24rpx;
+    color: #1a1a1a;
+    opacity: 0.35;
+    animation: ctaArrowNudge 0.9s ease-in-out infinite;
+}
+@keyframes ctaArrowNudge {
+    0%, 100% { transform: translateX(0); opacity: 0.35; }
+    60% { transform: translateX(6rpx); opacity: 0.7; }
+}
+
+/* 判词消散动效 */
 
 /* 治愈文本区 */
 .rs-healing {

@@ -50,13 +50,7 @@
       <view
         class="rm-cf-btn"
         :class="{ 'is-venting': isVenting, 'is-done': cleared }"
-        @touchstart.prevent="onCampfireStart"
-        @touchmove.prevent
-        @touchend.prevent="onCampfireEnd"
-        @touchcancel.prevent="onCampfireEnd"
-        @mousedown="onCampfireStart"
-        @mouseup="onCampfireEnd"
-        @mouseleave="onCampfireEnd"
+        @click="onCampfireTap"
       >
         <text>{{ campfireBtnText }}</text>
       </view>
@@ -122,18 +116,12 @@
         <view
           class="rm-tb-plug"
           :class="{ 'is-pulled': isVenting }"
-          @touchstart.prevent="onTubStart"
-          @touchmove.prevent
-          @touchend.prevent="onTubEnd"
-          @touchcancel.prevent="onTubEnd"
-          @mousedown="onTubStart"
-          @mouseup="onTubEnd"
-          @mouseleave="onTubEnd"
+          @click="onTubClick"
         ></view>
         <!-- 排水口 -->
         <view class="rm-tb-drain"></view>
       </view>
-      <text class="rm-tb-label">长按拔塞 · 放掉内耗</text>
+      <text class="rm-tb-label">点击拔塞 · 放掉内耗</text>
       <text class="rm-tb-hint" :class="{ 'is-done': cleared }">{{ tubHint }}</text>
     </view>
   </view>
@@ -148,6 +136,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   cleared: [];
+  started: [];
 }>();
 
 // 随机选机制 (B/C/D)
@@ -166,17 +155,12 @@ const startDrain = () => {
   if (cleared.value || isVenting.value) return;
   isVenting.value = true;
   drainTimer = setInterval(() => {
-    if (!isVenting.value) return;
     const step = Math.max(1, Math.ceil(props.score / 40));
     currentScore.value = Math.max(0, currentScore.value - step);
     if (currentScore.value <= 0) {
       finish();
     }
   }, 50);
-};
-
-const stopDrain = () => {
-  isVenting.value = false;
 };
 
 const currentScore = ref(props.score);
@@ -268,21 +252,21 @@ const campfireStage = computed(() => {
 });
 const campfireHint = computed(() => {
   if (cleared.value) return "内耗烧尽了 · 干干净净";
-  if (!isVenting.value) return "按住按钮 · 让火自然熄灭";
-  return "松手会复燃 · 别放开";
+  if (!isVenting.value) return "点一下，让火烧干净";
+  return "正在烧尽中...";
 });
 const campfireBtnText = computed(() => {
   if (cleared.value) return "已释放 ✓";
-  if (isVenting.value) return "正在燃尽...";
-  return "按灭火苗";
+  if (isVenting.value) return "正在熄灭...";
+  return "灭掉它";
 });
 
-const onCampfireStart = () => {
-  if (cleared.value) return;
+const onCampfireTap = () => {
+  if (cleared.value || isVenting.value) return;
   startDrain();
-  // 定期溅火星（性能友好——只在按住时低频率触发）
+  emit("started");
   const ival = setInterval(() => {
-    if (!isVenting.value || cleared.value) {
+    if (cleared.value) {
       clearInterval(ival);
       return;
     }
@@ -290,12 +274,7 @@ const onCampfireStart = () => {
     else if (currentScore.value > 33 && Math.random() > 0.5) spawnSparks(1, false);
     else if (Math.random() > 0.7) spawnSmokes();
   }, 600);
-  const stop = () => { clearInterval(ival); };
-  const origEnd = onCampfireEnd;
-  onCampfireEnd = () => { stop(); origEnd(); };
 };
-// eslint-disable-next-line prefer-const
-let onCampfireEnd = () => stopDrain();
 
 // ═══════════ C: 泡泡纸 ═══════════
 const BUBBLE_COUNT = 12;
@@ -318,6 +297,8 @@ const starPool = ["✦", "✧", "✨", "💫", "🌟"];
 
 const popBubble = (idx: number) => {
   if (cleared.value || bubbleState.value[idx] !== 0) return;
+  const isFirstPop = bubbleState.value.filter((b) => b === 1).length === 0;
+  if (isFirstPop) emit("started");
   // 标记为正在破
   bubbleState.value[idx] = 2;
   bubblePopping.value = idx;
@@ -354,14 +335,14 @@ const tubDisplay = computed(() => {
 const tubHint = computed(() => {
   if (cleared.value) return "✦ 内耗已排空 ✓";
   if (isVenting.value) return "正在排水...";
-  return "按住红色塞子往上拔";
+  return "点击拔掉塞子，放掉所有焦虑";
 });
 
-const onTubStart = () => {
-  if (cleared.value) return;
+const onTubClick = () => {
+  if (cleared.value || isVenting.value) return;
   startDrain();
+  emit("started");
 };
-const onTubEnd = () => stopDrain();
 </script>
 
 <style scoped>
