@@ -25,6 +25,27 @@
                 </view>
             </view>
 
+            <!-- ★ 每日一题入口 -->
+            <view class="daily-entry" @click="goDaily">
+                <view class="daily-corner">
+                    <text class="daily-corner-icon">✦</text>
+                </view>
+                <view
+                    v-for="(sp, si) in sparkles"
+                    :key="si"
+                    class="daily-spark"
+                    :style="sp.style"
+                >{{ sp.char }}</view>
+                <view class="daily-left">
+                    <view class="daily-accent"></view>
+                    <view class="daily-main">
+                        <text class="daily-label">每日一题</text>
+                        <text class="daily-sub">今天也在烦什么</text>
+                    </view>
+                </view>
+                <text class="daily-streak">{{ streakText }}</text>
+            </view>
+
             <view class="scene-grid">
                 <view
                     v-for="scene in sceneListShuffled"
@@ -63,9 +84,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed, onMounted } from "vue";
 import sceneList from "@/data/questions.json";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
+import {
+    getStreak,
+} from "@/composables/use-question-generator";
 
 interface Scene {
     id: string;
@@ -133,6 +157,50 @@ const startScene = (id: string) => {
 
 const onMixComingSoon = () => {
     uni.showToast({ title: "敬请期待", icon: "none" });
+};
+
+// ===== 每日一题 =====
+const streak = ref(0);
+
+const streakText = computed(() => {
+    if (streak.value <= 0) return "今天还没测";
+    return `已打卡 ${streak.value} 天`;
+});
+
+interface Spark {
+    char: string;
+    style: Record<string, string>;
+}
+
+function randomBetween(min: number, max: number) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+const sparkChars = ["✦", "✧", "·", "⋆", "∗"];
+const sparkles: Spark[] = Array.from({ length: 4 }, () => {
+    const right = randomBetween(8, 140);
+    const top = randomBetween(2, 56);
+    const size = randomBetween(12, 20);
+    const delay = Math.random() * 2;
+    return {
+        char: sparkChars[Math.floor(Math.random() * sparkChars.length)],
+        style: {
+            right: `${right}rpx`,
+            top: `${top}rpx`,
+            fontSize: `${size}rpx`,
+            animationDelay: `${delay}s`,
+        },
+    };
+});
+
+onMounted(() => {
+    streak.value = getStreak();
+});
+
+const goDaily = () => {
+    uni.navigateTo({
+        url: "/pages/daily/index",
+    });
 };
 </script>
 
@@ -246,6 +314,89 @@ page {
     color: #1a1a1a;
     line-height: 0.95;
     flex-shrink: 0;
+}
+
+/* ★ 每日一题入口 */
+.daily-entry {
+    position: relative;
+    background: #fff;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    padding: 32rpx 0 32rpx 36rpx;
+    margin-bottom: 24rpx;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+}
+.daily-entry:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.daily-left {
+    display: flex;
+    align-items: center;
+    gap: 24rpx;
+}
+.daily-accent {
+    width: 8rpx;
+    height: 64rpx;
+    background: #cc4b37;
+    flex-shrink: 0;
+}
+.daily-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4rpx;
+}
+.daily-label {
+    font-size: 32rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 4rpx;
+}
+.daily-sub {
+    font-size: 20rpx;
+    color: #bbb;
+    font-weight: 500;
+    letter-spacing: 2rpx;
+}
+.daily-streak {
+    font-size: 28rpx;
+    font-weight: 900;
+    color: #cc4b37;
+    letter-spacing: 2rpx;
+    white-space: nowrap;
+    padding-right: 16rpx;
+}
+.daily-corner {
+    position: absolute;
+    right: 16rpx;
+    top: 16rpx;
+    z-index: 2;
+}
+.daily-corner-icon {
+    font-size: 24rpx;
+    color: #cc4b37;
+    animation: cornerBlink 2s ease-in-out infinite;
+}
+@keyframes cornerBlink {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+}
+
+@keyframes sparkFloat {
+    0%, 100% { opacity: 0.3; transform: translateY(0) scale(0.8); }
+    50% { opacity: 1; transform: translateY(-4rpx) scale(1.2); }
+}
+
+.daily-spark {
+    position: absolute;
+    pointer-events: none;
+    z-index: 3;
+    color: #cc4b37;
+    animation: sparkFloat 2.4s ease-in-out infinite;
 }
 
 /* 场景卡片网格 */

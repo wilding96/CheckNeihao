@@ -19,3 +19,7 @@ dist
 *.njsproj
 *.sln
 *.sw?
+
+# Dev artifacts
+.juggler/
+gemini-code-duo-dom.html

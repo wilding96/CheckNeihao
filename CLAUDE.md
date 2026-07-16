@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## ⚠️ 最高优先级规则
 
-**每次回复必须以「[冷老师]」开头。** 这是用户识别 AI 是否脱离控制的标志，不可省略。
+**每次回复必须以「带冷老师」开头。** 这是用户识别 AI 是否脱离控制的标志，不可省略。
 
 ## Project Overview
 

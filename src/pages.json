@@ -7,6 +7,12 @@
       }
     },
     {
+      "path": "pages/daily/index",
+      "style": {
+        "navigationBarTitleText": "今日一题"
+      }
+    },
+    {
       "path": "pages/quiz/index",
       "style": {
         "navigationBarTitleText": "答题"
