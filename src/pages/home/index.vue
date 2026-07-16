@@ -89,6 +89,7 @@ import sceneList from "@/data/questions.json";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getStreak,
+    getLongestStreak,
 } from "@/composables/use-question-generator";
 
 interface Scene {
@@ -161,10 +162,12 @@ const onMixComingSoon = () => {
 
 // ===== 每日一题 =====
 const streak = ref(0);
+const longestStreak = ref(0);
 
 const streakText = computed(() => {
-    if (streak.value <= 0) return "今天还没测";
-    return `已打卡 ${streak.value} 天`;
+    if (streak.value > 0) return `已打卡 ${streak.value} 天`;
+    if (longestStreak.value > 0) return `已打卡 ${longestStreak.value} 天 · 今天还没测`;
+    return "今天还没测";
 });
 
 interface Spark {
@@ -177,15 +180,15 @@ function randomBetween(min: number, max: number) {
 }
 
 const sparkChars = ["✦", "✧", "·", "⋆", "∗"];
-const sparkles: Spark[] = Array.from({ length: 4 }, () => {
-    const right = randomBetween(8, 140);
-    const top = randomBetween(2, 56);
-    const size = randomBetween(12, 20);
-    const delay = Math.random() * 2;
+const sparkles: Spark[] = Array.from({ length: 6 }, () => {
+    const left = randomBetween(220, 560);
+    const top = randomBetween(4, 80);
+    const size = randomBetween(14, 24);
+    const delay = Math.random() * 2.5;
     return {
         char: sparkChars[Math.floor(Math.random() * sparkChars.length)],
         style: {
-            right: `${right}rpx`,
+            left: `${left}rpx`,
             top: `${top}rpx`,
             fontSize: `${size}rpx`,
             animationDelay: `${delay}s`,
@@ -195,6 +198,7 @@ const sparkles: Spark[] = Array.from({ length: 4 }, () => {
 
 onMounted(() => {
     streak.value = getStreak();
+    longestStreak.value = getLongestStreak();
 });
 
 const goDaily = () => {
@@ -447,6 +451,9 @@ page {
 .scene-card-life .scene-card-eyebrow {
     color: #2e8b57;
 }
+.scene-card-love .scene-card-eyebrow {
+    color: #b4447a;
+}
 .scene-card-name {
     font-size: 40rpx;
     font-weight: 900;
@@ -482,6 +489,9 @@ page {
 }
 .scene-card-life {
     background-color: #e6f7ef;
+}
+.scene-card-love {
+    background-color: #fce4ec;
 }
 
 /* 随机出题卡片 */
