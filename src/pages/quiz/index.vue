@@ -424,6 +424,7 @@ const onOptionClick = (idx: number, opt: Option) => {
 };
 
 const goNextQuestion = () => {
+    try { uni.vibrateShort(); } catch {}
     slideDir.value = "left";
     setTimeout(() => {
         if (currentIndex.value < currentQuestions.value.length - 1) {

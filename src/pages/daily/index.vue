@@ -77,132 +77,32 @@
                 </view>
             </view>
 
-            <!-- ★ 答题完成 → 与结果页保持一致 -->
-            <view v-if="isDone" class="dz-done-area animate-fade">
-                <!-- 顶部冷淡标签 -->
-                <view class="rs-header">
-                    <text class="rs-header-left">今日检测</text>
-                    <text class="rs-header-right">// 每日一题 · {{ dateLabel }}</text>
-                </view>
-
-                <!-- 分数中央大区（始终显示） -->
-                <view class="rs-score-zone" :class="scoreMoodClass">
-                    <text class="rs-score-num">{{ displayScore }}</text>
-                    <text class="rs-score-label">{{ scoreLabel }}</text>
-                </view>
-
-                <!-- 非 0 分时显示判词 + 释放器 -->
-                <template v-if="todayScore > 0">
-                    <!-- 判词卡片（含诊断语） -->
-                    <view
-                        v-if="clearingPhase === 'idle' || clearingPhase === 'shattering'"
-                        class="rs-verdict"
-                        :class="clearingPhase === 'shattering' ? 'rs-verdict-dissolve' : ''"
-                    >
-                        <text class="rs-verdict-title">{{ dailyVerdict }}</text>
-                        <text v-if="optionalDiagnosis" class="rs-verdict-diagnosis">{{
-                            optionalDiagnosis
-                        }}</text>
-                        <text class="rs-verdict-text">{{ verdictDesc }}</text>
-                    </view>
-
-                    <!-- ★ 释放按钮（闪电双主题） -->
-                    <view
-                        v-if="clearingPhase === 'idle' && todayScore > 0"
-                        class="rs-release-trigger"
-                        :class="['lt-theme', ltThemeClass]"
-                        @click="onReleaseTap"
-                    >
-                        <view class="lightning-layer">
-                            <view
-                                v-for="bolt in bolts"
-                                :key="bolt.id"
-                                class="bolt-group"
-                            >
-                                <view
-                                    v-for="(seg, si) in bolt.segments"
-                                    :key="si"
-                                    :class="seg.className"
-                                    :style="segStyle(seg)"
-                                />
-                            </view>
-                        </view>
-                        <view class="rs-trigger-btn">
-                            <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
-                            <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
-                            <view class="rs-trigger-icon"></view>
-                        </view>
-                        <text class="rs-trigger-hint">释放内耗</text>
-                    </view>
-
-                    <!-- 释放器 -->
-                    <view
-                        v-if="clearingPhase === 'releasing'"
-                        class="rs-release-stage"
-                    >
-                        <ReleaseMachine
-                            :score="todayReleaseScore"
-                            @started="onReleaseStarted"
-                            @score-update="onScoreUpdate"
-                            @cleared="onReleaseCleared"
-                        />
-                    </view>
-
-                    <!-- 治愈海报 -->
-                    <view
-                        v-if="clearingPhase === 'healing' && combo"
-                        class="rs-healing"
-                    >
-                        <ReleasePoster
-                            :message="combo.msg"
-                            :confetti-theme="combo.theme.id"
-                            :force-shiny="isCatSpecialUnlocked"
-                        />
-                    </view>
-                </template>
-
-                <!-- 0分：只显示猫咪卡片 -->
-                <template v-else>
-                    <view class="dz-zero-egg">
-                        <view v-if="combo" class="rs-healing rs-healing-zero">
-                            <ReleasePoster
-                                :message="combo.msg"
-                                :confetti-theme="combo.theme.id"
-                                :force-shiny="isCatSpecialUnlocked"
-                            />
-                        </view>
-                    </view>
-                </template>
-
-                <!-- 连续打卡 -->
-                <view
-                    v-if="streak > 0 && clearingPhase === 'idle'"
-                    class="rs-streak-bar"
+            <!-- ★ 答题完成 → 共享结果组件 -->
+            <view v-if="isDone" class="daily-result-area animate-fade">
+                <ResultSection
+                    header-label="今日检测"
+                    :header-right="'// 每日一题 · ' + dateLabel"
+                    :score="todayScore"
+                    :score-mood-class="scoreMoodClass"
+                    :score-label="scoreLabel"
+                    :is-scored="todayScore > 0"
+                    :verdict-title="dailyVerdict"
+                    :verdict-desc="verdictDesc"
+                    :personal-diagnosis="optionalDiagnosis"
                 >
-                    <text class="rs-streak-text"
-                        >已连续检测 {{ streak }} 天</text
-                    >
-                </view>
-
-                <!-- 底部操作 -->
-                <view
-                    v-if="clearingPhase !== 'releasing'"
-                    class="rs-footer"
-                >
-                    <view class="rs-btn rs-btn-back" @click="backToHome"
-                        >← 返回首页</view
-                    >
-                    <view class="rs-btn rs-btn-retry" @click="onShare"
-                        >分享给朋友</view
-                    >
-                </view>
-
-                <view
-                    v-if="clearingPhase === 'idle' || clearingPhase === 'healing'"
-                    class="dz-tomorrow"
-                >
-                    <text>明天再来，解锁新的灵魂拷问</text>
-                </view>
+                    <template #footer>
+                        <view v-if="streak > 0" class="rs-streak-bar">
+                            <text class="rs-streak-text">已连续检测 {{ streak }} 天</text>
+                        </view>
+                        <view class="rs-footer">
+                            <view class="rs-btn rs-btn-back" @click="backToHome">← 返回首页</view>
+                            <view class="rs-btn rs-btn-retry" @click="onShare">分享给朋友</view>
+                        </view>
+                        <view class="dz-tomorrow">
+                            <text>明天再来，解锁新的灵魂拷问</text>
+                        </view>
+                    </template>
+                </ResultSection>
             </view>
         </view>
 
@@ -316,7 +216,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getDailyQuestion,
@@ -330,15 +230,13 @@ import {
     type GeneratedOption,
     type GeneratedQuestion,
 } from "@/composables/use-question-generator";
-import { useRelease } from "@/composables/use-release";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { installDevTools } from "@/utils/dev-mock";
-import ReleaseMachine from "@/components/release-machine.vue";
-import ReleasePoster from "@/components/release-poster.vue";
+import ResultSection from "@/components/result-section.vue";
 
-const { trackPageView, trackDailyAnswer, trackRelease, trackShare } = useAnalytics();
-const { checkUnlocks, allMilestones, has: hasUnlock } = useUnlocks();
+const { trackPageView, trackDailyAnswer, trackShare } = useAnalytics();
+const { checkUnlocks, allMilestones } = useUnlocks();
 
 // ===== 状态 =====
 const currentQuestion = ref<GeneratedQuestion | null>(null);
@@ -369,32 +267,6 @@ const todayMonth = ref(0);
 const calToday = ref(0);
 const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
 
-// 已答状态的展现（页面加载时）
-const pastVerdictText = ref("");
-const pastScore = ref(0);
-const pastSceneName = ref("");
-
-// 释放器状态
-type ClearingPhase = "idle" | "shattering" | "releasing" | "healing";
-const clearingPhase = ref<ClearingPhase>("idle");
-const { combo, randomize } = useRelease();
-const animatedScore = ref(0);
-let scoreTimer: ReturnType<typeof setInterval> | null = null;
-
-// 释放器用的 score（0-100）
-const todayReleaseScore = computed(() => {
-    return Math.round((todayScore.value / 30) * 100);
-});
-
-const displayScore = computed(() => {
-    if (clearingPhase.value === "idle" || clearingPhase.value === "shattering") {
-        if (scoreTimer !== null) { clearInterval(scoreTimer); scoreTimer = null; }
-        animatedScore.value = todayScore.value;
-        return todayScore.value;
-    }
-    return animatedScore.value;
-});
-
 // 整蛊状态
 const clickAttempt = ref(0);
 const currentTrick = ref(0);
@@ -423,14 +295,14 @@ const verdictDesc = computed(() => {
 });
 
 const scoreMoodClass = computed(() => {
-    const s = displayScore.value;
-    if (s <= 8) return "score-low";
-    if (s <= 14) return "score-mid";
-    return "score-high";
+    const s = todayScore.value;
+    if (s <= 8) return "score-faded";
+    if (s <= 14) return "score-neon";
+    return "score-fever";
 });
 
 const scoreLabel = computed(() => {
-    const s = displayScore.value;
+    const s = todayScore.value;
     if (s <= 8) return "内耗 · 低";
     if (s <= 14) return "内耗 · 中";
     return "内耗 · 高";
@@ -477,90 +349,6 @@ const monthStats = computed(() => {
     return { answered, total };
 });
 
-// ═══ 0分彩蛋 ═══
-const zeroIdx = ref(0);
-const zeroLines = [
-    { a: "没有选项是你的形状", b: "但你已经赢了——你拒绝被输入" },
-    { a: "有些问题本来就没有答案", b: "而你选择不假装有" },
-    { a: "你跳过了这道题", b: "所以呢？世界照转" },
-    { a: "内耗值 0", b: "——恭喜你，今天成佛" },
-    { a: "今天的内耗检测仪坏了", b: "好消息：你省下了三分钟" },
-    { a: "你拒绝了被分类", b: "某种程度上这是最高的反抗" },
-];
-const onZeroTap = () => {
-    zeroIdx.value = (zeroIdx.value + 1) % zeroLines.length;
-};
-
-// ═══ 闪电数据（双主题 与结果页一致） ═══
-interface BoltSeg {
-    left: number;
-    top: number;
-    width: number;
-    angle: number;
-    className: string;
-}
-interface LightningBolt {
-    id: number;
-    segments: BoltSeg[];
-}
-const bolts = ref<LightningBolt[]>([]);
-let boltIdCounter = 0;
-const ltThemeClass = ref(hasUnlock("theme-exclusive") && Math.random() > 0.5 ? "theme-a" : "theme-b");
-let lightningTimer: ReturnType<typeof setInterval> | null = null;
-
-const segStyle = (seg: BoltSeg) => ({
-    left: seg.left + "rpx",
-    top: seg.top + "rpx",
-    width: seg.width + "rpx",
-    transform: `rotate(${seg.angle}deg)`,
-    transformOrigin: "0 0",
-});
-
-const startLightning = () => {
-    const cx = 210;
-    const cy = 210;
-    const isThemeA = ltThemeClass.value === "theme-a";
-    lightningTimer = setInterval(() => {
-        if (Math.random() > 0.16) return;
-        const baseAngle = Math.random() * Math.PI * 2;
-        const sr = 80 + Math.random() * 16;
-        const er = 120 + Math.random() * 70;
-        const branches = 1 + Math.floor(Math.random() * 3);
-        const jitter = 0.35;
-        for (let b = 0; b < branches; b++) {
-            const offset = b === 0 ? 0 : (Math.random() - 0.5) * 0.9;
-            const lenScale = b === 0 ? 1 : 0.35 + Math.random() * 0.55;
-            const segCount = b === 0 ? 4 : 2 + Math.floor(Math.random() * 3);
-            const segments: BoltSeg[] = [];
-            let px = cx + Math.cos(baseAngle + offset) * sr;
-            let py = cy + Math.sin(baseAngle + offset) * sr;
-            for (let i = 1; i <= segCount; i++) {
-                const t = i / segCount;
-                const r = sr + (er - sr) * t * lenScale;
-                const a = (baseAngle + offset) + (Math.random() - 0.5) * jitter * (0.5 + t);
-                const nx = cx + Math.cos(a) * r;
-                const ny = cy + Math.sin(a) * r;
-                const dx = nx - px;
-                const dy = ny - py;
-                const segLen = Math.sqrt(dx * dx + dy * dy);
-                const segAngle = Math.atan2(dy, dx) * (180 / Math.PI);
-                segments.push({ left: px, top: py, width: segLen, angle: segAngle, className: "lightning-bolt" });
-                if (isThemeA) {
-                    segments.push({ left: px, top: py, width: segLen, angle: segAngle, className: "lightning-core" });
-                }
-                px = nx;
-                py = ny;
-            }
-            const id = ++boltIdCounter;
-            bolts.value.push({ id, segments });
-            const life = 250 + Math.random() * 350;
-            setTimeout(() => {
-                bolts.value = bolts.value.filter((blt) => blt.id !== id);
-            }, life);
-        }
-    }, 160);
-};
-
 const feedbackEmotionClass = computed(() => {
     if (clickAttempt.value === 1) return "fb-fled";
     if (selectedOptionIndex.value === null) return "";
@@ -568,9 +356,6 @@ const feedbackEmotionClass = computed(() => {
     if (selectedOptionIndex.value === 1) return "fb-cool";
     return "fb-clear";
 });
-
-/** 签到3天后解锁异色猫咪 */
-const isCatSpecialUnlocked = computed(() => hasUnlock("cat-special"));
 
 // ===== 日历方法 =====
 function isAnswered(year: number, month: number, day: number): boolean {
@@ -621,8 +406,6 @@ onMounted(() => {
     currentQuestion.value = q;
     streak.value = getStreak();
     currentStreak.value = getStreak();
-    randomize();
-    setTimeout(startLightning, 200);
     trackPageView("daily");
 
     // H5 开发环境：挂载 __dev 全局工具
@@ -643,16 +426,8 @@ onMounted(() => {
         if (record) {
             selectedOptionIndex.value = record.optionIndex;
             todayScore.value = record.score;
-            pastScore.value = record.score;
-            pastVerdictText.value = getDailyVerdict(q, record.optionIndex);
-            pastSceneName.value = q.sceneName;
         }
     }
-});
-
-onBeforeUnmount(() => {
-    if (scoreTimer !== null) clearInterval(scoreTimer);
-    if (lightningTimer !== null) clearInterval(lightningTimer);
 });
 
 // ===== 答题交互 =====
@@ -783,46 +558,9 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
     }, 1200);
 };
 
-// ===== 释放器回调 =====
-const onReleaseTap = () => {
-    trackRelease("button");
-
-    clearingPhase.value = "shattering";
-    setTimeout(() => {
-        clearingPhase.value = "releasing";
-    }, 350);
-};
-
-const onReleaseStarted = () => {
-    const from = todayScore.value;
-    const duration = 800;
-    const start = Date.now();
-    scoreTimer = setInterval(() => {
-        const elapsed = Date.now() - start;
-        const t = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - t, 3);
-        animatedScore.value = Math.round(from * (1 - eased));
-        if (t >= 1) {
-            animatedScore.value = 0;
-            if (scoreTimer !== null) {
-                clearInterval(scoreTimer);
-                scoreTimer = null;
-            }
-        }
-    }, 16);
-};
-
-const onScoreUpdate = (val: number) => {
-    // ReleaseMachine 发射 0-100 值，映射回 0-30 区间
-    animatedScore.value = Math.round((val / 100) * 30);
-};
-
-const onReleaseCleared = () => {
-    clearingPhase.value = "healing";
-};
-
 // ===== 导航 =====
 const backToHome = () => {
+    try { uni.vibrateShort(); } catch {}
     uni.reLaunch({ url: "/pages/home/index" });
 };
 
@@ -862,13 +600,14 @@ page {
    每日一题页
    ======================================== */
 .gq-container {
-    padding: 40rpx 48rpx 80rpx;
+    padding: 32rpx 48rpx 80rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
+    position: relative;
 }
 
 /* 顶部 */
@@ -940,373 +679,11 @@ page {
     color: #1a1a1a;
 }
 
-/* ── 结果区（与结果页保持一致） ── */
-.dz-done-area {
+/* ── 结果区（共享组件容器） ── */
+.daily-result-area {
     display: flex;
     flex-direction: column;
     padding-top: 40rpx;
-}
-
-/* 顶部冷淡标签 */
-.rs-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 48rpx;
-}
-.rs-header-left {
-    font-size: 20rpx;
-    font-weight: 900;
-    letter-spacing: 5rpx;
-    color: #888;
-}
-.rs-header-right {
-    font-size: 20rpx;
-    font-weight: 500;
-    color: #bbb;
-    letter-spacing: 2rpx;
-}
-
-/* 分数中央大区 */
-.rs-score-zone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 56rpx 40rpx 44rpx;
-    margin-bottom: 40rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    position: relative;
-    overflow: hidden;
-}
-.rs-score-zone.score-low {
-    background: linear-gradient(135deg, #e4e3df, #f0efe9);
-}
-.rs-score-zone.score-low .rs-score-num,
-.rs-score-zone.score-low .rs-score-label {
-    color: #6a6a6a;
-    letter-spacing: 6rpx;
-}
-.rs-score-zone.score-mid {
-    background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a);
-    animation: neonBreathe 8s ease-in-out infinite;
-}
-.rs-score-zone.score-mid .rs-score-num {
-    color: #c8c0ff;
-    text-shadow: 3rpx 0 0 #ff00cc, -3rpx 0 0 #0066ff;
-}
-.rs-score-zone.score-mid .rs-score-label {
-    color: #9999cc;
-}
-.rs-score-zone.score-high {
-    background: radial-gradient(ellipse at center, #5a1608 0%, #3a0e05 40%, #0a0100 100%);
-    animation: feverShake 0.15s ease infinite alternate;
-}
-.rs-score-zone.score-high .rs-score-num {
-    color: #ff9980;
-    text-shadow: 4rpx 4rpx 0 rgba(255, 30, 0, 0.4), -2rpx -2rpx 0 rgba(255, 60, 0, 0.3);
-}
-.rs-score-zone.score-high .rs-score-label {
-    color: #cc6a5a;
-}
-.rs-score-num {
-    font-size: 120rpx;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -4rpx;
-}
-.rs-score-label {
-    font-size: 22rpx;
-    font-weight: 500;
-    margin-top: 20rpx;
-    letter-spacing: 3rpx;
-}
-@keyframes neonBreathe {
-    0%, 100% { background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a); }
-    50% { background: linear-gradient(180deg, #12122e, #220a40, #480a30); }
-}
-@keyframes feverShake {
-    0% { transform: translate(0, 0); }
-    20% { transform: translate(-2rpx, 1rpx); }
-    40% { transform: translate(2rpx, -1rpx); }
-    60% { transform: translate(-1rpx, -1rpx); }
-    80% { transform: translate(1rpx, 1rpx); }
-    100% { transform: translate(0, 0); }
-}
-
-/* 判词卡片 */
-.rs-verdict {
-    background: #1a1a1a;
-    padding: 44rpx 40rpx 80rpx 40rpx;
-    margin-bottom: 32rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    position: relative;
-    overflow: visible;
-}
-.rs-verdict-title {
-    font-size: 28rpx;
-    font-weight: 700;
-    color: #f9f8f6;
-    display: block;
-    margin-bottom: 20rpx;
-    text-align: center;
-    letter-spacing: 2rpx;
-}
-.rs-verdict-diagnosis {
-    font-size: 24rpx;
-    line-height: 1.8;
-    color: #f0c040;
-    display: block;
-    margin-bottom: 24rpx;
-    text-align: center;
-    font-style: italic;
-    padding: 16rpx 20rpx;
-    border-left: 4rpx solid #f0c040;
-    background: rgba(240, 192, 64, 0.06);
-}
-.rs-verdict-text {
-    font-size: 24rpx;
-    line-height: 1.9;
-    color: #aaa;
-    text-align: justify;
-    font-weight: 500;
-}
-.rs-verdict-dissolve {
-    animation: verdictDissolve 0.35s ease forwards;
-}
-@keyframes verdictDissolve {
-    0% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
-    40% { opacity: 0.7; filter: blur(2rpx); }
-    100% { opacity: 0; filter: blur(10rpx); transform: translateY(12rpx) scale(0.96); }
-}
-
-/* 释放按钮（闪电双主题） */
-.rs-release-trigger {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-top: -80rpx;
-    position: relative;
-    z-index: 5;
-}
-.lightning-layer {
-    position: absolute;
-    top: -120rpx;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 420rpx;
-    height: 420rpx;
-    pointer-events: none;
-    z-index: 1;
-}
-.rs-trigger-btn {
-    position: relative;
-    width: 180rpx;
-    height: 180rpx;
-    border-radius: 50%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-.rs-release-trigger:active .rs-trigger-btn {
-    transform: scale(0.92);
-}
-.rs-trigger-ring {
-    position: absolute;
-    border-radius: 50%;
-    border: 2rpx solid transparent;
-    pointer-events: none;
-}
-.rs-trigger-icon {
-    position: relative;
-    width: 64rpx;
-    height: 64rpx;
-}
-.rs-trigger-icon::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 6rpx;
-    height: 36rpx;
-    border-radius: 3rpx;
-}
-.rs-trigger-icon::after {
-    content: "";
-    position: absolute;
-    bottom: 6rpx;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 38rpx;
-    height: 18rpx;
-    border-width: 6rpx;
-    border-style: solid;
-    border-top: none;
-    border-radius: 0 0 22rpx 22rpx;
-}
-.rs-trigger-hint {
-    margin-top: 8rpx;
-    font-size: 22rpx;
-    font-weight: 700;
-    letter-spacing: 6rpx;
-}
-@keyframes ringClockwise {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-@keyframes ringCounter {
-    0% { transform: rotate(360deg); }
-    100% { transform: rotate(0deg); }
-}
-
-/* theme A：蓝光 */
-.lt-theme.theme-a .rs-trigger-btn {
-    background: radial-gradient(circle at 45% 40%, #152244 30%, #0d1528 70%);
-    box-shadow: 0 0 24rpx rgba(40, 100, 255, 0.5), 0 0 48rpx rgba(40, 100, 255, 0.3), inset 0 0 20rpx rgba(60, 140, 255, 0.2);
-    animation: a-breath 2.5s ease-in-out infinite;
-}
-.lt-theme.theme-a:active .rs-trigger-btn {
-    box-shadow: 0 0 36rpx rgba(80, 160, 255, 0.7), 0 0 72rpx rgba(40, 120, 255, 0.5);
-}
-@keyframes a-breath {
-    0%, 100% { box-shadow: 0 0 20rpx rgba(40, 100, 255, 0.4), 0 0 40rpx rgba(40, 100, 255, 0.2); transform: scale(1); }
-    50% { box-shadow: 0 0 40rpx rgba(60, 160, 255, 0.7), 0 0 80rpx rgba(60, 160, 255, 0.4), 0 0 120rpx rgba(40, 100, 255, 0.2); transform: scale(1.06); }
-}
-.lt-theme.theme-a .rs-trigger-ring-inner {
-    width: 136rpx;
-    height: 136rpx;
-    border-top: 3rpx solid rgba(0, 220, 255, 0.8);
-    border-bottom: 3rpx solid rgba(0, 220, 255, 0.8);
-    border-left: 3rpx solid rgba(0, 220, 255, 0.2);
-    border-right: 3rpx solid rgba(0, 220, 255, 0.2);
-    filter: drop-shadow(0 0 6rpx rgba(0, 220, 255, 0.6));
-    animation: ringClockwise 3s linear infinite;
-}
-.lt-theme.theme-a .rs-trigger-ring-outer {
-    width: 162rpx;
-    height: 162rpx;
-    border-top: 2rpx solid rgba(60, 100, 255, 0.6);
-    border-right: 2rpx solid rgba(60, 100, 255, 0.6);
-    border-left: 2rpx solid rgba(60, 100, 255, 0.1);
-    border-bottom: 2rpx solid rgba(60, 100, 255, 0.1);
-    filter: drop-shadow(0 0 4rpx rgba(60, 100, 255, 0.4));
-    animation: ringCounter 4s linear infinite;
-}
-.lt-theme.theme-a .rs-trigger-icon { animation: a-icon 3s ease-in-out infinite; }
-.lt-theme.theme-a .rs-trigger-icon::before {
-    background: #ffffff;
-    box-shadow: 0 0 8rpx rgba(255, 255, 255, 0.6);
-}
-.lt-theme.theme-a .rs-trigger-icon::after {
-    border-color: #ffffff;
-    filter: drop-shadow(4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3)) drop-shadow(-4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3));
-}
-@keyframes a-icon { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
-.lt-theme.theme-a .rs-trigger-hint {
-    color: #5599cc;
-    text-shadow: 0 0 6rpx rgba(80, 140, 200, 0.4);
-}
-.lt-theme.theme-a .bolt-group {
-    filter: drop-shadow(0 0 8rpx #00aaff) drop-shadow(0 0 3rpx #ffffff);
-    pointer-events: none;
-}
-.lt-theme.theme-a .lightning-bolt {
-    position: absolute;
-    height: 3rpx;
-    border-radius: 1.5rpx;
-    background: linear-gradient(90deg, #ffffff, #b3f0ff);
-    transform-origin: 0 0;
-    pointer-events: none;
-}
-.lt-theme.theme-a .lightning-core {
-    position: absolute;
-    height: 1rpx;
-    border-radius: 0.5rpx;
-    background: #ffffff;
-    transform-origin: 0 0;
-    pointer-events: none;
-}
-
-/* theme B：黑白极简 */
-.lt-theme.theme-b .rs-trigger-btn {
-    background: radial-gradient(circle at 40% 35%, #fafafa 0%, #e8e4df 50%, #d5d0ca 100%);
-    box-shadow: 0 2rpx 20rpx rgba(0, 0, 0, 0.06), 0 0 0 1rpx rgba(0, 0, 0, 0.04), inset 0 1rpx 0 rgba(255, 255, 255, 0.8);
-    animation: b-breath 3s ease-in-out infinite;
-}
-.lt-theme.theme-b:active .rs-trigger-btn {
-    box-shadow: 0 4rpx 30rpx rgba(0, 0, 0, 0.12), 0 0 0 1rpx rgba(0, 0, 0, 0.08);
-}
-@keyframes b-breath {
-    0%, 100% { box-shadow: 0 2rpx 20rpx rgba(0, 0, 0, 0.06), 0 0 0 1rpx rgba(0, 0, 0, 0.04); transform: scale(1); }
-    50% { box-shadow: 0 4rpx 30rpx rgba(0, 0, 0, 0.12), 0 0 0 1rpx rgba(0, 0, 0, 0.08); transform: scale(1.02); }
-}
-.lt-theme.theme-b .rs-trigger-ring-inner {
-    width: 136rpx;
-    height: 136rpx;
-    border-top: 1rpx solid #1a1a1a;
-    border-bottom: 1rpx solid #1a1a1a;
-    border-left: 1rpx solid rgba(0, 0, 0, 0.15);
-    border-right: 1rpx solid rgba(0, 0, 0, 0.15);
-    filter: drop-shadow(0 0 4rpx rgba(0, 0, 0, 0.1));
-    animation: ringClockwise 4s linear infinite;
-}
-.lt-theme.theme-b .rs-trigger-ring-outer {
-    width: 162rpx;
-    height: 162rpx;
-    border-top: 1rpx solid #1a1a1a;
-    border-right: 1rpx solid #1a1a1a;
-    border-left: 1rpx solid rgba(0, 0, 0, 0.05);
-    border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
-    filter: drop-shadow(0 0 3rpx rgba(0, 0, 0, 0.08));
-    animation: ringCounter 5s linear infinite;
-}
-.lt-theme.theme-b .rs-trigger-icon { animation: b-icon 4s ease-in-out infinite; }
-.lt-theme.theme-b .rs-trigger-icon::before {
-    background: #1a1a1a;
-    box-shadow: 0 0 4rpx rgba(0, 0, 0, 0.15);
-}
-.lt-theme.theme-b .rs-trigger-icon::after {
-    border-color: #1a1a1a;
-    filter: drop-shadow(3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15)) drop-shadow(-3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15));
-}
-@keyframes b-icon { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
-.lt-theme.theme-b .rs-trigger-hint { color: #4a4a4a; font-weight: 300; letter-spacing: 6rpx; }
-.lt-theme.theme-b .bolt-group {
-    filter: drop-shadow(0 0 4rpx rgba(255,255,255,0.3)) drop-shadow(0 0 8rpx rgba(255,255,255,0.1));
-    pointer-events: none;
-}
-.lt-theme.theme-b .lightning-bolt {
-    position: absolute;
-    height: 2rpx;
-    border-radius: 0.5rpx;
-    background: #cccccc;
-    transform-origin: 0 0;
-    pointer-events: none;
-}
-
-/* 释放器入场 */
-.rs-release-stage {
-    animation: releaseRise 0.4s ease both;
-}
-@keyframes releaseRise {
-    from { opacity: 0; transform: translateY(32rpx) scale(0.96); filter: blur(4rpx); }
-    to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-}
-
-/* 治愈海报 */
-.rs-healing {
-    display: flex;
-    flex-direction: column;
-    animation: healFadeIn 0.8s ease 0.1s both;
-    position: relative;
-    margin-bottom: 36rpx;
-    width: 100%;
-}
-@keyframes healFadeIn {
-    from { opacity: 0; transform: translateY(24rpx); }
-    to { opacity: 1; transform: translateY(0); }
 }
 
 /* 连续打卡条 */
@@ -1320,44 +697,6 @@ page {
     font-size: 20rpx;
     font-weight: 700;
     color: #cc4b37;
-    letter-spacing: 2rpx;
-}
-
-/* 0分彩蛋 */
-.dz-zero-egg {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 48rpx;
-}
-.dz-zero-card {
-    padding: 48rpx 40rpx;
-    background: #faf9f5;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 20rpx;
-}
-.dz-zero-line1 {
-    font-size: 34rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-    text-align: center;
-    line-height: 1.6;
-}
-.dz-zero-line2 {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #777;
-    text-align: center;
-    line-height: 1.7;
-}
-.dz-zero-prompt {
-    margin-top: 20rpx;
-    font-size: 20rpx;
-    color: #bbb;
     letter-spacing: 2rpx;
 }
 
