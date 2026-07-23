@@ -7,108 +7,118 @@
                 <text class="rs-header-right">// 仅供参考 · 别太当真</text>
             </view>
 
-            <!-- 分数中央大区 -->
+            <!-- 分数中央大区（始终显示） -->
             <view class="rs-score-zone" :class="scoreMoodClass">
                 <text class="rs-score-num">{{ displayScore }}</text>
                 <text class="rs-score-unit">%</text>
                 <text class="rs-score-label">{{ scoreLabel }}</text>
             </view>
 
-            <!-- 判词卡片（内嵌释放入口） -->
-            <view
-                v-if="hasPickedAnyA && clearingPhase === 'idle'"
-                class="rs-verdict"
-            >
-                <text class="rs-verdict-title">{{ verdictTitle }}</text>
-                <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{
-                    personalDiagnosis
-                }}</text>
-                <text class="rs-verdict-text">{{ verdictDesc }}</text>
+            <!-- 大师勋章 -->
+            <view v-if="isMasterBadgeUnlocked" class="badge-master-chip">
+                <text class="badge-master-icon">⚡</text>
+                <text class="badge-master-text">内耗大师</text>
             </view>
 
-            <!-- ★ 释放按钮（位于判词下方，中心对齐卡片底部） — 双主题随机 -->
-            <view
-                v-if="hasPickedAnyA && clearingPhase === 'idle'"
-                class="rs-release-trigger"
-                :class="['lt-theme', ltThemeClass]"
-                @click="onVerdictTap"
-            >
-                <!-- 闪电层 — Vue 数据驱动 -->
-                <view class="lightning-layer">
-                    <view
-                        v-for="bolt in bolts"
-                        :key="bolt.id"
-                        class="bolt-group"
-                    >
+            <!-- 非 0 分时显示判词 + 释放器 -->
+            <template v-if="sceneScore > 0">
+                <!-- 判词卡片（内嵌释放入口） -->
+                <view
+                    v-if="hasPickedAnyA && clearingPhase === 'idle'"
+                    class="rs-verdict"
+                >
+                    <text class="rs-verdict-title">{{ verdictTitle }}</text>
+                    <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{
+                        personalDiagnosis
+                    }}</text>
+                    <text class="rs-verdict-text">{{ verdictDesc }}</text>
+                </view>
+
+                <!-- ★ 释放按钮（位于判词下方，中心对齐卡片底部） — 双主题随机 -->
+                <view
+                    v-if="hasPickedAnyA && clearingPhase === 'idle'"
+                    class="rs-release-trigger"
+                    :class="['lt-theme', ltThemeClass]"
+                    @click="onVerdictTap"
+                >
+                    <!-- 闪电层 — Vue 数据驱动 -->
+                    <view class="lightning-layer">
                         <view
-                            v-for="(seg, si) in bolt.segments"
-                            :key="si"
-                            :class="seg.className"
-                            :style="segStyle(seg)"
+                            v-for="bolt in bolts"
+                            :key="bolt.id"
+                            class="bolt-group"
+                        >
+                            <view
+                                v-for="(seg, si) in bolt.segments"
+                                :key="si"
+                                :class="seg.className"
+                                :style="segStyle(seg)"
+                            />
+                        </view>
+                    </view>
+                    <view class="rs-trigger-btn">
+                        <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
+                        <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
+                        <view class="rs-trigger-icon"></view>
+                    </view>
+                    <text class="rs-trigger-hint">释放内耗</text>
+                </view>
+
+                <!-- ★ 内耗释放器（带入场动画） -->
+                <view
+                    v-if="hasPickedAnyA && clearingPhase === 'releasing'"
+                    class="rs-release-stage"
+                >
+                    <ReleaseMachine
+                        :score="sceneScore"
+                        @started="onReleaseStarted"
+                        @score-update="onScoreUpdate"
+                        @cleared="onReleaseCleared"
+                    />
+                </view>
+
+                <!-- 判词消散过渡层 -->
+                <view
+                    v-if="clearingPhase === 'shattering'"
+                    class="rs-verdict rs-verdict-dissolve"
+                >
+                    <text class="rs-verdict-title">{{ verdictTitle }}</text>
+                    <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{
+                        personalDiagnosis
+                    }}</text>
+                    <text class="rs-verdict-text">{{ verdictDesc }}</text>
+                </view>
+
+                <!-- 治愈海报区 — 完结撒花 -->
+                <view
+                    v-if="clearingPhase === 'healing' && combo"
+                    class="rs-healing"
+                >
+                    <ReleasePoster
+                        :message="combo.msg"
+                        :confetti-theme="combo.theme.id"
+                        :force-shiny="isCatSpecialUnlocked"
+                    />
+                    <view class="rs-share-bar">
+                        <text class="rs-share-bar-text"
+                            >· · · · · · · · · · · · · · ·</text
+                        >
+                    </view>
+                </view>
+            </template>
+
+            <!-- 0分：只显示猫咪卡片，隐藏分数/判词/释放 -->
+            <template v-else>
+                <view class="rs-zero-egg">
+                    <view v-if="combo" class="rs-healing rs-healing-zero">
+                        <ReleasePoster
+                            :message="combo.msg"
+                            :confetti-theme="combo.theme.id"
+                            :force-shiny="isCatSpecialUnlocked"
                         />
                     </view>
                 </view>
-                <view class="rs-trigger-btn">
-                    <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
-                    <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
-                    <view class="rs-trigger-icon"></view>
-                </view>
-                <text class="rs-trigger-hint">释放内耗</text>
-            </view>
-
-            <!-- ★ 内耗释放器（带入场动画） -->
-            <view
-                v-if="hasPickedAnyA && clearingPhase === 'releasing'"
-                class="rs-release-stage"
-            >
-                <ReleaseMachine
-                    :score="sceneScore"
-                    @started="onReleaseStarted"
-                    @score-update="onScoreUpdate"
-                    @cleared="onReleaseCleared"
-                />
-            </view>
-
-            <!-- 判词消散过渡层 -->
-            <view
-                v-if="clearingPhase === 'shattering'"
-                class="rs-verdict rs-verdict-dissolve"
-            >
-                <text class="rs-verdict-title">{{ verdictTitle }}</text>
-                <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{
-                    personalDiagnosis
-                }}</text>
-                <text class="rs-verdict-text">{{ verdictDesc }}</text>
-            </view>
-
-            <!-- 治愈海报区 — 完结撒花 -->
-            <view
-                v-if="clearingPhase === 'healing' && combo"
-                class="rs-healing"
-            >
-                <ReleasePoster
-                    :message="combo.msg"
-                    :confetti-theme="combo.theme.id"
-                    :force-shiny="isCatSpecialUnlocked"
-                />
-                <view class="rs-share-bar">
-                    <text class="rs-share-bar-text"
-                        >· · · · · · · · · · · · · · ·</text
-                    >
-                </view>
-            </view>
-
-            <!-- 0分彩蛋：全选 D 或全选 C 没触发过选项A -->
-            <view
-                v-if="sceneScore === 0 && clearingPhase === 'idle'"
-                class="rs-zero-egg"
-            >
-                <view class="rs-zero-card" @click="onZeroTap">
-                    <text class="rs-zero-line1">{{ zeroLines[zeroIndex].a }}</text>
-                    <text class="rs-zero-line2">{{ zeroLines[zeroIndex].b }}</text>
-                </view>
-                <text class="rs-zero-prompt">点一下，换一句</text>
-            </view>
+            </template>
 
             <!-- 底部操作 -->
             <view class="rs-footer">
@@ -186,7 +196,7 @@ interface LightningBolt {
 }
 const bolts = ref<LightningBolt[]>([]);
 let boltIdCounter = 0;
-const ltThemeClass = ref(Math.random() > 0.5 ? "theme-a" : "theme-b");
+const ltThemeClass = ref(hasUnlock("theme-exclusive") && Math.random() > 0.5 ? "theme-a" : "theme-b");
 let lightningTimer: ReturnType<typeof setInterval> | null = null;
 
 const segStyle = (seg: BoltSeg) => {
@@ -295,10 +305,11 @@ onLoad(() => {
 
     clearingPhase.value = "idle";
     randomize();
-    const curScene = (sceneList as Scene[]).find(
-        (s) => s.id === activeSceneId.value,
-    );
-    const qLen = curScene?.questions?.length ?? 0;
+    const qLen =
+        (saved?.questionCount as number) ??
+        (sceneList as Scene[]).find((s) => s.id === activeSceneId.value)?.questions?.length ??
+        0;
+    if (saved?.questionCount) savedQuestionCount.value = saved.questionCount as number;
     if (qLen > 0 && totalScore.value > 0) {
         shareScore.value = Math.round((totalScore.value / (qLen * 30)) * 100);
     }
@@ -311,9 +322,10 @@ const activeScene = computed(() =>
 );
 
 const questionsLen = computed(() => activeScene.value?.questions?.length ?? 0);
+const savedQuestionCount = ref(0);
 
 const sceneScore = computed(() => {
-    const len = questionsLen.value;
+    const len = savedQuestionCount.value || questionsLen.value;
     if (len === 0) return 0;
     const totalMax = len * 30;
     return Math.round((totalScore.value / totalMax) * 100);
@@ -377,16 +389,18 @@ const shareSceneName = computed(() => activeScene.value?.name ?? "精神内耗")
 
 onShareAppMessage(() => {
     trackShare("result");
+    const badge = isMasterBadgeUnlocked.value ? ' ⚡' : '';
     return {
-        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
+        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%${badge}`,
         path: `/pages/home/index?shareResult=1&sceneId=${activeSceneId.value}&score=${shareScore.value}`,
     };
 });
 
 onShareTimeline(() => {
     trackShare("result");
+    const badge = isMasterBadgeUnlocked.value ? ' ⚡' : '';
     return {
-        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
+        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%${badge}`,
     };
 });
 
@@ -422,6 +436,9 @@ const personalDiagnosis = computed(() => {
 
 /** 签到3天后解锁异色猫咪 */
 const isCatSpecialUnlocked = computed(() => hasUnlock("cat-special"));
+
+/** 签到30天后解锁大师勋章 */
+const isMasterBadgeUnlocked = computed(() => hasUnlock("badge-master"));
 
 const healingText = computed(() => {
     return (
@@ -972,6 +989,9 @@ page {
     margin-bottom: 36rpx;
     width: 100%;
 }
+.rs-healing-zero {
+    margin-top: 40rpx;
+}
 @keyframes healFadeIn {
     from {
         opacity: 0;
@@ -1069,6 +1089,28 @@ page {
 }
 .rs-btn-retry:active {
     opacity: 0.5;
+}
+
+/* ===== 大师勋章 ===== */
+.badge-master-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12rpx;
+    padding: 16rpx 32rpx;
+    margin-bottom: 24rpx;
+    border: 2rpx solid #cc4b37;
+    background: rgba(204, 75, 55, 0.06);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+.badge-master-icon {
+    font-size: 32rpx;
+}
+.badge-master-text {
+    font-size: 24rpx;
+    font-weight: 900;
+    color: #cc4b37;
+    letter-spacing: 4rpx;
 }
 
 /* ===== 通用动效 ===== */

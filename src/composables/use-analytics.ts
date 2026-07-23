@@ -1,8 +1,8 @@
 /**
  * use-analytics — 自定义事件埋点
  *
- * 封装 uni.reportAnalytics (WeChat) 和 console.log fallback。
- * 埋点事件需先在微信小程序后台「数据 > 自定义分析」注册。
+ * 封装 uni.reportEvent (WeChat) 和 console.log fallback。
+ * 埋点事件需先在微信小程序后台「行为分析 > 事件分析」新建事件。
  *
  * 已注册事件列表（全部可选）:
  *   page_view       — 页面曝光
@@ -31,13 +31,13 @@ function isDev(): boolean {
   }
 }
 
-/** 安全调用 uni.reportAnalytics，跨平台兼容 */
+/** 安全调用 uni.reportEvent，跨平台兼容 */
 function reportNative(event: string, data: Record<string, string | number>) {
   try {
     // eslint-disable-next-line
     const ua = uni as any;
-    if (typeof ua.reportAnalytics === "function") {
-      ua.reportAnalytics(event, data);
+    if (typeof ua.reportEvent === "function") {
+      ua.reportEvent(event, data);
     }
   } catch {
     // 静默失败 — analytics 不应影响主流程

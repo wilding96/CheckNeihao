@@ -1,10 +1,33 @@
 ﻿<template>
     <view class="gq-container">
+        <!-- 自定义确认弹窗 -->
+        <view v-if="showExitModal" class="exit-overlay" @click="dismissExitModal">
+            <view class="exit-card" @click.stop>
+                <view class="exit-ribbon"></view>
+                <view class="exit-seal">
+                    <text class="exit-seal-icon">?</text>
+                </view>
+                <text class="exit-title">确定返回？</text>
+                <text class="exit-desc">答题进度将丢失</text>
+                <view class="exit-actions">
+                    <view class="exit-btn exit-btn-cancel" @click="dismissExitModal">
+                        <text>再想想</text>
+                    </view>
+                    <view class="exit-btn exit-btn-confirm" @click="confirmExit">
+                        <text>确定返回</text>
+                    </view>
+                </view>
+                <view class="exit-dots">
+                    <view v-for="(_, di) in 6" :key="di" class="exit-dot" :style="{ '--i': di }"></view>
+                </view>
+            </view>
+        </view>
+
         <view class="quiz-area animate-fade">
             <!-- 顶部轻量栏 -->
             <view class="qz-top-bar">
                 <text class="qz-back" @click="backToHome">← 返回</text>
-                <text class="qz-scene-tag">{{ currentSceneShort }}</text>
+                <text class="qz-scene-tag">{{ isMixMode ? currentQuestion?.sceneShort ?? '混题' : currentSceneShort }}</text>
                 <text class="qz-progress"
                     >{{ currentIndex + 1 }} / {{ currentQuestions.length }}</text
                 >
@@ -166,6 +189,8 @@ interface Option {
 
 interface Question {
     title: string;
+    aDiagnosis?: string;
+    sceneShort?: string;
     options: Option[];
 }
 
@@ -209,26 +234,37 @@ const shuffleQuestions = <T>(arr: T[]): T[] => {
 
 // 从路由参数获取场景 id
 onLoad((query) => {
-    if (query && query.sceneId) {
-        activeSceneId.value = query.sceneId as string;
-        const scene = (sceneList as Scene[]).find((s) => s.id === query.sceneId);
-        const raw = scene ? shuffleQuestions(scene.questions) : [];
-        // 每道题追加 D 选项（逃逸口：以上都不像，不计分）
-        shuffledQuestions.value = raw.map((q) => ({
-            ...q,
-            options: [
-                ...q.options,
-                {
-                    letter: "D",
-                    label: "以上都不符合",
-                    score: 0,
-                    feedback: "",
-                },
-            ],
-        }));
-    } else {
+    if (!query || !query.sceneId) {
         uni.showToast({ title: "参数错误", icon: "none" });
+        return;
     }
+    activeSceneId.value = query.sceneId as string;
+    let raw: Question[] = [];
+
+    if (query.sceneId === "mix") {
+        // 混题模式：从所有场景收集题目，随机选 10 题
+        const all = (sceneList as Scene[]).flatMap((s) =>
+            s.questions.map((q) => ({ ...q, sceneShort: s.short })),
+        );
+        raw = shuffleQuestions(all).slice(0, Math.min(10, all.length));
+    } else {
+        const scene = (sceneList as Scene[]).find((s) => s.id === query.sceneId);
+        raw = scene ? shuffleQuestions(scene.questions) : [];
+    }
+
+    // 每道题追加 D 选项（逃逸口：以上都不像，不计分）
+    shuffledQuestions.value = raw.map((q) => ({
+        ...q,
+        options: [
+            ...q.options,
+            {
+                letter: "D",
+                label: "以上都不符合",
+                score: 0,
+                feedback: "",
+            },
+        ],
+    }));
 });
 
 // ===== 计算属性 =====
@@ -236,6 +272,7 @@ const activeScene = computed(() =>
     (sceneList as Scene[]).find((s) => s.id === activeSceneId.value),
 );
 const currentSceneShort = computed(() => activeScene.value?.short ?? "");
+const isMixMode = computed(() => activeSceneId.value === "mix");
 const currentQuestions = computed(() => {
     return shuffledQuestions.value;
 });
@@ -275,17 +312,13 @@ const feedbackEmotionClass = computed(() => {
     return "fb-clear";
 });
 
-// ===== 导航 =====
-const backToHome = () => {
-    uni.navigateBack();
-};
-
 // 答题结束后跳转到结果页
 const goToResult = () => {
     const data = {
         sceneId: activeSceneId.value,
         totalScore: totalScore.value,
         maxScore: maxPossibleScore.value,
+        questionCount: currentQuestions.value.length,
         answerHistory: answerHistory.value,
     };
     trackQuizComplete(activeSceneId.value, totalScore.value, currentQuestions.value.length);
@@ -412,23 +445,41 @@ const goNextQuestion = () => {
     }, 200);
 };
 
-// ===== 物理返回键 + 滑动返回 =====
-onBackPress(() => {
-    // 如果已经答过题，弹出确认
+// ===== 导航 =====
+const goHome = () => {
+    uni.reLaunch({ url: "/pages/home/index" });
+};
+
+// ===== 自定义确认弹窗 =====
+const showExitModal = ref(false);
+
+const backToHome = () => {
     if (answerHistory.value.length > 0) {
-        uni.showModal({
-            title: "提示",
-            content: "答题进度将丢失，确定返回？",
-            success: (res) => {
-                if (res.confirm) {
-                    uni.navigateBack();
-                }
-            },
-        });
-        return true; // 拦截默认返回
+        showExitModal.value = true;
+        return;
+    }
+    goHome();
+};
+
+const dismissExitModal = () => {
+    showExitModal.value = false;
+};
+
+const confirmExit = () => {
+    showExitModal.value = false;
+    goHome();
+};
+
+// ===== 物理返回键（仅小程序）=====
+// #ifdef MP-WEIXIN
+onBackPress(() => {
+    if (answerHistory.value.length > 0) {
+        backToHome();
+        return true;
     }
     return false;
 });
+// #endif
 </script>
 
 <style>
@@ -956,6 +1007,127 @@ page {
 @keyframes arrowNudge {
     0%, 100% { transform: translateX(0); }
     60% { transform: translateX(6rpx); }
+}
+
+/* ===== 自定义退出弹窗 ===== */
+.exit-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 48rpx;
+    animation: fadeIn 0.25s ease;
+}
+.exit-card {
+    position: relative;
+    background: #f9f8f6;
+    border: 3rpx solid #1a1a1a;
+    box-shadow: 8rpx 8rpx 0 #1a1a1a;
+    padding: 52rpx 48rpx 40rpx;
+    width: 100%;
+    max-width: 520rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+}
+.exit-ribbon {
+    position: absolute;
+    top: 0;
+    left: -20rpx;
+    right: -20rpx;
+    height: 8rpx;
+    background: repeating-linear-gradient(
+        90deg, #1a1a1a 0, #1a1a1a 16rpx,
+        #cc4b37 16rpx, #cc4b37 24rpx,
+        #f9f8f6 24rpx, #f9f8f6 32rpx
+    );
+}
+.exit-seal {
+    width: 80rpx;
+    height: 80rpx;
+    border: 3rpx solid #cc4b37;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transform: rotate(-6deg);
+    margin-bottom: 24rpx;
+    background: rgba(204, 75, 55, 0.04);
+}
+.exit-seal-icon {
+    font-size: 40rpx;
+    font-weight: 900;
+    color: #cc4b37;
+}
+.exit-title {
+    font-size: 32rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 4rpx;
+    margin-bottom: 8rpx;
+}
+.exit-desc {
+    font-size: 24rpx;
+    color: #999;
+    font-weight: 500;
+    letter-spacing: 2rpx;
+    margin-bottom: 40rpx;
+}
+.exit-actions {
+    display: flex;
+    gap: 20rpx;
+    width: 100%;
+}
+.exit-btn {
+    flex: 1;
+    padding: 22rpx 0;
+    text-align: center;
+    font-size: 24rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+.exit-btn-cancel {
+    border: 2rpx solid #ddd;
+    color: #999;
+}
+.exit-btn-cancel:active {
+    opacity: 0.6;
+}
+.exit-btn-confirm {
+    border: 2rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+}
+.exit-btn-confirm:active {
+    opacity: 0.8;
+}
+.exit-dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+.exit-dot {
+    position: absolute;
+    width: 6rpx;
+    height: 6rpx;
+    background: #cc4b37;
+    border-radius: 50%;
+    opacity: 0;
+    animation: exitDotFloat 3s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.5s);
+    left: calc(15% + var(--i) * 14%);
+    top: calc(20% + var(--i) * 10%);
+}
+@keyframes exitDotFloat {
+    0%, 100% { opacity: 0; transform: translateY(0); }
+    20% { opacity: 0.5; }
+    50% { opacity: 0.15; transform: translateY(-20rpx); }
+    80% { opacity: 0.3; }
 }
 
 /* ===== 通用动效 ===== */

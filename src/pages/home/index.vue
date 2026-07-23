@@ -189,12 +189,13 @@
             </view>
 
             <view
-                class="random-card random-card-disabled"
-                @click="onMixComingSoon"
+                class="random-card"
+                :class="isMixUnlocked ? '' : 'random-card-disabled'"
+                @click="onMixClick"
             >
                 <view class="random-badge">MIX</view>
                 <text class="random-label">随机抽查 · 综合命题混合出题</text>
-                <text class="random-tag">敬请期待</text>
+                <text class="random-tag">{{ isMixUnlocked ? 'MIX 模式' : '敬请期待' }}</text>
             </view>
 
             <view class="home-footnote">
@@ -217,7 +218,8 @@ import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
-const { allMilestones } = useUnlocks();
+const { allMilestones, has: hasUnlock } = useUnlocks();
+const isMixUnlocked = computed(() => hasUnlock("mix-mode"));
 
 interface Scene {
     id: string;
@@ -358,8 +360,12 @@ const startScene = (id: string) => {
     });
 };
 
-const onMixComingSoon = () => {
-    uni.showToast({ title: "敬请期待", icon: "none" });
+const onMixClick = () => {
+    if (isMixUnlocked.value) {
+        uni.navigateTo({ url: "/pages/quiz/index?sceneId=mix" });
+    } else {
+        uni.showToast({ title: "连续打卡14天解锁", icon: "none" });
+    }
 };
 
 // ===== 每日一题 =====

@@ -85,90 +85,94 @@
                     <text class="rs-header-right">// 每日一题 · {{ dateLabel }}</text>
                 </view>
 
-                <!-- 分数中央大区 -->
+                <!-- 分数中央大区（始终显示） -->
                 <view class="rs-score-zone" :class="scoreMoodClass">
                     <text class="rs-score-num">{{ displayScore }}</text>
                     <text class="rs-score-label">{{ scoreLabel }}</text>
                 </view>
 
-                <!-- 判词卡片（含诊断语） -->
-                <view
-                    v-if="clearingPhase === 'idle' || clearingPhase === 'shattering'"
-                    class="rs-verdict"
-                    :class="clearingPhase === 'shattering' ? 'rs-verdict-dissolve' : ''"
-                >
-                    <text class="rs-verdict-title">{{ dailyVerdict }}</text>
-                    <text v-if="optionalDiagnosis" class="rs-verdict-diagnosis">{{
-                        optionalDiagnosis
-                    }}</text>
-                    <text class="rs-verdict-text">{{ verdictDesc }}</text>
-                </view>
+                <!-- 非 0 分时显示判词 + 释放器 -->
+                <template v-if="todayScore > 0">
+                    <!-- 判词卡片（含诊断语） -->
+                    <view
+                        v-if="clearingPhase === 'idle' || clearingPhase === 'shattering'"
+                        class="rs-verdict"
+                        :class="clearingPhase === 'shattering' ? 'rs-verdict-dissolve' : ''"
+                    >
+                        <text class="rs-verdict-title">{{ dailyVerdict }}</text>
+                        <text v-if="optionalDiagnosis" class="rs-verdict-diagnosis">{{
+                            optionalDiagnosis
+                        }}</text>
+                        <text class="rs-verdict-text">{{ verdictDesc }}</text>
+                    </view>
 
-                <!-- ★ 释放按钮（闪电双主题） -->
-                <view
-                    v-if="clearingPhase === 'idle' && todayScore > 0"
-                    class="rs-release-trigger"
-                    :class="['lt-theme', ltThemeClass]"
-                    @click="onReleaseTap"
-                >
-                    <view class="lightning-layer">
-                        <view
-                            v-for="bolt in bolts"
-                            :key="bolt.id"
-                            class="bolt-group"
-                        >
+                    <!-- ★ 释放按钮（闪电双主题） -->
+                    <view
+                        v-if="clearingPhase === 'idle' && todayScore > 0"
+                        class="rs-release-trigger"
+                        :class="['lt-theme', ltThemeClass]"
+                        @click="onReleaseTap"
+                    >
+                        <view class="lightning-layer">
                             <view
-                                v-for="(seg, si) in bolt.segments"
-                                :key="si"
-                                :class="seg.className"
-                                :style="segStyle(seg)"
+                                v-for="bolt in bolts"
+                                :key="bolt.id"
+                                class="bolt-group"
+                            >
+                                <view
+                                    v-for="(seg, si) in bolt.segments"
+                                    :key="si"
+                                    :class="seg.className"
+                                    :style="segStyle(seg)"
+                                />
+                            </view>
+                        </view>
+                        <view class="rs-trigger-btn">
+                            <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
+                            <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
+                            <view class="rs-trigger-icon"></view>
+                        </view>
+                        <text class="rs-trigger-hint">释放内耗</text>
+                    </view>
+
+                    <!-- 释放器 -->
+                    <view
+                        v-if="clearingPhase === 'releasing'"
+                        class="rs-release-stage"
+                    >
+                        <ReleaseMachine
+                            :score="todayReleaseScore"
+                            @started="onReleaseStarted"
+                            @score-update="onScoreUpdate"
+                            @cleared="onReleaseCleared"
+                        />
+                    </view>
+
+                    <!-- 治愈海报 -->
+                    <view
+                        v-if="clearingPhase === 'healing' && combo"
+                        class="rs-healing"
+                    >
+                        <ReleasePoster
+                            :message="combo.msg"
+                            :confetti-theme="combo.theme.id"
+                            :force-shiny="isCatSpecialUnlocked"
+                        />
+                    </view>
+                </template>
+
+                <!-- 0分：只显示猫咪卡片 -->
+                <template v-else>
+                    <view class="dz-zero-egg">
+                        <view v-if="combo" class="rs-healing rs-healing-zero">
+                            <ReleasePoster
+                                :message="combo.msg"
+                                :confetti-theme="combo.theme.id"
+                                :force-shiny="isCatSpecialUnlocked"
                             />
                         </view>
                     </view>
-                    <view class="rs-trigger-btn">
-                        <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
-                        <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
-                        <view class="rs-trigger-icon"></view>
-                    </view>
-                    <text class="rs-trigger-hint">释放内耗</text>
-                </view>
-
-                <!-- 释放器 -->
-                <view
-                    v-if="clearingPhase === 'releasing'"
-                    class="rs-release-stage"
-                >
-                    <ReleaseMachine
-                        :score="todayReleaseScore"
-                        @started="onReleaseStarted"
-                        @score-update="onScoreUpdate"
-                        @cleared="onReleaseCleared"
-                    />
-                </view>
-
-                <!-- 治愈海报 -->
-                <view
-                    v-if="clearingPhase === 'healing' && combo"
-                    class="rs-healing"
-                >
-                    <ReleasePoster
-                        :message="combo.msg"
-                        :confetti-theme="combo.theme.id"
-                        :force-shiny="isCatSpecialUnlocked"
-                    />
-                </view>
-
-                <!-- 0分彩蛋 -->
-                <view
-                    v-if="todayScore === 0 && clearingPhase === 'idle'"
-                    class="dz-zero-egg"
-                >
-                    <view class="dz-zero-card" @click="onZeroTap">
-                        <text class="dz-zero-line1">{{ zeroLines[zeroIdx].a }}</text>
-                        <text class="dz-zero-line2">{{ zeroLines[zeroIdx].b }}</text>
-                    </view>
-                    <text class="dz-zero-prompt">点一下，换一句</text>
-                </view>
+                </template>
 
                 <!-- 连续打卡 -->
                 <view
@@ -501,7 +505,7 @@ interface LightningBolt {
 }
 const bolts = ref<LightningBolt[]>([]);
 let boltIdCounter = 0;
-const ltThemeClass = ref(Math.random() > 0.5 ? "theme-a" : "theme-b");
+const ltThemeClass = ref(hasUnlock("theme-exclusive") && Math.random() > 0.5 ? "theme-a" : "theme-b");
 let lightningTimer: ReturnType<typeof setInterval> | null = null;
 
 const segStyle = (seg: BoltSeg) => ({
