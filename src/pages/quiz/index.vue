@@ -153,6 +153,9 @@
 import { ref, computed } from "vue";
 import { onLoad, onBackPress, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
+import { useAnalytics } from "@/composables/use-analytics";
+
+const { trackQuizComplete } = useAnalytics();
 
 interface Option {
     letter: string;
@@ -285,6 +288,7 @@ const goToResult = () => {
         maxScore: maxPossibleScore.value,
         answerHistory: answerHistory.value,
     };
+    trackQuizComplete(activeSceneId.value, totalScore.value, currentQuestions.value.length);
     uni.setStorageSync("quizResult", data);
     uni.navigateTo({
         url: "/pages/result/index",
@@ -408,9 +412,22 @@ const goNextQuestion = () => {
     }, 200);
 };
 
-// ===== 物理返回键处理 =====
+// ===== 物理返回键 + 滑动返回 =====
 onBackPress(() => {
-    return false; // 默认返回行为
+    // 如果已经答过题，弹出确认
+    if (answerHistory.value.length > 0) {
+        uni.showModal({
+            title: "提示",
+            content: "答题进度将丢失，确定返回？",
+            success: (res) => {
+                if (res.confirm) {
+                    uni.navigateBack();
+                }
+            },
+        });
+        return true; // 拦截默认返回
+    }
+    return false;
 });
 </script>
 

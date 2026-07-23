@@ -9,6 +9,101 @@
             <view class="tag-badge">纯属娱乐</view>
         </view>
 
+        <!-- ===== 首次访问引导浮层 ===== -->
+        <view v-if="showOnboarding" class="onboard-overlay" @click="dismissOnboarding">
+            <view class="onboard-card" @click.stop>
+                <view class="onboard-header">
+                    <text class="onboard-title">小提示</text>
+                    <text class="onboard-sub">内耗检测器使用指南</text>
+                </view>
+                <view class="onboard-steps">
+                    <view class="onboard-step">
+                        <view class="onboard-step-num">1</view>
+                        <view class="onboard-step-body">
+                            <text class="onboard-step-title">选中一个场景</text>
+                            <text class="onboard-step-desc">职场、学校、家庭、生活、恋爱等 — 多 个场景任选</text>
+                        </view>
+                    </view>
+                    <view class="onboard-step">
+                        <view class="onboard-step-num">2</view>
+                        <view class="onboard-step-body">
+                            <text class="onboard-step-title">认真（或不认真）答题</text>
+                            <text class="onboard-step-desc">选 A 可能会被触发彩蛋，再点一下才算数</text>
+                        </view>
+                    </view>
+                    <view class="onboard-step">
+                        <view class="onboard-step-num">3</view>
+                        <view class="onboard-step-body">
+                            <text class="onboard-step-title">释放内耗按钮</text>
+                            <text class="onboard-step-desc">如果你有内耗，通过不同的玩法释放不开心</text>
+                        </view>
+                    </view>
+                </view>
+                <view class="onboard-cta" @click="dismissOnboarding">
+                    <text>OK，开始检测</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- ===== 打卡奖励弹窗 ===== -->
+        <view v-if="showRewardModal" class="reward-overlay" @click="dismissReward">
+            <view class="reward-card" @click.stop>
+                <!-- 顶部装饰角标 -->
+                <view class="reward-ribbon"></view>
+                <view class="reward-ribbon-shadow"></view>
+
+                <!-- 印章 -->
+                <view class="reward-seal">
+                    <text class="reward-seal-text">打卡</text>
+                    <text class="reward-seal-text">成功</text>
+                </view>
+
+                <!-- 连续天数大数字 -->
+                <view class="reward-streak-hero">
+                    <text class="reward-streak-num">{{ streak }}</text>
+                    <text class="reward-streak-unit">天</text>
+                </view>
+                <text class="reward-streak-label">连续打卡</text>
+
+                <!-- 日期标注 -->
+                <text class="reward-date">{{ todayDateLabel }}</text>
+
+                <!-- 解锁奖励 -->
+                <view v-if="newUnlockItems.length > 0" class="reward-unlock-section">
+                    <view class="reward-divider"></view>
+                    <text class="reward-section-label">✦ 解锁新奖励</text>
+                    <view class="reward-unlock-list">
+                        <view
+                            v-for="(item, ri) in newUnlockItems"
+                            :key="ri"
+                            class="reward-unlock-chip"
+                        >
+                            <text class="reward-unlock-chip-icon">{{ item.icon }}</text>
+                            <text class="reward-unlock-chip-name">{{ item.name }}</text>
+                        </view>
+                    </view>
+                </view>
+
+                <!-- 下一里程碑 -->
+                <view v-if="rewardNextMile" class="reward-milestone">
+                    <view class="reward-divider"></view>
+                    <view class="reward-mile-track">
+                        <view class="reward-mile-fill" :style="{ width: rewardNextMile.percent + '%' }"></view>
+                    </view>
+                    <text class="reward-mile-label">
+                        再 <text class="reward-mile-num">{{ rewardNextMile.remaining }}</text> 天解锁「{{ rewardNextMile.name }}」
+                    </text>
+                </view>
+
+                <!-- 装饰光点 -->
+                <view class="reward-dots">
+                    <view v-for="(_, di) in 6" :key="di" class="reward-dot" :style="{ '--i': di }"></view>
+                </view>
+
+                <view class="reward-btn" @click="dismissReward">知道了</view>
+            </view>
+        </view>
+
         <!-- ========== 首页 ========== -->
         <view class="home-area animate-fade">
             <view class="hero-block">
@@ -25,10 +120,21 @@
                 </view>
             </view>
 
-            <!-- ★ 每日一题入口 -->
-            <view class="daily-entry" @click="goDaily">
+            <!-- ★ 每日一题入口（强化版） -->
+            <view
+                class="daily-entry"
+                :class="{ 'daily-unanswered': !hasAnswered, 'daily-answered': hasAnswered }"
+                @click="goDaily"
+            >
+                <!-- 未答红点 -->
+                <view v-if="!hasAnswered" class="daily-reddot">
+                    <view class="daily-reddot-inner"></view>
+                </view>
+                <!-- 已角标 -->
                 <view class="daily-corner">
-                    <text class="daily-corner-icon">✦</text>
+                    <text class="daily-corner-icon" :class="{ 'is-done': hasAnswered }">{{
+                        hasAnswered ? '✓' : '✦'
+                    }}</text>
                 </view>
                 <view
                     v-for="(sp, si) in sparkles"
@@ -37,13 +143,28 @@
                     :style="sp.style"
                 >{{ sp.char }}</view>
                 <view class="daily-left">
-                    <view class="daily-accent"></view>
+                    <view class="daily-accent" :class="{ 'is-done': hasAnswered }"></view>
                     <view class="daily-main">
                         <text class="daily-label">每日一题</text>
-                        <text class="daily-sub">今天也在烦什么</text>
+                        <text class="daily-sub">{{ hasAnswered ? '今日已测 ✓' : '今天也没放过自己' }}</text>
                     </view>
                 </view>
-                <text class="daily-streak">{{ streakText }}</text>
+                <view class="daily-right">
+                    <text class="daily-streak">{{ streakText }}</text>
+                    <!-- 连续天数小标签 -->
+                    <text v-if="streak > 0" class="daily-fire">{{ streak }}🔥</text>
+                </view>
+            </view>
+
+            <!-- 签到里程碑进度 -->
+            <view v-if="streak > 0 && milestoneInfo" class="mileage-bar">
+                <view class="mileage-track">
+                    <view
+                        class="mileage-fill"
+                        :style="{ width: milestoneInfo.percent + '%' }"
+                    ></view>
+                </view>
+                <text class="mileage-label">再 {{ milestoneInfo.target - milestoneInfo.current }} 天解锁「{{ milestoneInfo.name }}」</text>
             </view>
 
             <view class="scene-grid">
@@ -90,7 +211,13 @@ import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getStreak,
     getLongestStreak,
+    hasAnsweredToday,
 } from "@/composables/use-question-generator";
+import { useAnalytics } from "@/composables/use-analytics";
+import { useUnlocks } from "@/composables/use-unlocks";
+
+const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
+const { allMilestones } = useUnlocks();
 
 interface Scene {
     id: string;
@@ -127,8 +254,8 @@ onLoad(() => {
     const pick = heroPhrases[Math.floor(Math.random() * heroPhrases.length)];
     heroLine1.value = pick.l1;
     heroLine2.value = pick.l2;
+    trackPageView("home");
 });
-
 // Fisher-Yates 洗牌
 const shuffle = <T>(arr: T[]): T[] => {
     const a = [...arr];
@@ -141,16 +268,91 @@ const shuffle = <T>(arr: T[]): T[] => {
 
 const sceneListShuffled = shuffle(sceneList as Scene[]);
 
-onShareAppMessage(() => ({
-    title: "今天又在烦什么？来测测你的精神内耗值",
-    path: "/pages/home/index",
-}));
+onShareAppMessage(() => {
+    trackShare("home");
+    return {
+        title: "今天又在烦什么？来测测你的精神内耗值",
+        path: "/pages/home/index",
+    };
+});
 
-onShareTimeline(() => ({
-    title: "今天又在烦什么？来测测你的精神内耗值",
-}));
+onShareTimeline(() => {
+    trackShare("home");
+    return {
+        title: "今天又在烦什么？来测测你的精神内耗值",
+    };
+});
 
+// ===== 首次访问引导 =====
+const showOnboarding = ref(false);
+
+function checkFirstVisit() {
+    try {
+        const visited = uni.getStorageSync("has_visited");
+        if (!visited) {
+            showOnboarding.value = true;
+            uni.setStorageSync("has_visited", "true");
+        }
+    } catch {
+        // 静默
+    }
+}
+
+function dismissOnboarding() {
+    showOnboarding.value = false;
+}
+
+// ===== 打卡奖励弹窗 =====
+
+const showRewardModal = ref(false);
+const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
+
+const todayDateLabel = computed(() => {
+    const d = new Date();
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+});
+
+const rewardNextMile = computed(() => {
+    if (streak.value <= 0) return null;
+    const next = allMilestones.find((u) => u.unlockedAt > streak.value);
+    if (!next) return null;
+    return {
+        name: next.name,
+        remaining: next.unlockedAt - streak.value,
+        percent: Math.min(100, Math.round((streak.value / next.unlockedAt) * 100)),
+    };
+});
+
+function checkPendingReward() {
+    try {
+        const today = new Date().toDateString();
+        const shown = uni.getStorageSync("reward_shown_date");
+        if (shown === today) return;
+        if (!hasAnsweredToday()) return;
+
+        // 读取新解锁奖励（每日页写入的）
+        try {
+            const raw = uni.getStorageSync("daily_new_unlocks");
+            if (raw) {
+                newUnlockItems.value = JSON.parse(raw);
+                uni.removeStorageSync("daily_new_unlocks");
+            }
+        } catch { newUnlockItems.value = []; }
+
+        showRewardModal.value = true;
+        uni.setStorageSync("reward_shown_date", today);
+    } catch {
+        /* 静默 */
+    }
+}
+
+function dismissReward() {
+    showRewardModal.value = false;
+}
+
+// ===== 场景选择 =====
 const startScene = (id: string) => {
+    trackSceneSelect(id);
     uni.navigateTo({
         url: "/pages/quiz/index?sceneId=" + id,
     });
@@ -163,11 +365,24 @@ const onMixComingSoon = () => {
 // ===== 每日一题 =====
 const streak = ref(0);
 const longestStreak = ref(0);
+const hasAnswered = ref(false);
 
 const streakText = computed(() => {
     if (streak.value > 0) return `已打卡 ${streak.value} 天`;
-    if (longestStreak.value > 0) return `已打卡 ${longestStreak.value} 天 · 今天还没测`;
+    if (longestStreak.value > 0) return `已打卡 ${longestStreak.value} 天`;
     return "今天还没测";
+});
+
+const milestoneInfo = computed(() => {
+    if (streak.value <= 0) return null;
+    const next = allMilestones.find(u => u.unlockedAt > streak.value);
+    if (!next) return null;
+    return {
+        name: next.name,
+        current: streak.value,
+        target: next.unlockedAt,
+        percent: Math.min(100, Math.round((streak.value / next.unlockedAt) * 100)),
+    };
 });
 
 interface Spark {
@@ -199,6 +414,9 @@ const sparkles: Spark[] = Array.from({ length: 6 }, () => {
 onMounted(() => {
     streak.value = getStreak();
     longestStreak.value = getLongestStreak();
+    hasAnswered.value = hasAnsweredToday();
+    checkFirstVisit();
+    checkPendingReward();
 });
 
 const goDaily = () => {
@@ -206,6 +424,7 @@ const goDaily = () => {
         url: "/pages/daily/index",
     });
 };
+
 </script>
 
 <style>
@@ -320,23 +539,44 @@ page {
     flex-shrink: 0;
 }
 
-/* ★ 每日一题入口 */
+/* ★ 每日一题入口（强化版） */
 .daily-entry {
     position: relative;
     background: #fff;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    padding: 32rpx 0 32rpx 36rpx;
-    margin-bottom: 24rpx;
+    border: 3rpx solid #1a1a1a;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    padding: 36rpx 24rpx 36rpx 36rpx;
+    margin-bottom: 20rpx;
     display: flex;
     justify-content: space-between;
     align-items: center;
     position: relative;
-    overflow: hidden;
+    overflow: visible;
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+.daily-entry.daily-unanswered {
+    border-color: #cc4b37;
+    box-shadow: 6rpx 6rpx 0 #cc4b37;
 }
 .daily-entry:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 3rpx 3rpx 0 #1a1a1a;
+}
+.daily-entry.daily-unanswered:active {
+    box-shadow: 3rpx 3rpx 0 #cc4b37;
+}
+/* 右对齐的 streak 和火苗 */
+.daily-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4rpx;
+    flex-shrink: 0;
+    padding-right: 8rpx;
+}
+.daily-fire {
+    font-size: 20rpx;
+    letter-spacing: 0;
 }
 .daily-left {
     display: flex;
@@ -348,6 +588,9 @@ page {
     height: 64rpx;
     background: #cc4b37;
     flex-shrink: 0;
+}
+.daily-accent.is-done {
+    background: #bbb;
 }
 .daily-main {
     display: flex;
@@ -374,6 +617,37 @@ page {
     white-space: nowrap;
     padding-right: 16rpx;
 }
+/* 未答红点 */
+.daily-reddot {
+    position: absolute;
+    right: -4rpx;
+    top: -4rpx;
+    width: 28rpx;
+    height: 28rpx;
+    border-radius: 50%;
+    background: #cc4b37;
+    z-index: 10;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    animation: reddotPulse 1.8s ease-in-out infinite;
+}
+.daily-reddot-inner {
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
+    background: #fff;
+    animation: reddotInner 1.8s ease-in-out infinite;
+}
+@keyframes reddotPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(204, 75, 55, 0.6); transform: scale(1); }
+    50% { box-shadow: 0 0 0 12rpx rgba(204, 75, 55, 0); transform: scale(1.08); }
+}
+@keyframes reddotInner {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
 .daily-corner {
     position: absolute;
     right: 16rpx;
@@ -384,6 +658,10 @@ page {
     font-size: 24rpx;
     color: #cc4b37;
     animation: cornerBlink 2s ease-in-out infinite;
+}
+.daily-corner-icon.is-done {
+    color: #bbb;
+    animation: none;
 }
 @keyframes cornerBlink {
     0%, 100% { opacity: 0.5; }
@@ -566,5 +844,349 @@ page {
         opacity: 1;
         transform: translateY(0);
     }
+}
+
+/* ===== 签到里程碑进度条 ===== */
+.mileage-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+    margin: -12rpx 0 24rpx;
+    padding: 0 4rpx;
+}
+.mileage-track {
+    height: 6rpx;
+    background: #e8e6e2;
+    border-radius: 3rpx;
+    overflow: hidden;
+}
+.mileage-fill {
+    height: 100%;
+    background: #cc4b37;
+    border-radius: 3rpx;
+    transition: width 0.6s ease;
+}
+.mileage-label {
+    font-size: 18rpx;
+    color: #999;
+    letter-spacing: 1rpx;
+}
+
+/* ===== 首次访问引导浮层 ===== */
+.onboard-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 48rpx;
+    animation: fadeIn 0.3s ease;
+}
+.onboard-card {
+    background: #f9f8f6;
+    border: 3rpx solid #1a1a1a;
+    box-shadow: 8rpx 8rpx 0 #1a1a1a;
+    padding: 48rpx 40rpx;
+    width: 100%;
+    max-width: 600rpx;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+.onboard-header {
+    margin-bottom: 40rpx;
+    text-align: center;
+}
+.onboard-title {
+    font-size: 48rpx;
+    font-weight: 900;
+    letter-spacing: 6rpx;
+    display: block;
+    margin-bottom: 8rpx;
+}
+.onboard-sub {
+    font-size: 22rpx;
+    color: #999;
+    font-weight: 500;
+    letter-spacing: 2rpx;
+}
+.onboard-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 24rpx;
+    margin-bottom: 40rpx;
+}
+.onboard-step {
+    display: flex;
+    gap: 24rpx;
+    align-items: flex-start;
+}
+.onboard-step-num {
+    width: 44rpx;
+    height: 44rpx;
+    border: 2rpx solid #1a1a1a;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 22rpx;
+    font-weight: 900;
+    flex-shrink: 0;
+    background: #fff;
+}
+.onboard-step-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4rpx;
+}
+.onboard-step-title {
+    font-size: 28rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+}
+.onboard-step-desc {
+    font-size: 22rpx;
+    color: #888;
+    line-height: 1.6;
+}
+.onboard-cta {
+    border: 2rpx solid #1a1a1a;
+    padding: 24rpx;
+    text-align: center;
+    font-size: 26rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    background: #1a1a1a;
+    color: #f9f8f6;
+}
+.onboard-cta:active {
+    opacity: 0.8;
+}
+
+/* ===== 打卡奖励弹窗 ===== */
+.reward-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 48rpx;
+    animation: fadeIn 0.35s ease;
+}
+.reward-card {
+    position: relative;
+    background: #f9f8f6;
+    border: 3rpx solid #1a1a1a;
+    box-shadow: 10rpx 10rpx 0 rgba(204, 75, 55, 0.85);
+    padding: 60rpx 40rpx 44rpx;
+    width: 100%;
+    max-width: 560rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+}
+/* 顶部装饰条 */
+.reward-ribbon {
+    position: absolute;
+    top: 0;
+    left: -20rpx;
+    right: -20rpx;
+    height: 10rpx;
+    background: repeating-linear-gradient(
+        90deg,
+        #1a1a1a 0,
+        #1a1a1a 16rpx,
+        #cc4b37 16rpx,
+        #cc4b37 24rpx,
+        #f9f8f6 24rpx,
+        #f9f8f6 32rpx
+    );
+}
+.reward-ribbon-shadow {
+    position: absolute;
+    top: 10rpx;
+    left: 0;
+    right: 0;
+    height: 1rpx;
+    background: rgba(0, 0, 0, 0.06);
+}
+/* 印章 */
+.reward-seal {
+    margin-top: 8rpx;
+    width: 104rpx;
+    height: 104rpx;
+    border: 4rpx solid #cc4b37;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transform: rotate(-8deg);
+    background: rgba(204, 75, 55, 0.04);
+    box-shadow: inset 0 0 0 4rpx rgba(204, 75, 55, 0.08);
+    margin-bottom: 24rpx;
+}
+.reward-seal-text {
+    font-size: 26rpx;
+    font-weight: 900;
+    color: #cc4b37;
+    letter-spacing: 4rpx;
+    line-height: 1.3;
+}
+/* 连续天数 */
+.reward-streak-hero {
+    display: flex;
+    align-items: baseline;
+    gap: 8rpx;
+}
+.reward-streak-num {
+    font-size: 100rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    line-height: 1;
+    letter-spacing: -4rpx;
+}
+.reward-streak-unit {
+    font-size: 36rpx;
+    font-weight: 700;
+    color: #666;
+}
+.reward-streak-label {
+    font-size: 22rpx;
+    font-weight: 700;
+    color: #999;
+    letter-spacing: 6rpx;
+    margin-top: 4rpx;
+}
+.reward-date {
+    font-size: 20rpx;
+    color: #bbb;
+    margin-top: 6rpx;
+    letter-spacing: 1rpx;
+}
+/* 分割线 */
+.reward-divider {
+    width: 80rpx;
+    height: 2rpx;
+    background: #ddd;
+    margin: 24rpx 0 20rpx;
+}
+/* 解锁奖励区域 */
+.reward-unlock-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+.reward-section-label {
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #cc4b37;
+    letter-spacing: 3rpx;
+    margin-bottom: 14rpx;
+}
+.reward-unlock-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10rpx;
+    width: 100%;
+}
+.reward-unlock-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12rpx;
+    padding: 16rpx 28rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fff;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+.reward-unlock-chip-icon {
+    font-size: 28rpx;
+}
+.reward-unlock-chip-name {
+    font-size: 26rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+    letter-spacing: 2rpx;
+}
+/* 下一里程碑 */
+.reward-milestone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+.reward-mile-track {
+    width: 75%;
+    height: 8rpx;
+    background: #e8e6e2;
+    border-radius: 4rpx;
+    overflow: hidden;
+    margin-bottom: 12rpx;
+}
+.reward-mile-fill {
+    height: 100%;
+    background: #1a1a1a;
+    border-radius: 4rpx;
+    transition: width 0.8s ease;
+}
+.reward-mile-label {
+    font-size: 20rpx;
+    color: #999;
+    letter-spacing: 1rpx;
+    text-align: center;
+    line-height: 1.6;
+}
+.reward-mile-num {
+    font-weight: 900;
+    color: #cc4b37;
+}
+/* 装饰光点 */
+.reward-dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+.reward-dot {
+    position: absolute;
+    width: 6rpx;
+    height: 6rpx;
+    background: #cc4b37;
+    border-radius: 50%;
+    opacity: 0;
+    animation: rewardDotFloat 3s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.5s);
+    left: calc(15% + var(--i) * 14%);
+    top: calc(20% + var(--i) * 10%);
+}
+@keyframes rewardDotFloat {
+    0%, 100% { opacity: 0; transform: translateY(0); }
+    20% { opacity: 0.5; }
+    50% { opacity: 0.15; transform: translateY(-20rpx); }
+    80% { opacity: 0.3; }
+}
+/* 按钮 */
+.reward-btn {
+    margin-top: 32rpx;
+    border: 2rpx solid #1a1a1a;
+    padding: 20rpx 64rpx;
+    font-size: 24rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+.reward-btn:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
 }
 </style>

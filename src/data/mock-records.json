@@ -1,0 +1,13 @@
+[
+  { "date": "Sat Jul 11 2026", "questionId": "daily-2026-7-11", "optionIndex": 2, "score": 8, "answered": true },
+  { "date": "Sun Jul 12 2026", "questionId": "daily-2026-7-12", "optionIndex": 1, "score": 14, "answered": true },
+  { "date": "Mon Jul 13 2026", "questionId": "daily-2026-7-13", "optionIndex": 0, "score": 30, "answered": true },
+  { "date": "Tue Jul 14 2026", "questionId": "daily-2026-7-14", "optionIndex": 2, "score": 8, "answered": true },
+  { "date": "Wed Jul 15 2026", "questionId": "daily-2026-7-15", "optionIndex": 1, "score": 14, "answered": true },
+  { "date": "Thu Jul 16 2026", "questionId": "daily-2026-7-16", "optionIndex": 2, "score": 8, "answered": true },
+  { "date": "Fri Jul 17 2026", "questionId": "daily-2026-7-17", "optionIndex": 1, "score": 14, "answered": true },
+  { "date": "Sat Jul 18 2026", "questionId": "daily-2026-7-18", "optionIndex": 2, "score": 8, "answered": true },
+  { "date": "Sun Jul 19 2026", "questionId": "daily-2026-7-19", "optionIndex": 2, "score": 8, "answered": true },
+  { "date": "Mon Jul 20 2026", "questionId": "daily-2026-7-20", "optionIndex": 1, "score": 14, "answered": true },
+  { "date": "Tue Jul 21 2026", "questionId": "daily-2026-7-21", "optionIndex": 0, "score": 30, "answered": true }
+]

@@ -23,6 +23,16 @@
         <!-- 猫（右侧放大）+ 背景底色 -->
         <view class="poster-cat" :style="catBgStyle">
             <image :src="catSvg" mode="aspectFit" class="poster-cat-img" />
+            <!-- 异色闪光星星 -->
+            <view v-if="isShiny" class="shiny-sparks">
+                <text
+                    v-for="(s, i) in sparkStars"
+                    :key="i"
+                    class="spark-star"
+                    :class="'st' + ((i % 5) + 1)"
+                    :style="s.style"
+                >{{ s.char }}</text>
+            </view>
         </view>
 
         <!-- 治愈主文 -->
@@ -45,23 +55,54 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, watch, onMounted } from "vue";
 import { themeConfetti } from "@/data/release-themes";
 import { useCatGenerator } from "@/composables/use-cat-generator";
 import qrSrc from "@/static/erweima.jpg";
 
-const { svg, randomize } = useCatGenerator();
+const props = defineProps<{
+    message: string;
+    confettiTheme?: string;
+    forceShiny?: boolean;
+}>();
+
+const { svg, randomize, isShiny, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
+
+watch(() => props.forceShiny, (v) => {
+    setForceShiny(v ?? false);
+});
 
 onMounted(() => {
     randomize();
 });
 
-const props = defineProps<{
-    message: string;
-    confettiTheme?: string;
-}>();
-
 const catSvg = computed(() => svg.value);
+
+// 异色闪光星星
+const STAR_CHARS = ["✦", "✧", "✦", "✨", "✧", "✦", "★", "✧", "✦", "⚝", "✧", "✦"];
+const STAR_POSITIONS = [
+  { l: -2, t: 5 }, { l: 28, t: -2 }, { l: 58, t: 3 }, { l: 87, t: -1 },
+  { l: -2, t: 28 }, { l: 94, t: 14 }, { l: -1, t: 52 }, { l: 95, t: 42 },
+  { l: 4, t: 78 }, { l: 88, t: 74 }, { l: 22, t: 96 }, { l: 68, t: 95 },
+];
+const sparkStars = computed(() =>
+  STAR_CHARS.map((ch, i) => {
+    const pos = STAR_POSITIONS[i];
+    const size = 12 + ((i * 5) % 10);
+    const dur = (1.8 + ((i * 0.37) % 2.2)).toFixed(2);
+    const del = (i * 0.19).toFixed(2);
+    return {
+      char: ch,
+      style: {
+        left: pos.l + "%",
+        top: pos.t + "%",
+        fontSize: size + "px",
+        "--dur": dur + "s",
+        "--del": del + "s",
+      },
+    };
+  }),
+);
 
 // 猫背景色：从当前配色中选一个柔和色
 const catBgStyle = computed(() => {
@@ -309,5 +350,34 @@ const confettiParticles = computed(() => {
         opacity: 0;
         transform: translateY(-250px) scale(0.1) rotate(360deg);
     }
+}
+
+/* ── 异色闪光星星 ── */
+.shiny-sparks {
+    position: absolute;
+    top: -14px;
+    left: -14px;
+    width: calc(100% + 28px);
+    height: calc(100% + 28px);
+    pointer-events: none;
+    z-index: 6;
+    overflow: visible;
+}
+.spark-star {
+    position: absolute;
+    opacity: 0;
+    animation: sparkleTwinkle var(--dur) ease-in-out infinite;
+    animation-delay: var(--del);
+}
+.st1 { animation: sparkleTwinkle 2s ease-in-out infinite; }
+.st2 { animation: sparkleTwinkle 2.2s ease-in-out infinite; }
+.st3 { animation: sparkleTwinkle 1.8s ease-in-out infinite; }
+.st4 { animation: sparkleTwinkle 2.5s ease-in-out infinite; }
+.st5 { animation: sparkleTwinkle 2.1s ease-in-out infinite; }
+@keyframes sparkleTwinkle {
+    0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+    25% { opacity: 1; transform: scale(1.15) rotate(60deg); }
+    50% { opacity: 0.2; transform: scale(0.6) rotate(120deg); }
+    75% { opacity: 0.85; transform: scale(1.05) rotate(180deg); }
 }
 </style>

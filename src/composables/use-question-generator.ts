@@ -834,10 +834,36 @@ let cached: GeneratedQuestion | null = null;
 
 export function getDailyQuestion(): GeneratedQuestion {
   if (cached) return cached;
+  const q = generateForDate(new Date());
+  cached = q;
+  return q;
+}
 
-  const today = new Date();
+/**
+ * 清除今日缓存（主要用于开发/测试）
+ */
+export function clearDailyCache() {
+  cached = null;
+}
+
+export interface DailyRecord {
+  date: string;
+  questionId: string;
+  optionIndex: number;
+  score: number;
+  answered: boolean;
+}
+
+/**
+ * 为指定日期生成题目（用于查看过往记录）
+ */
+export function getQuestionForDate(date: Date): GeneratedQuestion {
+  return generateForDate(date);
+}
+
+function generateForDate(date: Date): GeneratedQuestion {
   const dateKey =
-    `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+    `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 
   // 从日期生成确定性种子
   let seed = 0;
@@ -882,7 +908,7 @@ export function getDailyQuestion(): GeneratedQuestion {
   // 填充所有文本
   const fill = (s: string) => fillTemplate(s, picks);
 
-  const question: GeneratedQuestion = {
+  return {
     id: `daily-${dateKey}`,
     title: fill(tpl.title),
     aDiagnosis: fill(tpl.diagnosis),
@@ -896,16 +922,6 @@ export function getDailyQuestion(): GeneratedQuestion {
       { letter: "D", label: "以上都不符合", score: 0, feedback: "" },
     ],
   };
-
-  cached = question;
-  return question;
-}
-
-/**
- * 清除今日缓存（主要用于开发/测试）
- */
-export function clearDailyCache() {
-  cached = null;
 }
 
 /**
@@ -965,7 +981,7 @@ export function getStreak(): number {
   let streak = 0;
   const today = new Date();
   // 从今天往前数
-  for (let i = 0; i < records.length; i++) {
+  for (let i = 0; i < 366; i++) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const dateStr = d.toDateString();
@@ -1035,7 +1051,7 @@ export function submitDailyRecord(
   uni.setStorageSync("daily_records", JSON.stringify(records));
 }
 
-interface DailyRecord {
+export interface DailyRecord {
   date: string;
   questionId: string;
   optionIndex: number;
@@ -1043,11 +1059,17 @@ interface DailyRecord {
   answered: boolean;
 }
 
-function getDailyRecords(): DailyRecord[] {
+export function getDailyRecords(): DailyRecord[] {
   try {
     const raw = uni.getStorageSync("daily_records");
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
+}
+
+/** 获取指定日期的答题记录 */
+export function getRecordForDate(date: Date): DailyRecord | undefined {
+  const dateStr = date.toDateString();
+  return getDailyRecords().find((r) => r.date === dateStr);
 }

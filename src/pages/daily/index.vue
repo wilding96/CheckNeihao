@@ -154,6 +154,7 @@
                     <ReleasePoster
                         :message="combo.msg"
                         :confetti-theme="combo.theme.id"
+                        :force-shiny="isCatSpecialUnlocked"
                     />
                 </view>
 
@@ -200,6 +201,113 @@
                 </view>
             </view>
         </view>
+
+        <!-- ===== 打卡日历 展开/收起 ===== -->
+        <view class="dz-cal-toggle" @click="showCalendar = !showCalendar">
+            <text class="dz-cal-toggle-icon">📅</text>
+            <text class="dz-cal-toggle-label">{{ showCalendar ? '收起日历' : '查看打卡日历' }}</text>
+            <text class="dz-cal-toggle-arrow" :class="{ open: showCalendar }">▼</text>
+        </view>
+
+        <!-- ===== 日历视图 ===== -->
+        <view v-if="showCalendar" class="dz-calendar animate-fade">
+            <view class="cal-nav">
+                <text class="cal-nav-btn" @click="prevMonth">←</text>
+                <text class="cal-nav-title">{{ calYear }}年{{ calMonth + 1 }}月</text>
+                <text class="cal-nav-btn" @click="nextMonth">→</text>
+            </view>
+            <view class="cal-weekdays">
+                <view v-for="w in weekDays" :key="w" class="cal-weekday">{{ w }}</view>
+            </view>
+            <view class="cal-grid">
+                <view
+                    v-for="(day, di) in calCells"
+                    :key="di"
+                    class="cal-cell"
+                    :class="{
+                        'cal-cell-empty': day === null,
+                        'cal-cell-today': day === calToday && calYear === todayYear && calMonth === todayMonth,
+                        'cal-cell-answered': day !== null && isAnswered(calYear, calMonth, day),
+                        'cal-cell-future': day !== null && isFuture(calYear, calMonth, day),
+                    }"
+                    @click="day !== null && !isFuture(calYear, calMonth, day) && onDateTap(calYear, calMonth, day)"
+                >
+                    <text v-if="day !== null" class="cal-cell-num">{{ day }}</text>
+                    <text v-if="day !== null && isAnswered(calYear, calMonth, day)" class="cal-cell-dot">●</text>
+                </view>
+            </view>
+            <view class="cal-legend">
+                <view class="cal-legend-item">
+                    <text class="cal-legend-dot answered">●</text>
+                    <text>已打卡</text>
+                </view>
+                <view class="cal-legend-item">
+                    <text class="cal-legend-dot today">○</text>
+                    <text>今天</text>
+                </view>
+            </view>
+            <view v-if="monthStats" class="cal-stats">
+                <text>本月打卡 {{ monthStats.answered }} / {{ monthStats.total }} 天</text>
+            </view>
+        </view>
+
+        <!-- ===== 过往记录详情弹窗 ===== -->
+        <view v-if="pastDetail" class="cal-detail-overlay" @click="pastDetail = null">
+            <view class="cal-detail-card" @click.stop>
+                <text class="cal-detail-close" @click="pastDetail = null">✕</text>
+                <text class="cal-detail-date">{{ pastDetail.dateLabel }}</text>
+                <view class="cal-detail-divider"></view>
+                <text class="cal-detail-label">那天的题</text>
+                <text class="cal-detail-question">{{ pastDetail.questionText }}</text>
+                <view class="cal-detail-divider"></view>
+                <text class="cal-detail-label">你的选择</text>
+                <view class="cal-detail-option">
+                    <text class="cal-detail-opt-letter">{{ pastDetail.optionLetter }}</text>
+                    <text class="cal-detail-opt-text">{{ pastDetail.optionLabel }}</text>
+                </view>
+                <text class="cal-detail-score">得分 {{ pastDetail.score }}</text>
+                <text class="cal-detail-verdict">{{ pastDetail.verdict }}</text>
+            </view>
+        </view>
+
+        <!-- ===== 奖励弹窗 ===== -->
+        <view v-if="showRewardModal" class="reward-overlay" @click="dismissReward">
+            <view class="reward-card" @click.stop>
+                <view class="reward-ribbon"></view>
+                <view class="reward-ribbon-shadow"></view>
+                <view class="reward-seal">
+                    <text class="reward-seal-text">打卡</text>
+                    <text class="reward-seal-text">成功</text>
+                </view>
+                <view class="reward-streak-hero">
+                    <text class="reward-streak-num">{{ currentStreak }}</text>
+                    <text class="reward-streak-unit">天</text>
+                </view>
+                <text class="reward-streak-label">连续打卡</text>
+                <text class="reward-date">{{ dateLabel }}</text>
+                <view v-if="newUnlockItems.length > 0" class="reward-unlock-section">
+                    <view class="reward-divider"></view>
+                    <text class="reward-section-label">✦ 解锁新奖励</text>
+                    <view class="reward-unlock-list">
+                        <view v-for="(item, ri) in newUnlockItems" :key="ri" class="reward-unlock-chip">
+                            <text class="reward-unlock-chip-icon">{{ item.icon }}</text>
+                            <text class="reward-unlock-chip-name">{{ item.name }}</text>
+                        </view>
+                    </view>
+                </view>
+                <view v-if="rewardNextMile" class="reward-milestone">
+                    <view class="reward-divider"></view>
+                    <view class="reward-mile-track">
+                        <view class="reward-mile-fill" :style="{ width: rewardNextMile.percent + '%' }"></view>
+                    </view>
+                    <text class="reward-mile-label">再 <text class="reward-mile-num">{{ rewardNextMile.remaining }}</text> 天解锁「{{ rewardNextMile.name }}」</text>
+                </view>
+                <view class="reward-dots">
+                    <view v-for="(_, di) in 6" :key="di" class="reward-dot" :style="{ '--i': di }"></view>
+                </view>
+                <view class="reward-btn" @click="dismissReward">知道了</view>
+            </view>
+        </view>
     </view>
 </template>
 
@@ -211,12 +319,22 @@ import {
     getDailyVerdict,
     getStreak,
     submitDailyRecord,
+    hasAnsweredToday,
+    getDailyRecords,
+    getQuestionForDate,
+    getRecordForDate,
     type GeneratedOption,
     type GeneratedQuestion,
 } from "@/composables/use-question-generator";
 import { useRelease } from "@/composables/use-release";
+import { useAnalytics } from "@/composables/use-analytics";
+import { useUnlocks } from "@/composables/use-unlocks";
+import { installDevTools } from "@/utils/dev-mock";
 import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
+
+const { trackPageView, trackDailyAnswer, trackRelease, trackShare } = useAnalytics();
+const { checkUnlocks, allMilestones, has: hasUnlock } = useUnlocks();
 
 // ===== 状态 =====
 const currentQuestion = ref<GeneratedQuestion | null>(null);
@@ -225,7 +343,32 @@ const systemFeedback = ref("");
 const isDone = ref(false);
 const todayScore = ref(0);
 const streak = ref(0);
+const currentStreak = ref(0);
+const showRewardModal = ref(false);
+const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
+const showCalendar = ref(false);
+const pastDetail = ref<{
+    dateLabel: string;
+    questionText: string;
+    optionLetter: string;
+    optionLabel: string;
+    score: number;
+    verdict: string;
+} | null>(null);
 let dFeedbackIndex = 0;
+
+// 日历状态
+const calYear = ref(0);
+const calMonth = ref(0);
+const todayYear = ref(0);
+const todayMonth = ref(0);
+const calToday = ref(0);
+const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
+
+// 已答状态的展现（页面加载时）
+const pastVerdictText = ref("");
+const pastScore = ref(0);
+const pastSceneName = ref("");
 
 // 释放器状态
 type ClearingPhase = "idle" | "shattering" | "releasing" | "healing";
@@ -295,6 +438,39 @@ const optionalDiagnosis = computed(() => {
         return currentQuestion.value.aDiagnosis;
     }
     return "";
+});
+
+const rewardNextMile = computed(() => {
+    if (currentStreak.value <= 0) return null;
+    const next = allMilestones.find((u) => u.unlockedAt > currentStreak.value);
+    if (!next) return null;
+    return {
+        name: next.name,
+        remaining: next.unlockedAt - currentStreak.value,
+        percent: Math.min(100, Math.round((currentStreak.value / next.unlockedAt) * 100)),
+    };
+});
+
+const calCells = computed(() => {
+    const firstDay = new Date(calYear.value, calMonth.value, 1).getDay();
+    const daysInMonth = new Date(calYear.value, calMonth.value + 1, 0).getDate();
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDay; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+    return cells;
+});
+
+const monthStats = computed(() => {
+    const records = getDailyRecords().filter((r) => r.answered);
+    let answered = 0;
+    const total = new Date(calYear.value, calMonth.value + 1, 0).getDate();
+    for (const r of records) {
+        const d = new Date(r.date);
+        if (d.getFullYear() === calYear.value && d.getMonth() === calMonth.value) {
+            answered++;
+        }
+    }
+    return { answered, total };
 });
 
 // ═══ 0分彩蛋 ═══
@@ -389,13 +565,85 @@ const feedbackEmotionClass = computed(() => {
     return "fb-clear";
 });
 
+/** 签到3天后解锁异色猫咪 */
+const isCatSpecialUnlocked = computed(() => hasUnlock("cat-special"));
+
+// ===== 日历方法 =====
+function isAnswered(year: number, month: number, day: number): boolean {
+    const d = new Date(year, month, day);
+    const dateStr = d.toDateString();
+    return getDailyRecords().some((r) => r.answered && r.date === dateStr);
+}
+function isFuture(year: number, month: number, day: number): boolean {
+    const today = new Date();
+    const target = new Date(year, month, day);
+    target.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+    return target > today;
+}
+function onDateTap(year: number, month: number, day: number) {
+    const d = new Date(year, month, day);
+    const record = getRecordForDate(d);
+    if (!record) return;
+    const q = getQuestionForDate(d);
+    const opt = q.options[record.optionIndex];
+    pastDetail.value = {
+        dateLabel: `${year}年${month + 1}月${day}日`,
+        questionText: q.title,
+        optionLetter: opt?.letter ?? "—",
+        optionLabel: opt?.label ?? "—",
+        score: record.score,
+        verdict: getDailyVerdict(q, record.optionIndex),
+    };
+}
+function prevMonth() {
+    if (calMonth.value === 0) { calYear.value--; calMonth.value = 11; }
+    else { calMonth.value--; }
+}
+function nextMonth() {
+    if (calMonth.value === 11) { calYear.value++; calMonth.value = 0; }
+    else { calMonth.value++; }
+}
+
+// ===== 奖励弹窗 =====
+function dismissReward() {
+    showRewardModal.value = false;
+    uni.setStorageSync("reward_shown_date", new Date().toDateString());
+}
+
 // ===== 初始化 =====
 onMounted(() => {
     const q = getDailyQuestion();
     currentQuestion.value = q;
     streak.value = getStreak();
+    currentStreak.value = getStreak();
     randomize();
     setTimeout(startLightning, 200);
+    trackPageView("daily");
+
+    // H5 开发环境：挂载 __dev 全局工具
+    installDevTools();
+
+    // 初始化日历
+    const now = new Date();
+    calYear.value = now.getFullYear();
+    calMonth.value = now.getMonth();
+    todayYear.value = now.getFullYear();
+    todayMonth.value = now.getMonth();
+    calToday.value = now.getDate();
+
+    // 如果今天已经答过
+    if (hasAnsweredToday()) {
+        isDone.value = true;
+        const record = getRecordForDate(now);
+        if (record) {
+            selectedOptionIndex.value = record.optionIndex;
+            todayScore.value = record.score;
+            pastScore.value = record.score;
+            pastVerdictText.value = getDailyVerdict(q, record.optionIndex);
+            pastSceneName.value = q.sceneName;
+        }
+    }
 });
 
 onBeforeUnmount(() => {
@@ -511,12 +759,30 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
             opt.score,
         );
         streak.value = getStreak();
+        currentStreak.value = getStreak();
         isDone.value = true;
+
+        // 埋点 + 签到奖励
+        trackDailyAnswer(opt.score, currentQuestion.value?.sceneName ?? "");
+        const justUnlocked = checkUnlocks(streak.value);
+        if (justUnlocked.length > 0) {
+            // 写入存储（首页兜底读取）
+            uni.setStorageSync("daily_new_unlocks", JSON.stringify(
+                justUnlocked.map(u => ({ name: u.name, icon: u.icon })),
+            ));
+        }
+        // 弹出奖励弹窗
+        newUnlockItems.value = justUnlocked.map(u => ({ name: u.name, icon: u.icon }));
+        setTimeout(() => {
+            showRewardModal.value = true;
+        }, 400);
     }, 1200);
 };
 
 // ===== 释放器回调 =====
 const onReleaseTap = () => {
+    trackRelease("button");
+
     clearingPhase.value = "shattering";
     setTimeout(() => {
         clearingPhase.value = "releasing";
@@ -565,14 +831,20 @@ const onShare = () => {
     // #endif
 };
 
-onShareAppMessage(() => ({
-    title: `今天的内耗检测：${todayScore.value}分 · ${dailyVerdict.value}`,
-    path: "/pages/home/index",
-}));
+onShareAppMessage(() => {
+    trackShare("daily");
+    return {
+        title: `今天的内耗检测：${todayScore.value}分 · ${dailyVerdict.value}`,
+        path: "/pages/home/index?shareResult=1",
+    };
+});
 
-onShareTimeline(() => ({
-    title: `今天的内耗检测：${todayScore.value}分 · ${dailyVerdict.value}`,
-}));
+onShareTimeline(() => {
+    trackShare("daily");
+    return {
+        title: `今天的内耗检测：${todayScore.value}分 · ${dailyVerdict.value}`,
+    };
+});
 </script>
 
 <style>
@@ -1418,4 +1690,335 @@ page {
     from { opacity: 0; transform: translateY(16rpx); }
     to { opacity: 1; transform: translateY(0); }
 }
+
+/* ===== 打卡日历切换按钮 ===== */
+.dz-cal-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    padding: 24rpx 8rpx;
+    margin-top: 20rpx;
+    border-top: 2rpx solid #e8e6e2;
+    cursor: pointer;
+}
+.dz-cal-toggle-icon { font-size: 28rpx; }
+.dz-cal-toggle-label {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #666;
+    letter-spacing: 2rpx;
+    flex: 1;
+}
+.dz-cal-toggle-arrow {
+    font-size: 20rpx;
+    color: #bbb;
+    transition: transform 0.25s ease;
+}
+.dz-cal-toggle-arrow.open { transform: rotate(180deg); }
+
+/* ===== 日历视图 ===== */
+.dz-calendar {
+    background: #fff;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    padding: 32rpx 28rpx 28rpx;
+    margin-top: 16rpx;
+}
+.cal-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24rpx;
+}
+.cal-nav-btn {
+    font-size: 32rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+    padding: 8rpx 16rpx;
+}
+.cal-nav-btn:active { opacity: 0.4; }
+.cal-nav-title {
+    font-size: 28rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+.cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    margin-bottom: 12rpx;
+}
+.cal-weekday {
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #bbb;
+    letter-spacing: 1rpx;
+    padding: 8rpx 0;
+}
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    gap: 4rpx;
+}
+.cal-cell {
+    position: relative;
+    padding: 10rpx 0;
+    min-height: 68rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.cal-cell-empty { pointer-events: none; }
+.cal-cell-today { border: 2rpx solid #cc4b37; }
+.cal-cell-today .cal-cell-num { font-weight: 900; color: #cc4b37; }
+.cal-cell-future { opacity: 0.2; pointer-events: none; }
+.cal-cell-answered { background: rgba(204, 75, 55, 0.06); }
+.cal-cell-answered .cal-cell-num { font-weight: 700; }
+.cal-cell-num {
+    font-size: 28rpx;
+    font-weight: 500;
+    color: #1a1a1a;
+    line-height: 1.3;
+}
+.cal-cell-dot {
+    font-size: 14rpx;
+    color: #cc4b37;
+    line-height: 1;
+    margin-top: 2rpx;
+}
+.cal-legend {
+    display: flex;
+    justify-content: center;
+    gap: 32rpx;
+    margin-top: 20rpx;
+    padding-top: 20rpx;
+    border-top: 1rpx solid #eee;
+}
+.cal-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6rpx;
+    font-size: 20rpx;
+    color: #999;
+}
+.cal-legend-dot { font-size: 16rpx; }
+.cal-legend-dot.answered { color: #cc4b37; }
+.cal-legend-dot.today { color: #cc4b37; }
+.cal-stats {
+    text-align: center;
+    font-size: 20rpx;
+    color: #bbb;
+    margin-top: 16rpx;
+    letter-spacing: 1rpx;
+}
+
+/* ===== 过往记录详情弹窗 ===== */
+.cal-detail-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 48rpx;
+    animation: fadeIn 0.25s ease;
+}
+.cal-detail-card {
+    position: relative;
+    background: #f9f8f6;
+    border: 3rpx solid #1a1a1a;
+    box-shadow: 8rpx 8rpx 0 #1a1a1a;
+    padding: 48rpx 40rpx 40rpx;
+    width: 100%;
+    max-width: 600rpx;
+    max-height: 80vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+.cal-detail-close {
+    position: absolute;
+    top: 24rpx;
+    right: 24rpx;
+    font-size: 32rpx;
+    color: #bbb;
+    font-weight: 300;
+}
+.cal-detail-close:active { color: #1a1a1a; }
+.cal-detail-date {
+    font-size: 28rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 4rpx;
+    text-align: center;
+    margin-bottom: 16rpx;
+}
+.cal-detail-divider {
+    width: 60rpx;
+    height: 2rpx;
+    background: #ddd;
+    margin: 20rpx auto;
+}
+.cal-detail-label {
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #999;
+    letter-spacing: 3rpx;
+    margin-bottom: 8rpx;
+}
+.cal-detail-question {
+    font-size: 28rpx;
+    font-weight: 700;
+    line-height: 1.7;
+    color: #1a1a1a;
+    margin-bottom: 8rpx;
+}
+.cal-detail-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 12rpx;
+    padding: 20rpx 24rpx;
+    background: #fff;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 3rpx 3rpx 0 #1a1a1a;
+    margin-top: 8rpx;
+}
+.cal-detail-opt-letter {
+    font-size: 24rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    flex-shrink: 0;
+}
+.cal-detail-opt-text {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #1a1a1a;
+    line-height: 1.6;
+}
+.cal-detail-score {
+    font-size: 22rpx;
+    font-weight: 700;
+    color: #cc4b37;
+    text-align: center;
+    margin: 16rpx 0 4rpx;
+}
+.cal-detail-verdict {
+    font-size: 22rpx;
+    font-style: italic;
+    color: #888;
+    text-align: center;
+    line-height: 1.6;
+}
+
+/* ===== 奖励弹窗 ===== */
+.reward-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 48rpx;
+    animation: fadeIn 0.35s ease;
+}
+.reward-card {
+    position: relative;
+    background: #f9f8f6;
+    border: 3rpx solid #1a1a1a;
+    box-shadow: 10rpx 10rpx 0 rgba(204, 75, 55, 0.85);
+    padding: 60rpx 40rpx 44rpx;
+    width: 100%;
+    max-width: 560rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+}
+.reward-ribbon {
+    position: absolute;
+    top: 0;
+    left: -20rpx;
+    right: -20rpx;
+    height: 10rpx;
+    background: repeating-linear-gradient(
+        90deg, #1a1a1a 0, #1a1a1a 16rpx,
+        #cc4b37 16rpx, #cc4b37 24rpx,
+        #f9f8f6 24rpx, #f9f8f6 32rpx
+    );
+}
+.reward-ribbon-shadow {
+    position: absolute;
+    top: 10rpx;
+    left: 0;
+    right: 0;
+    height: 1rpx;
+    background: rgba(0, 0, 0, 0.06);
+}
+.reward-seal {
+    margin-top: 8rpx;
+    width: 104rpx;
+    height: 104rpx;
+    border: 4rpx solid #cc4b37;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    transform: rotate(-8deg);
+    background: rgba(204, 75, 55, 0.04);
+    box-shadow: inset 0 0 0 4rpx rgba(204, 75, 55, 0.08);
+    margin-bottom: 24rpx;
+}
+.reward-seal-text {
+    font-size: 26rpx;
+    font-weight: 900;
+    color: #cc4b37;
+    letter-spacing: 4rpx;
+    line-height: 1.3;
+}
+.reward-streak-hero { display: flex; align-items: baseline; gap: 8rpx; }
+.reward-streak-num { font-size: 100rpx; font-weight: 900; color: #1a1a1a; line-height: 1; letter-spacing: -4rpx; }
+.reward-streak-unit { font-size: 36rpx; font-weight: 700; color: #666; }
+.reward-streak-label { font-size: 22rpx; font-weight: 700; color: #999; letter-spacing: 6rpx; margin-top: 4rpx; }
+.reward-date { font-size: 20rpx; color: #bbb; margin-top: 6rpx; }
+.reward-divider { width: 80rpx; height: 2rpx; background: #ddd; margin: 24rpx 0 20rpx; }
+.reward-unlock-section { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.reward-section-label { font-size: 20rpx; font-weight: 700; color: #cc4b37; letter-spacing: 3rpx; margin-bottom: 14rpx; }
+.reward-unlock-list { display: flex; flex-direction: column; gap: 10rpx; width: 100%; }
+.reward-unlock-chip {
+    display: flex; align-items: center; justify-content: center; gap: 12rpx;
+    padding: 16rpx 28rpx; border: 2rpx solid #1a1a1a; background: #fff;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+.reward-unlock-chip-icon { font-size: 28rpx; }
+.reward-unlock-chip-name { font-size: 26rpx; font-weight: 700; color: #1a1a1a; letter-spacing: 2rpx; }
+.reward-milestone { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.reward-mile-track { width: 75%; height: 8rpx; background: #e8e6e2; border-radius: 4rpx; overflow: hidden; margin-bottom: 12rpx; }
+.reward-mile-fill { height: 100%; background: #1a1a1a; border-radius: 4rpx; transition: width 0.8s ease; }
+.reward-mile-label { font-size: 20rpx; color: #999; letter-spacing: 1rpx; text-align: center; line-height: 1.6; }
+.reward-mile-num { font-weight: 900; color: #cc4b37; }
+.reward-dots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.reward-dot {
+    position: absolute; width: 6rpx; height: 6rpx; background: #cc4b37; border-radius: 50%;
+    opacity: 0; animation: rewardDotFloat 3s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.5s);
+    left: calc(15% + var(--i) * 14%); top: calc(20% + var(--i) * 10%);
+}
+@keyframes rewardDotFloat {
+    0%, 100% { opacity: 0; transform: translateY(0); }
+    20% { opacity: 0.5; }
+    50% { opacity: 0.15; transform: translateY(-20rpx); }
+    80% { opacity: 0.3; }
+}
+.reward-btn {
+    margin-top: 32rpx; border: 2rpx solid #1a1a1a; padding: 20rpx 64rpx;
+    font-size: 24rpx; font-weight: 700; letter-spacing: 4rpx;
+    background: #1a1a1a; color: #f9f8f6; box-shadow: 4rpx 4rpx 0 #cc4b37;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+.reward-btn:active { transform: translate(2rpx, 2rpx); box-shadow: 2rpx 2rpx 0 #cc4b37; }
 </style>

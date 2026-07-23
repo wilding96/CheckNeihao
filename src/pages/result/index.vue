@@ -89,6 +89,7 @@
                 <ReleasePoster
                     :message="combo.msg"
                     :confetti-theme="combo.theme.id"
+                    :force-shiny="isCatSpecialUnlocked"
                 />
                 <view class="rs-share-bar">
                     <text class="rs-share-bar-text"
@@ -127,8 +128,13 @@ import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
 import { useRelease } from "@/composables/use-release";
+import { useAnalytics } from "@/composables/use-analytics";
+import { useUnlocks } from "@/composables/use-unlocks";
 import ReleasePoster from "@/components/release-poster.vue";
 import ReleaseMachine from "@/components/release-machine.vue";
+
+const { trackPageView, trackRelease, trackShare } = useAnalytics();
+const { has: hasUnlock } = useUnlocks();
 
 interface Scene {
     id: string;
@@ -271,21 +277,32 @@ const { combo, randomize } = useRelease();
 // 读取数据
 onLoad(() => {
     const saved = uni.getStorageSync("quizResult");
+
+    // 支持 deep-link: 朋友分享的结果页直接渲染
     if (saved) {
         activeSceneId.value = saved.sceneId || "";
         totalScore.value = saved.totalScore || 0;
         answerHistory.value = saved.answerHistory ?? [];
         uni.removeStorageSync("quizResult");
     }
+
+    // null guard: 没有 saved 数据时, 默认到首页
+    if (!saved && !activeSceneId.value) {
+        activeSceneId.value = "life";
+        totalScore.value = 0;
+        answerHistory.value = [];
+    }
+
     clearingPhase.value = "idle";
     randomize();
     const curScene = (sceneList as Scene[]).find(
         (s) => s.id === activeSceneId.value,
     );
     const qLen = curScene?.questions?.length ?? 0;
-    if (qLen > 0) {
+    if (qLen > 0 && totalScore.value > 0) {
         shareScore.value = Math.round((totalScore.value / (qLen * 30)) * 100);
     }
+    trackPageView("result");
 });
 
 // ===== 计算属性 =====
@@ -358,14 +375,20 @@ const scoreLabel = computed(() => {
 
 const shareSceneName = computed(() => activeScene.value?.name ?? "精神内耗");
 
-onShareAppMessage(() => ({
-    title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
-    path: "/pages/home/index",
-}));
+onShareAppMessage(() => {
+    trackShare("result");
+    return {
+        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
+        path: `/pages/home/index?shareResult=1&sceneId=${activeSceneId.value}&score=${shareScore.value}`,
+    };
+});
 
-onShareTimeline(() => ({
-    title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
-}));
+onShareTimeline(() => {
+    trackShare("result");
+    return {
+        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%`,
+    };
+});
 
 const hasPickedAnyA = computed(() => totalScore.value > 0);
 
@@ -397,6 +420,9 @@ const personalDiagnosis = computed(() => {
     return q?.aDiagnosis ?? "";
 });
 
+/** 签到3天后解锁异色猫咪 */
+const isCatSpecialUnlocked = computed(() => hasUnlock("cat-special"));
+
 const healingText = computed(() => {
     return (
         activeScene.value?.healing ??
@@ -406,6 +432,7 @@ const healingText = computed(() => {
 
 // ===== 释放器回调 =====
 const onVerdictTap = () => {
+    trackRelease("button");
     clearingPhase.value = "shattering";
     setTimeout(() => {
         clearingPhase.value = "releasing";

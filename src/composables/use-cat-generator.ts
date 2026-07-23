@@ -29,6 +29,26 @@ export const SCHEMES: ColorScheme[] = [
   { name: "三花", colors: ["#F0A030","#3A2916","#E8D5B0","#F5E6C8","#B08040","#1A1511","#D49050"] },
 ];
 
+// ===== 异色方案 (稀有品种花纹) =====
+export const RARE_SCHEMES: ColorScheme[] = [
+  { name: "异色·虎斑", colors: ["#FFF0D0","#8B5E20","#D49030","#E8B860","#FFF8E8","#3A2008","#C88028"] },
+  { name: "异色·三花", colors: ["#FFFFFF","#1A1A1A","#D49030","#F5E0C0","#FFF8F0","#2A2A2A","#C06020"] },
+  { name: "异色·缅因", colors: ["#F5E6C8","#5C3A1E","#A0693D","#E8CBA0","#F0E0C8","#2A1508","#C8914A"] },
+  { name: "异色·美短", colors: ["#F0F0F0","#4A4A4A","#A8A8A0","#D0D0C8","#E8E8E0","#1A1A1A","#B8B0A0"] },
+  { name: "异色·暹罗", colors: ["#F5E8D0","#4A3020","#C8B8A0","#F0E0D0","#FAF0E0","#1A0A05","#8B6548"] },
+  { name: "异色·奶牛", colors: ["#FFFFFF","#1A1A1A","#3A3A3A","#F0F0E8","#F8F8F8","#0A0A0A","#606060"] },
+  { name: "异色·金吉拉", colors: ["#FFF8F0","#8B7858","#C8B898","#EDE0D0","#F8F0E8","#2A2018","#B8A080"] },
+  { name: "异色·玳瑁", colors: ["#F0D0B0","#4A2010","#C08040","#E8C8A8","#F8E8D8","#1A0800","#A06030"] },
+];
+
+/** 全部配色（普通 + 异色） */
+export const ALL_SCHEMES: ColorScheme[] = [...SCHEMES, ...RARE_SCHEMES];
+
+/** 判断是否为异色方案 */
+export function isShinyScheme(schemeIdx: number): boolean {
+  return schemeIdx >= SCHEMES.length;
+}
+
 // ===== SVG 滤镜变形预设 =====
 export interface MorphPreset {
   name: string
@@ -143,7 +163,7 @@ function morphPath(d: string, strength: number, rand: () => number): string {
 // ===== 核心: 猫咪 SVG 生成 =====
 export function buildCatSvg(genome: CatGenome): string {
   const src = SPLIT_CATS[genome.srcIdx % SPLIT_CATS.length];
-  const scheme = SCHEMES[genome.schemeIdx % SCHEMES.length];
+  const scheme = ALL_SCHEMES[genome.schemeIdx % ALL_SCHEMES.length];
   const morph = MORPH_PRESETS[genome.morphIdx % MORPH_PRESETS.length];
 
   const vb = src.viewBox.split(" ").map(Number);
@@ -202,7 +222,8 @@ export function svgToDataUrl(svg: string): string {
 }
 
 // ===== 随机基因组生成 =====
-export function randomGenome(): CatGenome {
+export function randomGenome(forceShiny = false): CatGenome {
+  const isRare = forceShiny || Math.random() < 0.10;
   return {
     srcIdx: Math.floor(Math.random() * SPLIT_CATS.length),
     morphIdx: Math.floor(Math.random() * MORPH_PRESETS.length),
@@ -211,11 +232,13 @@ export function randomGenome(): CatGenome {
     sy: 0.85 + Math.random() * 0.3,
     rot: (Math.random() - 0.5) * 10,
     mirror: Math.random() > 0.5,
-    schemeIdx: Math.floor(Math.random() * SCHEMES.length),
+    schemeIdx: isRare
+      ? SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length)
+      : Math.floor(Math.random() * SCHEMES.length),
   };
 }
 
-function mutateGenome(g: CatGenome): CatGenome {
+function mutateGenome(g: CatGenome, forceShiny = false): CatGenome {
   return {
     srcIdx:
       Math.random() < 0.3 ? Math.floor(Math.random() * SPLIT_CATS.length) : g.srcIdx,
@@ -227,30 +250,42 @@ function mutateGenome(g: CatGenome): CatGenome {
     rot: clamp(g.rot + (Math.random() - 0.5) * 6, -12, 12),
     mirror: Math.random() < 0.2 ? !g.mirror : g.mirror,
     schemeIdx:
-      Math.random() < 0.35 ? Math.floor(Math.random() * SCHEMES.length) : g.schemeIdx,
+      forceShiny
+        ? SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length)
+        : (Math.random() < 0.35
+          ? (Math.random() < 0.10
+            ? SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length)
+            : Math.floor(Math.random() * SCHEMES.length))
+          : g.schemeIdx),
   };
 }
 
-export function breedGenome(pool: CatGenome[]): { genome: CatGenome; fromPool: boolean } {
+export function breedGenome(pool: CatGenome[], forceShiny = false): { genome: CatGenome; fromPool: boolean } {
   if (pool.length > 0 && Math.random() < 0.6) {
     const parent = pool[Math.floor(Math.random() * pool.length)];
-    return { genome: mutateGenome(parent), fromPool: true };
+    return { genome: mutateGenome(parent, forceShiny), fromPool: true };
   }
-  return { genome: randomGenome(), fromPool: false };
+  return { genome: randomGenome(forceShiny), fromPool: false };
 }
 
 // ===== Vue Composable =====
-export function useCatGenerator(initialGenome?: CatGenome) {
+export function useCatGenerator(initialGenome?: CatGenome, forceShiny = false) {
   const pool = [...GENEPOOL];
-  const g = initialGenome || (pool.length > 0 ? breedGenome(pool).genome : randomGenome());
+  const g = initialGenome || (pool.length > 0 ? breedGenome(pool, forceShiny).genome : randomGenome(forceShiny));
   const genome = ref<CatGenome>(g);
   const svg = computed(() => svgToDataUrl(buildCatSvg(genome.value)));
+  const isShiny = computed(() => isShinyScheme(genome.value.schemeIdx));
+  const shinyForced = ref(forceShiny);
 
   function randomize(): CatGenome {
-    const result = breedGenome(pool);
+    const result = breedGenome(pool, shinyForced.value);
     genome.value = result.genome;
     return result.genome;
   }
 
-  return { svg, genome, randomize };
+  function setForceShiny(v: boolean) {
+    shinyForced.value = v;
+  }
+
+  return { svg, genome, randomize, isShiny, setForceShiny };
 }
