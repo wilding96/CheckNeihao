@@ -187,13 +187,13 @@ const templates: GenTemplate[] = [
       feedback: "你学会了区分「紧急」和「别人觉得紧急」。周末的对话框没有优先级。",
     },
   },
-  // ── 学校场景 ──
+  // ── 学习场景 ──
   {
     title: "刷朋友圈：有人拿offer、有人发论文、有人海外定位。手指停在屏幕上",
     diagnosis: "拿自己的花絮跟别人的精选集比",
-    sceneId: "school",
-    sceneShort: "学校",
-    sceneName: "同辈压力拆解中心",
+    sceneId: "study",
+    sceneShort: "学习",
+    sceneName: "学习焦虑粉碎机",
     optionA: {
       label: "心跳变重。脑子里自动循环「你看看人家」弹幕。刚才还挺好的，现在忽然觉得自己一事无成。",
       feedback: "别人发的是精选集，你拿自己的花絮去跟预告片比——不是你的问题，是展示橱窗的设计问题。",
@@ -210,9 +210,9 @@ const templates: GenTemplate[] = [
   {
     title: "{teacher}在群里发了段话，你读了三遍，琢磨他是不是在说你",
     diagnosis: "群发消息破译成加密电文——压根没密码",
-    sceneId: "school",
-    sceneShort: "学校",
-    sceneName: "同辈压力拆解中心",
+    sceneId: "study",
+    sceneShort: "学习",
+    sceneName: "学习焦虑粉碎机",
     optionA: {
       label: "逐字拆解：「有些同学」是谁？没点名是不是在给我留面子？接下来两小时都在跑情感分析模型。",
       feedback: "你把一条群发消息破译成了加密批评电文。大概率他发完就忘了——没有密码本，因为本来就没密码。",
@@ -229,9 +229,9 @@ const templates: GenTemplate[] = [
   {
     title: "{classmate}还在学，你眼皮打架了——走不走",
     diagnosis: "「比别人早走」=「不够努力」？",
-    sceneId: "school",
-    sceneShort: "学校",
-    sceneName: "同辈压力拆解中心",
+    sceneId: "study",
+    sceneShort: "学习",
+    sceneName: "学习焦虑粉碎机",
     optionA: {
       label: "硬撑。他还在学你有什么资格睡？一个哈欠接一个，磨到他收书包才如释重负站起来。",
       feedback: "你把「比别人早走」翻译成了「不够努力」。你撑的不是学习，是一场没有裁判的意志力选美。",
@@ -248,9 +248,9 @@ const templates: GenTemplate[] = [
   {
     title: "期末成绩出了，比预期的低。在教务系统前愣住",
     diagnosis: "一个分数否定整个人生——看得起教务系统了",
-    sceneId: "school",
-    sceneShort: "学校",
-    sceneName: "同辈压力拆解中心",
+    sceneId: "study",
+    sceneShort: "学习",
+    sceneName: "学习焦虑粉碎机",
     optionA: {
       label: "反复登录系统确认有没有输错，算了三遍绩点。脑子里自动生成「我是个废物」论证链。",
       feedback: "一个分数被你升级成了对整个人生的否定。教务系统不是人格鉴定中心。",
@@ -514,13 +514,13 @@ const templates: GenTemplate[] = [
       feedback: "你从一张表里读出了上限——然后退出了那个页面。你无法控制一个行业的薪资曲线，但你能控制今天下午交什么东西。",
     },
   },
-  // ===== 学校场景 · 新增 =====
+  // ===== 学习场景 · 新增 =====
   {
     title: "明天答辩，PPT改到第八版。每次打开都觉得还有地方不对——虽然指导老师说「可以了」",
     diagnosis: "为一个已经通过的东西继续加码——答辩不是诺贝尔奖",
-    sceneId: "school",
-    sceneShort: "学校",
-    sceneName: "同辈压力拆解中心",
+    sceneId: "study",
+    sceneShort: "学习",
+    sceneName: "学习焦虑粉碎机",
     optionA: {
       label: "改到凌晨三点越改越慌，觉得每一页都有漏洞。把所有可能被问到的问题列了两页纸——虽然一半不会问到。",
       feedback: "你在为一场十五分钟的答辩准备了诺贝尔奖级别的水准。老师都说了「可以」——但你的脑子有它自己的想法。",
@@ -537,9 +537,9 @@ const templates: GenTemplate[] = [
   {
     title: "选{teacher}/选方向，所有人都给了建议。每一种建议听起来都有道理——你更乱了",
     diagnosis: "选项越多，你的答案越远——把别人的地图装进你的导航",
-    sceneId: "school",
-    sceneShort: "学校",
-    sceneName: "同辈压力拆解中心",
+    sceneId: "study",
+    sceneShort: "学习",
+    sceneName: "学习焦虑粉碎机",
     optionA: {
       label: "把所有建议列成表对比了两天，列了优劣、以后发展、收入天花板——越比对越选不出来。每种分析都像正确答案。",
       feedback: "你把别人的全部地图都装进了自己的导航，现在导航正报错：太多目的地。选一个你凌晨两点愿意起床干的事——剩下的是噪音。",
@@ -789,7 +789,7 @@ const slotFillers: Record<string, SlotFillEntry> = {
   partner: { key: "partner", pool: characterPool.partner },
   ex: { key: "ex", pool: characterPool.ex },
   workplace: { key: "workplace", pool: placePool.workplace },
-  school: { key: "workplace", pool: placePool.school }, // 学校场景复用 workplace 槽位
+  study: { key: "workplace", pool: placePool.school }, // 学习场景复用 workplace 槽位
   salary_or_success: {
     key: "salary_or_success",
     pool: ["月入五万的副业", "同学已经买房了", "00后年薪百万", "同龄人财富自由了"],
@@ -937,10 +937,10 @@ export function getDailyVerdict(question: GeneratedQuestion, optionIndex: number
       "「间歇性替人脑补」多数时候清醒，偶尔自动替别人想完了所有方案。减频就行。",
       "「下班即离线」你不替任何人做免费脑力劳动。工位抽屉已锁。",
     ],
-    school: [
-      "「朋友圈PTSD」你在别人的精选集里反复确认自己的失败。关掉红点，立刻。",
-      "「间歇性比较综合症」酸完能把自己拉回来。降低刷新频率即可。",
-      "「比较系统已卸载」路过橱窗看了一眼，继续走自己的路。",
+    study: [
+      "「朋友圈PTSD」别人的进度是你给自己出的考卷。关掉红点，立刻。",
+      "「间歇性比较」酸完能把自己拉回来。降低刷新频率即可。",
+      "「比较系统已卸载」学自己的，不看别人。",
     ],
     family: [
       "「边界未上锁」你的底线是一扇没关的门。谁都能推。建议装锁。",

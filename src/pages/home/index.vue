@@ -21,7 +21,7 @@
                         <view class="onboard-step-num">1</view>
                         <view class="onboard-step-body">
                             <text class="onboard-step-title">选中一个场景</text>
-                            <text class="onboard-step-desc">职场、学校、家庭、生活、恋爱等 — 多 个场景任选</text>
+                            <text class="onboard-step-desc">职场、学习、家庭、生活、恋爱等 — 多 个场景任选</text>
                         </view>
                     </view>
                     <view class="onboard-step">
@@ -710,7 +710,7 @@ page {
 .scene-card-body {
     flex: 1;
 }
-.scene-card-school .scene-card-body,
+.scene-card-study .scene-card-body,
 .scene-card-life .scene-card-body {
     text-align: right;
     padding-left: 80rpx;
@@ -726,7 +726,7 @@ page {
 .scene-card-work .scene-card-eyebrow {
     color: #3b5998;
 }
-.scene-card-school .scene-card-eyebrow {
+.scene-card-study .scene-card-eyebrow {
     color: #b8960c;
 }
 .scene-card-family .scene-card-eyebrow {
@@ -765,7 +765,7 @@ page {
 .scene-card-work {
     background-color: #e3eaf4;
 }
-.scene-card-school {
+.scene-card-study {
     background-color: #faf3d8;
 }
 .scene-card-family {
