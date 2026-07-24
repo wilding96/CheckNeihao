@@ -1,5 +1,8 @@
 ﻿<template>
-    <view class="gq-container">
+    <view
+        class="gq-container"
+        :style="containerStyle"
+    >
         <!-- 自定义确认弹窗 -->
         <view v-if="showExitModal" class="exit-overlay" @click="dismissExitModal">
             <view class="exit-card" @click.stop>
@@ -173,7 +176,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watchEffect } from "vue";
 import { onLoad, onBackPress, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import sceneList from "@/data/questions.json";
 import { useAnalytics } from "@/composables/use-analytics";
@@ -239,6 +242,8 @@ onLoad((query) => {
         return;
     }
     activeSceneId.value = query.sceneId as string;
+    // 强制刷新背景色（小程序端确保 setData 触发）
+    containerStyle.value = `background-color:${sceneColors[activeSceneId.value] ?? "#f9f8f6"};`;
     let raw: Question[] = [];
 
     if (query.sceneId === "mix") {
@@ -273,6 +278,15 @@ const activeScene = computed(() =>
 );
 const currentSceneShort = computed(() => activeScene.value?.short ?? "");
 const isMixMode = computed(() => activeSceneId.value === "mix");
+const sceneColors: Record<string, string> = {
+    work: "#e3eaf4", study: "#faf3d8", family: "#fbeae4",
+    life: "#e6f7ef", love: "#fce4ec",
+};
+const sceneBgColor = computed(() => sceneColors[activeSceneId.value] ?? "#f9f8f6");
+const containerStyle = ref("background-color:#f9f8f6;");
+watchEffect(() => {
+    containerStyle.value = `background-color:${sceneBgColor.value};`;
+});
 const currentQuestions = computed(() => {
     return shuffledQuestions.value;
 });
@@ -495,7 +509,6 @@ page {
    ======================================== */
 .gq-container {
     padding: 40rpx 48rpx 80rpx;
-    background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
     font-family:

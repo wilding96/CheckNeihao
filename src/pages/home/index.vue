@@ -91,7 +91,7 @@
                         <view class="reward-mile-fill" :style="{ width: rewardNextMile.percent + '%' }"></view>
                     </view>
                     <text class="reward-mile-label">
-                        再 <text class="reward-mile-num">{{ rewardNextMile.remaining }}</text> 天解锁「{{ rewardNextMile.name }}」
+                        再打卡 <text class="reward-mile-num">{{ rewardNextMile.remaining }}</text> 天解锁「{{ rewardNextMile.name }}」
                     </text>
                 </view>
 
@@ -152,7 +152,7 @@
                 <view class="daily-right">
                     <text class="daily-streak">{{ streakText }}</text>
                     <!-- 连续天数小标签 -->
-                    <text v-if="streak > 0" class="daily-fire">{{ streak }}🔥</text>
+                    <text v-if="streak > 0" class="daily-fire">已释放 {{ streak }}🔥</text>
                 </view>
             </view>
 
@@ -374,9 +374,8 @@ const longestStreak = ref(0);
 const hasAnswered = ref(false);
 
 const streakText = computed(() => {
-    if (streak.value > 0) return `已打卡 ${streak.value} 天`;
-    if (longestStreak.value > 0) return `已打卡 ${longestStreak.value} 天`;
-    return "今天还没测";
+    if (hasAnswered.value) return "今日已打卡";
+    return "今日待打卡";
 });
 
 const milestoneInfo = computed(() => {
@@ -868,8 +867,12 @@ page {
 }
 .mileage-fill {
     height: 100%;
-    background: #cc4b37;
-    border-radius: 3rpx;
+    background: repeating-linear-gradient(
+        -45deg,
+        #cc4b37 0, #cc4b37 6rpx,
+        #e06050 6rpx, #e06050 12rpx
+    );
+    background-size: 100% 100%;
     transition: width 0.6s ease;
 }
 .mileage-label {
