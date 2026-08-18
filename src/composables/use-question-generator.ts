@@ -9,7 +9,7 @@
  * 入口: getDailyQuestion() → GeneratedQuestion
  */
 
-import { dailyPool, type Question } from "@/data/questions";
+import { dailyPool, type Question, type SceneId } from "@/data/questions";
 
 // ===== 词位变体池 =====
 
@@ -78,6 +78,92 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+// ===== 轮换选题引擎（洗牌袋 + 场景均衡） =====
+
+/** 场景轮换固定序列（day % 5 决定当天场景：任意连续 5 天覆盖全部场景） */
+const SCENE_ORDER: SceneId[] = ["family", "work", "love", "study", "life"];
+
+/** 固定纪元：题号轮换的起点（保证任何日期都可回溯计算） */
+const ROTATION_EPOCH_MS = Date.UTC(2025, 0, 1);
+
+function toDateKey(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
+/** 本地日期距轮换纪元的天数（按自然日对齐，忽略时分秒） */
+function daysSinceEpoch(date: Date): number {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.floor((d.getTime() - ROTATION_EPOCH_MS) / 86400000);
+}
+
+/** 字符串哈希（0..0x7fffffff） */
+function hashStr(s: string): number {
+  let seed = 0;
+  for (let i = 0; i < s.length; i++) {
+    seed = (seed * 31 + s.charCodeAt(i)) & 0x7fffffff;
+  }
+  return seed;
+}
+
+/** 确定性 Fisher-Yates 洗牌 */
+function seededShuffle<T>(arr: T[], rand: () => number): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** 按场景分组的题池（洗牌袋的原料） */
+const poolByScene = (() => {
+  const map: Partial<Record<SceneId, Question[]>> = {};
+  for (const q of dailyPool) {
+    (map[q.sceneId] ??= []).push(q);
+  }
+  return map;
+})();
+
+/**
+ * 轮换选题（纯函数：同一天永远同一题，可回溯）。
+ *  1. 场景维度：固定序列轮换（day % 5）→ 任意连续 5 天恰好覆盖 5 个场景
+ *  2. 题目维度：每个场景内部按「洗牌袋」循环（每 5 天推进一次）→ 该场景题池耗尽前不重复
+ */
+function pickBaseQuestion(date: Date): Question {
+  const day = daysSinceEpoch(date);
+
+  // 固定序列轮换：今天轮到哪个场景（负日期安全取模）
+  const sceneIdx =
+    ((day % SCENE_ORDER.length) + SCENE_ORDER.length) % SCENE_ORDER.length;
+  const sceneId = SCENE_ORDER[sceneIdx];
+  const scenePool = poolByScene[sceneId] ?? dailyPool;
+  if (scenePool.length === 0) {
+    throw new Error(`场景 ${sceneId} 题库为空，请检查 @/data/questions`);
+  }
+
+  // 该场景的洗牌袋：每 n 次使用为一「轮」，轮内按同一份洗牌顺序依次取 → 轮内不重复
+  const cycle = Math.floor(day / SCENE_ORDER.length);
+  const n = scenePool.length;
+  const round = Math.floor(cycle / n);
+  const pos = ((cycle % n) + n) % n;
+  const order = seededShuffle(
+    scenePool,
+    seededRandom(hashStr(`round-${sceneId}-${round}`)),
+  );
+  // 轮界去重：避免「上一轮最后一题 = 下一轮第一题」导致仅隔 5 天重现。
+  // 调整对本轮所有位置一致生效（纯函数，不依赖调用顺序）
+  if (round > 0) {
+    const prevOrder = seededShuffle(
+      scenePool,
+      seededRandom(hashStr(`round-${sceneId}-${round - 1}`)),
+    );
+    if (order[0].id === prevOrder[prevOrder.length - 1].id) {
+      [order[0], order[1]] = [order[1], order[0]];
+    }
+  }
+  return order[pos];
+}
+
 export interface GeneratedOption {
   letter: string;
   label: string;
@@ -109,11 +195,15 @@ export interface DailyRecord {
  * 第二次调用不会重新生成
  */
 let cached: GeneratedQuestion | null = null;
+let cachedDateKey = "";
 
 export function getDailyQuestion(): GeneratedQuestion {
-  if (cached) return cached;
+  // 校验日期：跨午夜后缓存失效（App 不重启也能拿到当天新题）
+  const dateKey = toDateKey(new Date());
+  if (cached && cachedDateKey === dateKey) return cached;
   const q = generateForDate(new Date());
   cached = q;
+  cachedDateKey = dateKey;
   return q;
 }
 
@@ -122,6 +212,7 @@ export function getDailyQuestion(): GeneratedQuestion {
  */
 export function clearDailyCache() {
   cached = null;
+  cachedDateKey = "";
 }
 
 /**
@@ -152,23 +243,13 @@ function collectSlotKeys(question: Question): string[] {
 }
 
 function generateForDate(date: Date): GeneratedQuestion {
-  const dateKey =
-    `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  const dateKey = toDateKey(date);
 
-  // 从日期生成确定性种子
-  let seed = 0;
-  for (let i = 0; i < dateKey.length; i++) {
-    seed = (seed * 31 + dateKey.charCodeAt(i)) & 0x7fffffff;
-  }
+  // 占位符填充用的确定性随机流（按日期生成）
+  const rand = seededRandom(hashStr(dateKey));
 
-  const rand = seededRandom(seed);
-
-  // 从统一题库中确定性选题
-  const pool = dailyPool;
-  const base = pool.length > 0 ? pool[Math.floor(rand() * pool.length)] : null;
-  if (!base) {
-    throw new Error("题库为空，请检查 @/data/questions");
-  }
+  // 轮换选题：场景均衡 + 洗牌袋防重复（纯函数，同一天永远同一题）
+  const base = pickBaseQuestion(date);
 
   // 为每个槽位生成确定性随机选择
   const picks: Record<string, string> = {};
@@ -176,7 +257,7 @@ function generateForDate(date: Date): GeneratedQuestion {
     const filler = slotFillers[key];
     if (filler && filler.length > 0) {
       const subSeed = Math.floor(rand() * 100000);
-      const subRand = seededRandom(subSeed + seed);
+      const subRand = seededRandom(subSeed + hashStr(dateKey));
       const idx = Math.floor(subRand() * filler.length);
       picks[key] = filler[idx];
     } else {
