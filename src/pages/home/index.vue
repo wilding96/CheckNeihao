@@ -46,63 +46,14 @@
         </view>
 
         <!-- ===== 打卡奖励弹窗 ===== -->
-        <view v-if="showRewardModal" class="reward-overlay" @click="dismissReward">
-            <view class="reward-card" @click.stop>
-                <!-- 顶部装饰角标 -->
-                <view class="reward-ribbon"></view>
-                <view class="reward-ribbon-shadow"></view>
-
-                <!-- 印章 -->
-                <view class="reward-seal">
-                    <text class="reward-seal-text">打卡</text>
-                    <text class="reward-seal-text">成功</text>
-                </view>
-
-                <!-- 连续天数大数字 -->
-                <view class="reward-streak-hero">
-                    <text class="reward-streak-num">{{ streak }}</text>
-                    <text class="reward-streak-unit">天</text>
-                </view>
-                <text class="reward-streak-label">连续打卡</text>
-
-                <!-- 日期标注 -->
-                <text class="reward-date">{{ todayDateLabel }}</text>
-
-                <!-- 解锁奖励 -->
-                <view v-if="newUnlockItems.length > 0" class="reward-unlock-section">
-                    <view class="reward-divider"></view>
-                    <text class="reward-section-label">✦ 解锁新奖励</text>
-                    <view class="reward-unlock-list">
-                        <view
-                            v-for="(item, ri) in newUnlockItems"
-                            :key="ri"
-                            class="reward-unlock-chip"
-                        >
-                            <text class="reward-unlock-chip-icon">{{ item.icon }}</text>
-                            <text class="reward-unlock-chip-name">{{ item.name }}</text>
-                        </view>
-                    </view>
-                </view>
-
-                <!-- 下一里程碑 -->
-                <view v-if="rewardNextMile" class="reward-milestone">
-                    <view class="reward-divider"></view>
-                    <view class="reward-mile-track">
-                        <view class="reward-mile-fill" :style="{ width: rewardNextMile.percent + '%' }"></view>
-                    </view>
-                    <text class="reward-mile-label">
-                        再打卡 <text class="reward-mile-num">{{ rewardNextMile.remaining }}</text> 天解锁「{{ rewardNextMile.name }}」
-                    </text>
-                </view>
-
-                <!-- 装饰光点 -->
-                <view class="reward-dots">
-                    <view v-for="(_, di) in 6" :key="di" class="reward-dot" :style="{ '--i': di }"></view>
-                </view>
-
-                <view class="reward-btn" @click="dismissReward">知道了</view>
-            </view>
-        </view>
+        <RewardModal
+            v-if="showRewardModal"
+            :streak="streak"
+            :date-label="todayDateLabel"
+            :unlock-items="newUnlockItems"
+            :next-mile="rewardNextMile"
+            @close="dismissReward"
+        />
 
         <!-- ========== 首页 ========== -->
         <view class="home-area animate-fade">
@@ -117,6 +68,20 @@
                         <text class="hero-line2">{{ heroLine2 }}</text>
                     </view>
                     <text class="hero-line-bigq">?</text>
+                </view>
+            </view>
+
+            <!-- ★ 好友挑战（分享落地） -->
+            <view v-if="pkInvite" class="pk-card">
+                <view class="pk-head">
+                    <text class="pk-eyebrow">⚡ 好友战书</text>
+                    <text class="pk-close" @click="pkInvite = null">✕</text>
+                </view>
+                <text class="pk-line">TA 的「{{ pkInvite.sceneName }}」内耗值 {{ pkInvite.score }}%</text>
+                <text class="pk-sub">不服？来测测你的内耗值</text>
+                <view class="pk-btn" @click="acceptPk">
+                    <text>接受挑战</text>
+                    <text class="pk-btn-arrow">→</text>
                 </view>
             </view>
 
@@ -207,7 +172,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import sceneList from "@/data/questions.json";
+import { scenes as sceneList } from "@/data/questions";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getStreak,
@@ -216,6 +181,7 @@ import {
 } from "@/composables/use-question-generator";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
+import RewardModal from "@/components/reward-modal.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
 const { allMilestones, has: hasUnlock } = useUnlocks();
@@ -252,11 +218,12 @@ const heroPhrases: { l1: string; l2: string }[] = [
 const heroLine1 = ref("今天又在");
 const heroLine2 = ref("烦什么");
 
-onLoad(() => {
+onLoad((query) => {
     const pick = heroPhrases[Math.floor(Math.random() * heroPhrases.length)];
     heroLine1.value = pick.l1;
     heroLine2.value = pick.l2;
     trackPageView("home");
+    handleShareInvite(query);
 });
 // Fisher-Yates 洗牌
 const shuffle = <T>(arr: T[]): T[] => {
@@ -284,6 +251,31 @@ onShareTimeline(() => {
         title: "今天又在烦什么？来测测你的精神内耗值",
     };
 });
+
+// ===== 好友分享邀请（shareResult=1 落地）=====
+const pkInvite = ref<{ sceneId: string; sceneName: string; score: string } | null>(null);
+
+function handleShareInvite(query: any) {
+    if (!query || query.shareResult !== "1") return;
+    const sceneId = (query.sceneId as string) || "";
+    const scene = (sceneList as Scene[]).find((s) => s.id === sceneId);
+    pkInvite.value = {
+        sceneId,
+        sceneName: sceneId === "mix" ? "混题模式" : scene?.name ?? "精神内耗",
+        score: (query.score as string) || "??",
+    };
+}
+
+const acceptPk = () => {
+    if (!pkInvite.value) return;
+    const id = pkInvite.value.sceneId;
+    pkInvite.value = null;
+    if (id === "mix" || (sceneList as Scene[]).some((s) => s.id === id)) {
+        startScene(id);
+    } else {
+        startScene("life");
+    }
+};
 
 // ===== 首次访问引导 =====
 const showOnboarding = ref(false);
@@ -542,6 +534,64 @@ page {
     color: #1a1a1a;
     line-height: 0.95;
     flex-shrink: 0;
+}
+
+/* ★ 好友挑战卡片 */
+.pk-card {
+    border: 3rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    box-shadow: 6rpx 6rpx 0 #cc4b37;
+    padding: 28rpx 32rpx;
+    margin-bottom: 24rpx;
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+    animation: fadeIn 0.4s ease;
+}
+.pk-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.pk-eyebrow {
+    font-size: 20rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #ff8a70;
+}
+.pk-close {
+    font-size: 26rpx;
+    color: #888;
+    padding: 4rpx 10rpx;
+}
+.pk-line {
+    font-size: 26rpx;
+    font-weight: 700;
+    line-height: 1.5;
+    margin-top: 6rpx;
+}
+.pk-sub {
+    font-size: 20rpx;
+    color: #999;
+    letter-spacing: 2rpx;
+}
+.pk-btn {
+    margin-top: 14rpx;
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    border: 2rpx solid #f9f8f6;
+    background: #cc4b37;
+    padding: 12rpx 28rpx;
+    font-size: 24rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+.pk-btn:active {
+    opacity: 0.85;
+    transform: translate(2rpx, 2rpx);
 }
 
 /* ★ 每日一题入口（强化版） */
@@ -974,228 +1024,5 @@ page {
     opacity: 0.8;
 }
 
-/* ===== 打卡奖励弹窗 ===== */
-.reward-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    background: rgba(0, 0, 0, 0.6);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 48rpx;
-    animation: fadeIn 0.35s ease;
-}
-.reward-card {
-    position: relative;
-    background: #f9f8f6;
-    border: 3rpx solid #1a1a1a;
-    box-shadow: 10rpx 10rpx 0 rgba(204, 75, 55, 0.85);
-    padding: 60rpx 40rpx 44rpx;
-    width: 100%;
-    max-width: 560rpx;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    overflow: hidden;
-}
-/* 顶部装饰条 */
-.reward-ribbon {
-    position: absolute;
-    top: 0;
-    left: -20rpx;
-    right: -20rpx;
-    height: 10rpx;
-    background: repeating-linear-gradient(
-        90deg,
-        #1a1a1a 0,
-        #1a1a1a 16rpx,
-        #cc4b37 16rpx,
-        #cc4b37 24rpx,
-        #f9f8f6 24rpx,
-        #f9f8f6 32rpx
-    );
-}
-.reward-ribbon-shadow {
-    position: absolute;
-    top: 10rpx;
-    left: 0;
-    right: 0;
-    height: 1rpx;
-    background: rgba(0, 0, 0, 0.06);
-}
-/* 印章 */
-.reward-seal {
-    margin-top: 8rpx;
-    width: 104rpx;
-    height: 104rpx;
-    border: 4rpx solid #cc4b37;
-    border-radius: 50%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    transform: rotate(-8deg);
-    background: rgba(204, 75, 55, 0.04);
-    box-shadow: inset 0 0 0 4rpx rgba(204, 75, 55, 0.08);
-    margin-bottom: 24rpx;
-}
-.reward-seal-text {
-    font-size: 26rpx;
-    font-weight: 900;
-    color: #cc4b37;
-    letter-spacing: 4rpx;
-    line-height: 1.3;
-}
-/* 连续天数 */
-.reward-streak-hero {
-    display: flex;
-    align-items: baseline;
-    gap: 8rpx;
-}
-.reward-streak-num {
-    font-size: 100rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    line-height: 1;
-    letter-spacing: -4rpx;
-}
-.reward-streak-unit {
-    font-size: 36rpx;
-    font-weight: 700;
-    color: #666;
-}
-.reward-streak-label {
-    font-size: 22rpx;
-    font-weight: 700;
-    color: #999;
-    letter-spacing: 6rpx;
-    margin-top: 4rpx;
-}
-.reward-date {
-    font-size: 20rpx;
-    color: #bbb;
-    margin-top: 6rpx;
-    letter-spacing: 1rpx;
-}
-/* 分割线 */
-.reward-divider {
-    width: 80rpx;
-    height: 2rpx;
-    background: #ddd;
-    margin: 24rpx 0 20rpx;
-}
-/* 解锁奖励区域 */
-.reward-unlock-section {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-}
-.reward-section-label {
-    font-size: 20rpx;
-    font-weight: 700;
-    color: #cc4b37;
-    letter-spacing: 3rpx;
-    margin-bottom: 14rpx;
-}
-.reward-unlock-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10rpx;
-    width: 100%;
-}
-.reward-unlock-chip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12rpx;
-    padding: 16rpx 28rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-}
-.reward-unlock-chip-icon {
-    font-size: 28rpx;
-}
-.reward-unlock-chip-name {
-    font-size: 26rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-    letter-spacing: 2rpx;
-}
-/* 下一里程碑 */
-.reward-milestone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-}
-.reward-mile-track {
-    width: 75%;
-    height: 8rpx;
-    background: #e8e6e2;
-    border-radius: 4rpx;
-    overflow: hidden;
-    margin-bottom: 12rpx;
-}
-.reward-mile-fill {
-    height: 100%;
-    background: #1a1a1a;
-    border-radius: 4rpx;
-    transition: width 0.8s ease;
-}
-.reward-mile-label {
-    font-size: 20rpx;
-    color: #999;
-    letter-spacing: 1rpx;
-    text-align: center;
-    line-height: 1.6;
-}
-.reward-mile-num {
-    font-weight: 900;
-    color: #cc4b37;
-}
-/* 装饰光点 */
-.reward-dots {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-}
-.reward-dot {
-    position: absolute;
-    width: 6rpx;
-    height: 6rpx;
-    background: #cc4b37;
-    border-radius: 50%;
-    opacity: 0;
-    animation: rewardDotFloat 3s ease-in-out infinite;
-    animation-delay: calc(var(--i) * 0.5s);
-    left: calc(15% + var(--i) * 14%);
-    top: calc(20% + var(--i) * 10%);
-}
-@keyframes rewardDotFloat {
-    0%, 100% { opacity: 0; transform: translateY(0); }
-    20% { opacity: 0.5; }
-    50% { opacity: 0.15; transform: translateY(-20rpx); }
-    80% { opacity: 0.3; }
-}
-/* 按钮 */
-.reward-btn {
-    margin-top: 32rpx;
-    border: 2rpx solid #1a1a1a;
-    padding: 20rpx 64rpx;
-    font-size: 24rpx;
-    font-weight: 700;
-    letter-spacing: 4rpx;
-    background: #1a1a1a;
-    color: #f9f8f6;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
-    transition: transform 0.1s, box-shadow 0.1s;
-}
-.reward-btn:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
-}
+/* ===== 打卡奖励弹窗（样式已抽到 reward-modal 组件） ===== */
 </style>

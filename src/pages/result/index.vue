@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
-import sceneList from "@/data/questions.json";
+import { scenes as sceneList } from "@/data/questions";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import ResultSection from "@/components/result-section.vue";
@@ -57,6 +57,7 @@ interface Scene {
 const activeSceneId = ref("");
 const totalScore = ref(0);
 const answerHistory = ref<number[]>([]);
+const questionIds = ref<string[]>([]);
 const shareScore = ref(0);
 const savedQuestionCount = ref(0);
 
@@ -70,6 +71,7 @@ onLoad(() => {
         answerHistory.value = saved.answerHistory ?? [];
         uni.removeStorageSync("quizResult");
     }
+    questionIds.value = saved?.questionIds ?? [];
 
     if (!saved && !activeSceneId.value) {
         activeSceneId.value = "life";
@@ -89,9 +91,26 @@ onLoad(() => {
 });
 
 // ===== 计算属性 =====
-const activeScene = computed(() =>
-    (sceneList as Scene[]).find((s) => s.id === activeSceneId.value),
-);
+// MIX 模式没有独立场景配置，用合成场景兜底判词与名称
+const MIX_SCENE: Scene = {
+    id: "mix",
+    short: "混题",
+    eyebrow: "MIX // 混题",
+    name: "混合命题抽查",
+    tagline: "五个场景随机抽查",
+    questions: [],
+    verdicts: {
+        high: "「全场景内耗选手」工作学习家庭恋爱，你雨露均沾地焦虑。",
+        mid: "「选择性内耗」大多数时候清醒，偶尔自动加戏。",
+        low: "「情绪防火墙全开」哪个场景都烧不进你。",
+    },
+    healing: "",
+};
+
+const activeScene = computed(() => {
+    if (activeSceneId.value === "mix") return MIX_SCENE;
+    return (sceneList as Scene[]).find((s) => s.id === activeSceneId.value);
+});
 
 const questionsLen = computed(() => activeScene.value?.questions?.length ?? 0);
 
@@ -156,12 +175,16 @@ const verdictDesc = computed(() => {
 });
 
 const personalDiagnosis = computed(() => {
-    const scene = activeScene.value;
     const history = answerHistory.value;
-    if (!scene || !history || history.length === 0) return "";
+    if (!history || history.length === 0) return "";
     const aIndex = history.findIndex((idx) => idx === 0);
     if (aIndex === -1) return "";
-    const q = scene.questions[aIndex];
+    // 答题页题目经过洗牌，下标不能直接映射题库顺序 → 按题目 id 定位（MIX 也适用）
+    const qid = questionIds.value[aIndex];
+    if (!qid) return "";
+    const q = (sceneList as Scene[])
+        .flatMap((s) => s.questions)
+        .find((x) => x.id === qid);
     return q?.aDiagnosis ?? "";
 });
 

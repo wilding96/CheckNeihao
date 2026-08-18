@@ -1,7 +1,7 @@
 /**
  * use-analytics — 自定义事件埋点
  *
- * 封装 uni.reportEvent (WeChat) 和 console.log fallback。
+ * 封装 uni.reportAnalytics / wx.reportEvent（微信自定义分析）和 console.log fallback。
  * 埋点事件需先在微信小程序后台「行为分析 > 事件分析」新建事件。
  *
  * 已注册事件列表（全部可选）:
@@ -31,13 +31,30 @@ function isDev(): boolean {
   }
 }
 
-/** 安全调用 uni.reportEvent，跨平台兼容 */
+/** 安全调用自定义事件上报，跨平台兼容（微信：uni.reportAnalytics → wx.reportAnalytics/reportEvent） */
 function reportNative(event: string, data: Record<string, string | number>) {
   try {
     // eslint-disable-next-line
     const ua = uni as any;
+    // 微信小程序自定义分析事件：uni.reportAnalytics（对应 wx.reportAnalytics）
+    if (typeof ua.reportAnalytics === "function") {
+      ua.reportAnalytics(event, data);
+      return;
+    }
     if (typeof ua.reportEvent === "function") {
       ua.reportEvent(event, data);
+      return;
+    }
+    // 原生兜底（uni 未封装的平台）
+    const wxApi = (globalThis as any).wx;
+    if (wxApi) {
+      if (typeof wxApi.reportAnalytics === "function") {
+        wxApi.reportAnalytics(event, data);
+        return;
+      }
+      if (typeof wxApi.reportEvent === "function") {
+        wxApi.reportEvent(event, data);
+      }
     }
   } catch {
     // 静默失败 — analytics 不应影响主流程

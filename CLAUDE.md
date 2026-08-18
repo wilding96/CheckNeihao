@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**NEI HAO** — 内耗检测器 / 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学校、家庭、生活四个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。
+**NEI HAO** — 内耗检测器 / 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学习、家庭、生活、恋爱五个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。另有"每日一题"打卡功能。
 
 ## Dev Commands
 
@@ -35,26 +35,31 @@ src/
 ├── env.d.ts                   # 类型声明 (图片模块声明)
 ├── uni.scss                   # 全局样式变量
 ├── pages/
-│   ├── home/index.vue         # 首页 — 场景选择卡片 (work/school/family/life)
+│   ├── home/index.vue         # 首页 — 场景选择卡片 + 每日打卡入口
 │   ├── quiz/index.vue         # 答题页 — 逐题作答 + 整蛊动效 + 反馈
-│   └── result/index.vue       # 结果页 — 计分 + 长按释放器 + 治愈海报
+│   ├── result/index.vue       # 结果页 — 计分 + 长按释放器 + 治愈海报
+│   └── daily/index.vue        # 每日一题 — 打卡 + 日历 + 连续天数
 ├── components/
+│   ├── result-section.vue     # 共享结果区组件（结果页/每日页共用）
 │   ├── release-poster.vue     # 释放器海报组件 (带猫咪SVG/五彩纸屑/二维码)
 │   └── release-machine.vue    # 3种随机释放机制 (篝火/泡泡纸/水槽)
 ├── data/
-│   ├── questions.json         # 全部题库数据 (4个场景, 每题3个选项含评分)
+│   ├── questions.ts           # ⭐ 统一题库（单一数据源，见下方说明）
 │   └── release-themes.ts      # 释放器主题配置 (6种主题风格/猫咪/文案/脚注)
 ├── composables/
-│   └── use-release.ts         # 随机组合生成器 (主题/猫/文案/脚注随机选取)
+│   ├── use-question-generator.ts  # 每日一题生成器（按日期确定性选题+填充模板）
+│   ├── use-release.ts         # 随机组合生成器 (主题/猫/文案/脚注随机选取)
+│   └── use-unlocks.ts / use-analytics.ts
 └── static/
     ├── erweima.jpg            # 海报二维码
-    └── cats/                  # 4款猫咪SVG
+    └── cats/                  # 猫咪SVG资源
 ```
 
 ## Architecture Notes
 
-- **3 页路由**：home → quiz → result，通过 `uni.navigateTo` 跳转，结果页使用 `uni.setStorageSync` 传递数据
-- **题库与逻辑分离**：questions.json 纯数据，release-themes.ts 纯配置，quiz/result 页面各自读取
+- **3 页路由 + 每日页**：home → quiz → result 通过 `uni.navigateTo` 跳转，结果页使用 `uni.setStorageSync` 传递数据；每日一题走 daily 页
+- **⭐ 统一题库（单一数据源）**：`src/data/questions.ts` 是全部题目的唯一出处。场景题池 `scenes`（首页/答题页/结果页）和每日一题池 `dailyPool`（每日页）共用同一批题目，重叠题目只定义一份——改一次两处生效。题目可带 `tpl`（每日模板，含 `{占位符}` 词位变体），每日一题生成器按日期确定性选题并填充；无 `tpl` 的题目每日直接复用正文。`feedback`/`score` 全局共享一份
+- **题库与逻辑分离**：questions.ts 纯数据，release-themes.ts 纯配置，quiz/result/daily 页面各自读取
 - **评分规则**：每题选项 A/B/C 对应 25-30 / 12-15 / 8 分，最终百分比 = 累积分 / (题目数 × 30) × 100
 - **释放器机制**：结果页分数 > 0 时显示长按组件，>= 1 次选择过选项A才可触发，长按 2s 经过 3 阶段后分数归零，展示治愈海报
 - **整蛊动效**：答题页选项 A 首次点击有 8 种随机整蛊动画（晃动/飞走/加载条卡住等），第二次点击才确认选择

@@ -121,10 +121,13 @@ const props = withDefaults(defineProps<{
     verdictDesc: string;
     personalDiagnosis?: string;
     showShareBar?: boolean;
+    /** 是否用于每日一题页（影响释放器分数映射与判词卡片间距） */
+    isDaily?: boolean;
 }>(), {
     scoreUnit: "",
     personalDiagnosis: "",
     showShareBar: false,
+    isDaily: false,
 });
 
 defineEmits<{
@@ -227,8 +230,8 @@ const verdictStyle = computed(() => ({
     marginBottom: isDailyPage.value ? "32rpx" : "110rpx",
 }));
 
-// 判断父页面类型：根据 header 区分结果页/每日页
-const isDailyPage = computed(() => props.headerLabel === "今日检测");
+// 是否为每日页（由父页面显式传入，不再用文案猜测）
+const isDailyPage = computed(() => props.isDaily);
 
 /** 释放器使用的 score（组件内部统一映射为 0–100） */
 const releaseScore = computed(() => {
