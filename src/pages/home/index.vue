@@ -85,51 +85,30 @@
                 </view>
             </view>
 
-            <!-- ★ 每日一题入口（强化版） -->
-            <view
-                class="daily-entry"
-                :class="{ 'daily-unanswered': !hasAnswered, 'daily-answered': hasAnswered }"
-                @click="goDaily"
-            >
+            <!-- ★ 每日一题入口（紧凑版：入口 + 日历/周报小图标，高度不超场景卡片） -->
+            <view class="daily-row" :style="dailyRowStyle" @click="goDaily">
                 <!-- 未答红点 -->
                 <view v-if="!hasAnswered" class="daily-reddot">
                     <view class="daily-reddot-inner"></view>
                 </view>
-                <!-- 已角标 -->
-                <view class="daily-corner">
-                    <text class="daily-corner-icon" :class="{ 'is-done': hasAnswered }">{{
-                        hasAnswered ? '✓' : '✦'
-                    }}</text>
+                <view class="daily-row-left">
+                    <text class="daily-row-label">每日一题</text>
+                    <text class="daily-row-sub">{{ hasAnswered ? '今日已测 ✓' : '今天也没放过自己' }}</text>
                 </view>
-                <view
-                    v-for="(sp, si) in sparkles"
-                    :key="si"
-                    class="daily-spark"
-                    :style="sp.style"
-                >{{ sp.char }}</view>
-                <view class="daily-left">
-                    <view class="daily-accent" :class="{ 'is-done': hasAnswered }"></view>
-                    <view class="daily-main">
-                        <text class="daily-label">每日一题</text>
-                        <text class="daily-sub">{{ hasAnswered ? '今日已测 ✓' : '今天也没放过自己' }}</text>
+                <view class="daily-row-tools">
+                    <view class="daily-row-icon" @click.stop="goCalendar">
+                        <text class="daily-row-icon-char">📅</text>
+                        <text class="daily-row-icon-label">日历</text>
+                    </view>
+                    <view class="daily-row-icon" @click.stop="onWeeklyClick">
+                        <text class="daily-row-icon-char">{{ weeklyUnlocked ? '📊' : '🔒' }}</text>
+                        <text class="daily-row-icon-label">
+                            周报<text v-if="!weeklyUnlocked" class="daily-row-icon-badge">{{ totalChecked }}/7</text>
+                        </text>
                     </view>
                 </view>
-                <view class="daily-right">
-                    <text class="daily-streak">{{ streakText }}</text>
-                    <!-- 连续天数小标签 -->
-                    <text v-if="streak > 0" class="daily-fire">已释放 {{ streak }}🔥</text>
-                </view>
-            </view>
-
-            <!-- 签到里程碑进度 -->
-            <view v-if="streak > 0 && milestoneInfo" class="mileage-bar">
-                <view class="mileage-track">
-                    <view
-                        class="mileage-fill"
-                        :style="{ width: milestoneInfo.percent + '%' }"
-                    ></view>
-                </view>
-                <text class="mileage-label">再 {{ milestoneInfo.target - milestoneInfo.current }} 天解锁「{{ milestoneInfo.name }}」</text>
+                <!-- 未答引导：弹跳小手 -->
+                <text v-if="!hasAnswered" class="daily-hand">👆</text>
             </view>
 
             <view class="scene-grid">
@@ -176,11 +155,13 @@ import { scenes as sceneList } from "@/data/questions";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getStreak,
-    getLongestStreak,
     hasAnsweredToday,
+    getDailyQuestion,
 } from "@/composables/use-question-generator";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
+import { getCollectedDaysCount } from "@/composables/use-weekly-report";
+import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import RewardModal from "@/components/reward-modal.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
@@ -362,56 +343,37 @@ const onMixClick = () => {
 
 // ===== 每日一题 =====
 const streak = ref(0);
-const longestStreak = ref(0);
 const hasAnswered = ref(false);
 
-const streakText = computed(() => {
-    if (hasAnswered.value) return "今日已打卡";
-    return "今日待打卡";
+// 每日行背景：当天场景色恒染（与每日页背景/场景芯片联动）。
+// 注：马卡龙场景色本身 ≈90% 白，字面 30% 混白几乎不可见，
+// 故用 0.6 混合系数达到"约三成存在感"；想更淡调 0.45，更浓调 0.75
+const dailyRowStyle = computed(() => {
+    const sceneId = getDailyQuestion().sceneId;
+    const sc = SCENE_COLORS[sceneId] ?? DEFAULT_SCENE_COLOR;
+    return `background-color:${mixColor("#ffffff", sc.base, 0.6)};`;
 });
 
-const milestoneInfo = computed(() => {
-    if (streak.value <= 0) return null;
-    const next = allMilestones.find(u => u.unlockedAt > streak.value);
-    if (!next) return null;
-    return {
-        name: next.name,
-        current: streak.value,
-        target: next.unlockedAt,
-        percent: Math.min(100, Math.round((streak.value / next.unlockedAt) * 100)),
-    };
-});
+// ===== 每日工具入口（日历 / 周报） =====
+const totalChecked = ref(0);
+const weeklyUnlocked = computed(() => totalChecked.value >= 7);
 
-interface Spark {
-    char: string;
-    style: Record<string, string>;
-}
+const goCalendar = () => {
+    uni.navigateTo({ url: "/pages/calendar/index" });
+};
 
-function randomBetween(min: number, max: number) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-const sparkChars = ["✦", "✧", "·", "⋆", "∗"];
-const sparkles: Spark[] = Array.from({ length: 6 }, () => {
-    const left = randomBetween(220, 560);
-    const top = randomBetween(4, 80);
-    const size = randomBetween(14, 24);
-    const delay = Math.random() * 2.5;
-    return {
-        char: sparkChars[Math.floor(Math.random() * sparkChars.length)],
-        style: {
-            left: `${left}rpx`,
-            top: `${top}rpx`,
-            fontSize: `${size}rpx`,
-            animationDelay: `${delay}s`,
-        },
-    };
-});
+const onWeeklyClick = () => {
+    if (!weeklyUnlocked.value) {
+        uni.showToast({ title: `打卡满 7 天解锁周报（当前 ${totalChecked.value}/7）`, icon: "none" });
+        return;
+    }
+    uni.navigateTo({ url: "/pages/weekly/index" });
+};
 
 onMounted(() => {
     streak.value = getStreak();
-    longestStreak.value = getLongestStreak();
     hasAnswered.value = hasAnsweredToday();
+    totalChecked.value = getCollectedDaysCount();
     checkFirstVisit();
     checkPendingReward();
 });
@@ -453,7 +415,7 @@ page {
     align-items: flex-end;
     border-bottom: 2rpx solid #1a1a1a;
     padding-bottom: 20rpx;
-    margin-bottom: 56rpx;
+    margin-bottom: 40rpx;
 }
 .brand-title {
     font-size: 52rpx;
@@ -489,13 +451,13 @@ page {
 
 /* Hero 区 */
 .hero-block {
-    margin-bottom: 48rpx;
+    margin-bottom: 32rpx;
 }
 .hero-eyebrow {
     display: flex;
     align-items: center;
     gap: 12rpx;
-    margin-bottom: 28rpx;
+    margin-bottom: 24rpx;
     font-size: 22rpx;
     color: #999;
     font-weight: 700;
@@ -517,19 +479,19 @@ page {
     flex: 1;
 }
 .hero-line1 {
-    font-size: 68rpx;
+    font-size: 52rpx;
     font-weight: 900;
     color: #1a1a1a;
     line-height: 1.2;
 }
 .hero-line2 {
-    font-size: 68rpx;
+    font-size: 52rpx;
     font-weight: 900;
     color: #ccc;
     line-height: 1.2;
 }
 .hero-line-bigq {
-    font-size: 136rpx;
+    font-size: 96rpx;
     font-weight: 900;
     color: #1a1a1a;
     line-height: 0.95;
@@ -541,7 +503,7 @@ page {
     border: 3rpx solid #1a1a1a;
     background: #1a1a1a;
     color: #f9f8f6;
-    box-shadow: 6rpx 6rpx 0 #cc4b37;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
     padding: 28rpx 32rpx;
     margin-bottom: 24rpx;
     display: flex;
@@ -594,91 +556,103 @@ page {
     transform: translate(2rpx, 2rpx);
 }
 
-/* ★ 每日一题入口（强化版） */
-.daily-entry {
+/* ★ 每日一题入口（紧凑版：高度不超场景卡片） */
+.daily-row {
     position: relative;
     background: #fff;
-    border: 3rpx solid #1a1a1a;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
-    padding: 36rpx 24rpx 36rpx 36rpx;
-    margin-bottom: 20rpx;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    padding: 20rpx 24rpx;
+    margin-bottom: 16rpx;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    position: relative;
-    overflow: visible;
-    transition: border-color 0.3s, box-shadow 0.3s;
+    gap: 16rpx;
 }
-.daily-entry.daily-unanswered {
-    border-color: #cc4b37;
-    box-shadow: 6rpx 6rpx 0 #cc4b37;
+.daily-row:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
-.daily-entry:active {
-    transform: translate(3rpx, 3rpx);
-    box-shadow: 3rpx 3rpx 0 #1a1a1a;
-}
-.daily-entry.daily-unanswered:active {
-    box-shadow: 3rpx 3rpx 0 #cc4b37;
-}
-/* 右对齐的 streak 和火苗 */
-.daily-right {
+.daily-row-left {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    gap: 4rpx;
-    flex-shrink: 0;
-    padding-right: 8rpx;
+    gap: 2rpx;
+    flex: 1;
+    min-width: 0;
 }
-.daily-fire {
-    font-size: 20rpx;
-    letter-spacing: 0;
-}
-.daily-left {
-    display: flex;
-    align-items: center;
-    gap: 24rpx;
-}
-.daily-accent {
-    width: 8rpx;
-    height: 64rpx;
-    background: #cc4b37;
-    flex-shrink: 0;
-}
-.daily-accent.is-done {
-    background: #bbb;
-}
-.daily-main {
-    display: flex;
-    flex-direction: column;
-    gap: 4rpx;
-}
-.daily-label {
-    font-size: 32rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    letter-spacing: 4rpx;
-}
-.daily-sub {
-    font-size: 20rpx;
-    color: #bbb;
-    font-weight: 500;
-    letter-spacing: 2rpx;
-}
-.daily-streak {
+.daily-row-label {
     font-size: 28rpx;
     font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 3rpx;
+    line-height: 1.2;
+}
+.daily-row-sub {
+    font-size: 18rpx;
+    color: #999;
+    font-weight: 500;
+    letter-spacing: 1rpx;
+}
+.daily-row-tools {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    flex-shrink: 0;
+}
+.daily-row-icon {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4rpx;
+    width: 92rpx;
+    height: 84rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #f9f8f6;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.daily-row-icon:active {
+    transform: translate(1rpx, 1rpx);
+    box-shadow: 1rpx 1rpx 0 #1a1a1a;
+}
+.daily-row-icon-char {
+    font-size: 26rpx;
+    line-height: 1;
+}
+.daily-row-icon-label {
+    font-size: 16rpx;
+    font-weight: 500;
+    color: #666;
+    line-height: 1;
+    letter-spacing: 1rpx;
+}
+.daily-row-icon-badge {
+    font-size: 16rpx;
+    font-weight: 900;
     color: #cc4b37;
-    letter-spacing: 2rpx;
-    white-space: nowrap;
-    padding-right: 16rpx;
+    line-height: 1;
+}
+/* 未答引导小手 */
+.daily-hand {
+    font-size: 36rpx;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-left: 4rpx;
+    animation: handBounce 1.1s ease-in-out infinite;
+}
+@keyframes handBounce {
+    0%, 100% { transform: translateY(0); }
+    35% { transform: translateY(-12rpx); }
+    65% { transform: translateY(2rpx); }
 }
 /* 未答红点 */
 .daily-reddot {
     position: absolute;
     right: -4rpx;
     top: -4rpx;
-    width: 28rpx;
-    height: 28rpx;
+    width: 20rpx;
+    height: 20rpx;
     border-radius: 50%;
     background: #cc4b37;
     z-index: 10;
@@ -688,52 +662,19 @@ page {
     animation: reddotPulse 1.8s ease-in-out infinite;
 }
 .daily-reddot-inner {
-    width: 12rpx;
-    height: 12rpx;
+    width: 8rpx;
+    height: 8rpx;
     border-radius: 50%;
     background: #fff;
     animation: reddotInner 1.8s ease-in-out infinite;
 }
 @keyframes reddotPulse {
     0%, 100% { box-shadow: 0 0 0 0 rgba(204, 75, 55, 0.6); transform: scale(1); }
-    50% { box-shadow: 0 0 0 12rpx rgba(204, 75, 55, 0); transform: scale(1.08); }
+    50% { box-shadow: 0 0 0 10rpx rgba(204, 75, 55, 0); transform: scale(1.08); }
 }
 @keyframes reddotInner {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
-}
-
-.daily-corner {
-    position: absolute;
-    right: 16rpx;
-    top: 16rpx;
-    z-index: 2;
-}
-.daily-corner-icon {
-    font-size: 24rpx;
-    color: #cc4b37;
-    animation: cornerBlink 2s ease-in-out infinite;
-}
-.daily-corner-icon.is-done {
-    color: #bbb;
-    animation: none;
-}
-@keyframes cornerBlink {
-    0%, 100% { opacity: 0.5; }
-    50% { opacity: 1; }
-}
-
-@keyframes sparkFloat {
-    0%, 100% { opacity: 0.3; transform: translateY(0) scale(0.8); }
-    50% { opacity: 1; transform: translateY(-4rpx) scale(1.2); }
-}
-
-.daily-spark {
-    position: absolute;
-    pointer-events: none;
-    z-index: 3;
-    color: #cc4b37;
-    animation: sparkFloat 2.4s ease-in-out infinite;
 }
 
 /* 场景卡片网格 */
@@ -751,7 +692,14 @@ page {
     display: flex;
     align-items: center;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    /* 错峰入场：backwards 保证延迟期隐藏，动画结束回归常态不影响按压反馈 */
+    animation: fadeIn 0.4s ease backwards;
 }
+.scene-card:nth-child(1) { animation-delay: 0.1s; }
+.scene-card:nth-child(2) { animation-delay: 0.14s; }
+.scene-card:nth-child(3) { animation-delay: 0.18s; }
+.scene-card:nth-child(4) { animation-delay: 0.22s; }
+.scene-card:nth-child(5) { animation-delay: 0.26s; }
 .scene-card:active {
     transform: translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
@@ -805,7 +753,7 @@ page {
 .scene-card-arrow {
     font-size: 40rpx;
     color: #1a1a1a;
-    opacity: 0.15;
+    opacity: 0.35;
     flex-shrink: 0;
     margin-left: 16rpx;
 }
@@ -859,12 +807,12 @@ page {
 .random-arrow {
     font-size: 36rpx;
     color: #1a1a1a;
-    opacity: 0.15;
+    opacity: 0.35;
     flex-shrink: 0;
 }
 .random-tag {
     font-size: 20rpx;
-    color: #bbb;
+    color: #999;
     font-weight: 900;
     letter-spacing: 2rpx;
     flex-shrink: 0;
@@ -879,9 +827,9 @@ page {
 }
 
 .home-footnote {
-    margin-top: 48rpx;
+    margin-top: 40rpx;
     font-size: 20rpx;
-    color: #bbb;
+    color: #999;
     text-align: center;
     line-height: 1.6;
 }
@@ -901,36 +849,6 @@ page {
     }
 }
 
-/* ===== 签到里程碑进度条 ===== */
-.mileage-bar {
-    display: flex;
-    flex-direction: column;
-    gap: 8rpx;
-    margin: -12rpx 0 24rpx;
-    padding: 0 4rpx;
-}
-.mileage-track {
-    height: 6rpx;
-    background: #e8e6e2;
-    border-radius: 3rpx;
-    overflow: hidden;
-}
-.mileage-fill {
-    height: 100%;
-    background: repeating-linear-gradient(
-        -45deg,
-        #cc4b37 0, #cc4b37 6rpx,
-        #e06050 6rpx, #e06050 12rpx
-    );
-    background-size: 100% 100%;
-    transition: width 0.6s ease;
-}
-.mileage-label {
-    font-size: 18rpx;
-    color: #999;
-    letter-spacing: 1rpx;
-}
-
 /* ===== 首次访问引导浮层 ===== */
 .onboard-overlay {
     position: fixed;
@@ -946,7 +864,7 @@ page {
 .onboard-card {
     background: #f9f8f6;
     border: 3rpx solid #1a1a1a;
-    box-shadow: 8rpx 8rpx 0 #1a1a1a;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
     padding: 48rpx 40rpx;
     width: 100%;
     max-width: 600rpx;

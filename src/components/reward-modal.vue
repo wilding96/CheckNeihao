@@ -92,7 +92,7 @@ defineEmits<{
     position: relative;
     background: #f9f8f6;
     border: 3rpx solid #1a1a1a;
-    box-shadow: 10rpx 10rpx 0 rgba(204, 75, 55, 0.85);
+    box-shadow: 6rpx 6rpx 0 rgba(204, 75, 55, 0.85);
     padding: 60rpx 40rpx 44rpx;
     width: 100%;
     max-width: 560rpx;
@@ -176,7 +176,7 @@ defineEmits<{
 }
 .reward-date {
     font-size: 20rpx;
-    color: #bbb;
+    color: #999;
     margin-top: 6rpx;
     letter-spacing: 1rpx;
 }

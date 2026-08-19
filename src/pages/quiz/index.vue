@@ -95,9 +95,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watchEffect } from "vue";
+import { ref, computed } from "vue";
 import { onLoad, onBackPress, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import { scenes as sceneList } from "@/data/questions";
+import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
 import AnswerCard from "@/components/answer-card.vue";
@@ -172,8 +173,6 @@ onLoad((query) => {
         return;
     }
     activeSceneId.value = query.sceneId as string;
-    // 强制刷新背景色（小程序端确保 setData 触发）
-    containerStyle.value = `background-color:${sceneColors[activeSceneId.value] ?? "#f9f8f6"};`;
     let raw: Question[] = [];
 
     if (query.sceneId === "mix") {
@@ -213,14 +212,13 @@ const activeScene = computed(() =>
 );
 const currentSceneShort = computed(() => activeScene.value?.short ?? "");
 const isMixMode = computed(() => activeSceneId.value === "mix");
-const sceneColors: Record<string, string> = {
-    work: "#e3eaf4", study: "#faf3d8", family: "#fbeae4",
-    life: "#e6f7ef", love: "#fce4ec",
-};
-const sceneBgColor = computed(() => sceneColors[activeSceneId.value] ?? "#f9f8f6");
-const containerStyle = ref("background-color:#f9f8f6;");
-watchEffect(() => {
-    containerStyle.value = `background-color:${sceneBgColor.value};`;
+// 背景随"内耗累积"渐进加深：浅色 → 深色（幅度 ≤10%），隐喻越答越沉
+const sceneColor = computed(
+    () => SCENE_COLORS[activeSceneId.value] ?? DEFAULT_SCENE_COLOR,
+);
+const containerStyle = computed(() => {
+    const t = Math.min(100, progressPercent.value) / 100;
+    return `background-color:${mixColor(sceneColor.value.base, sceneColor.value.deep, t)};`;
 });
 const currentQuestions = computed(() => {
     return shuffledQuestions.value;
@@ -368,6 +366,7 @@ page {
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
+    transition: background-color 0.35s ease;
 }
 
 .quiz-area {

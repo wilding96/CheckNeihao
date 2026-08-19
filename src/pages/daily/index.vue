@@ -1,5 +1,5 @@
 <template>
-    <view class="gq-container">
+    <view class="gq-container" :style="containerStyle">
         <view class="daily-area">
             <!-- 顶部栏 -->
             <view class="dz-top-bar">
@@ -57,16 +57,6 @@
             </view>
         </view>
 
-        <!-- ===== 打卡日历 展开/收起 ===== -->
-        <view class="dz-cal-toggle" @click="showCalendar = !showCalendar">
-            <text class="dz-cal-toggle-icon">📅</text>
-            <text class="dz-cal-toggle-label">{{ showCalendar ? '收起日历' : '查看打卡日历' }}</text>
-            <text class="dz-cal-toggle-arrow" :class="{ open: showCalendar }">▼</text>
-        </view>
-
-        <!-- ===== 日历视图（独立组件） ===== -->
-        <CheckinCalendar v-if="showCalendar" />
-
         <!-- ===== 奖励弹窗（共享组件） ===== -->
         <RewardModal
             v-if="showRewardModal"
@@ -97,9 +87,9 @@ import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
 import { installDevTools } from "@/utils/dev-mock";
 import { tryRequestDailyReminderOnCheckin } from "@/utils/subscribe-message";
+import { SCENE_COLORS, DEFAULT_SCENE_COLOR } from "@/data/scene-colors";
 import ResultSection from "@/components/result-section.vue";
 import AnswerCard from "@/components/answer-card.vue";
-import CheckinCalendar from "@/components/checkin-calendar.vue";
 import RewardModal from "@/components/reward-modal.vue";
 
 const { trackPageView, trackDailyAnswer, trackShare } = useAnalytics();
@@ -136,7 +126,9 @@ const streak = ref(0);
 const currentStreak = ref(0);
 const showRewardModal = ref(false);
 const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
-const showCalendar = ref(false);
+
+// 页面背景：随当天题目的场景变色（斜纹水印见样式）
+const containerStyle = ref("background-color:#f9f8f6;");
 
 const dateLabel = computed(() => {
     const d = new Date();
@@ -199,6 +191,9 @@ function dismissReward() {
 onMounted(() => {
     const q = getDailyQuestion();
     currentQuestion.value = q;
+    // 背景色随当天场景（入场 0.6s 平滑过渡）
+    const sc = SCENE_COLORS[q.sceneId] ?? DEFAULT_SCENE_COLOR;
+    containerStyle.value = `background-color:${sc.base};`;
     streak.value = getStreak();
     currentStreak.value = getStreak();
     trackPageView("daily");
@@ -316,6 +311,15 @@ page {
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
     position: relative;
+    /* 斜纹水印：2.5% 透明度暗纹，复刻印刷纹理 */
+    background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(26, 26, 26, 0.025) 0,
+        rgba(26, 26, 26, 0.025) 10rpx,
+        transparent 10rpx,
+        transparent 20rpx
+    );
+    transition: background-color 0.6s ease;
 }
 
 /* 顶部 */
@@ -435,29 +439,4 @@ page {
     from { opacity: 0; transform: translateY(16rpx); }
     to { opacity: 1; transform: translateY(0); }
 }
-
-/* ===== 打卡日历切换按钮 ===== */
-.dz-cal-toggle {
-    display: flex;
-    align-items: center;
-    gap: 12rpx;
-    padding: 24rpx 8rpx;
-    margin-top: 20rpx;
-    border-top: 2rpx solid #e8e6e2;
-    cursor: pointer;
-}
-.dz-cal-toggle-icon { font-size: 28rpx; }
-.dz-cal-toggle-label {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #666;
-    letter-spacing: 2rpx;
-    flex: 1;
-}
-.dz-cal-toggle-arrow {
-    font-size: 20rpx;
-    color: #bbb;
-    transition: transform 0.25s ease;
-}
-.dz-cal-toggle-arrow.open { transform: rotate(180deg); }
 </style>
