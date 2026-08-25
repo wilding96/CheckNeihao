@@ -42,14 +42,14 @@ const UNLOCKS: UnlockItem[] = [
   {
     key: "mix-mode",
     name: "混题模式",
-    description: "解锁综合命题混合出题",
+    description: "五个场景的内耗雨露均沾，一次测个够",
     icon: "MIX",
     unlockedAt: 14,
   },
   {
     key: "badge-master",
     name: "内耗大师",
-    description: "解锁大师勋章，分享结果时携带荣誉标识",
+    description: "你已经把内耗坚持成了一种荣誉，值得一枚勋章",
     icon: "⚡",
     unlockedAt: 30,
   },

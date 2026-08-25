@@ -38,11 +38,19 @@ export interface Question {
   tpl?: QuestionTpl;
 }
 
-export interface SceneVerdicts {
-  high: string;
-  mid: string;
-  low: string;
+/** 人格（内耗人格化结果，结果页 + 分享海报的单一数据源） */
+export interface Persona {
+  /** 人格名（可传播的 meme 标签，如「替空气加班侠」） */
+  name: string;
+  /** 毒舌判词（一句话） */
+  title: string;
+  /** 今日处方（具体、可执行、带玩笑） */
+  prescription: string;
 }
+
+export type PersonaBand = "high" | "mid" | "low";
+
+export type ScenePersonas = Record<PersonaBand, Persona>;
 
 export interface Scene {
   id: SceneId;
@@ -51,16 +59,15 @@ export interface Scene {
   name: string;
   tagline: string;
   questions: Question[];
-  verdicts: SceneVerdicts;
-  healing: string;
+  personas: ScenePersonas;
 }
 
 const SCENE_NAME: Record<SceneId, { short: string; name: string }> = {
   work: { short: "职场", name: "职场全责大师" },
-  study: { short: "学习", name: "学习焦虑粉碎机" },
+  study: { short: "学习", name: "上进心粉碎机" },
   family: { short: "家庭", name: "面子税征收处" },
   life: { short: "生活", name: "我的一地鸡毛" },
-  love: { short: "恋爱", name: "恋爱脑退散中心" },
+  love: { short: "恋爱", name: "恋爱脑退退退" },
 };
 
 const opt = (
@@ -916,6 +923,41 @@ const dailyOnlyQuestions: Question[] = [
       opt("C", "直接说「下次我们一起挑」。礼物是心意，审美可以磨合。", 8, "把礼物还给人情，把审美还给共同决策。"),
     ],
   ),
+
+  // ── 话题限定题（毕业季 / 双十一 / 租房）──
+  q(
+    "study-graduation-season",
+    "study",
+    "毕业季，室友都拿到 offer 了，你还没想好去哪个城市。什么感受？",
+    "拿别人的去向当自己的考卷",
+    [
+      opt("A", "翻遍招聘软件算「我是不是最慢的」，越算越慌，论文也写不进去。", 30, "别人的 offer 是他们的进度条，不是你的倒计时。"),
+      opt("B", "有点慌，但告诉自己「没定 ≠ 落后」。关掉朋友圈接着改简历。", 14, "方向未定不代表落后，你只是还没到站。"),
+      opt("C", "该投投、该改改。去哪是下一步的事，先把眼前这一版改完。", 8, "把「想不清楚」拆成「今天改一页」，焦虑小一半。"),
+    ],
+  ),
+  q(
+    "life-double-eleven",
+    "life",
+    "双十一购物车塞满，凑单凑到凌晨两点。你真的需要这么多吗？",
+    "凑单凑出深夜经济账",
+    [
+      opt("A", "为凑满减越加越多，付款后开始算「值不值」，越算越睡不着。", 25, "你买的是满减，不是需要。凌晨两点在给算法打工。"),
+      opt("B", "删到只剩真正要的几样再付款。省下的时间是白赚的。", 14, "砍单比凑单高级：你赢回了时间。"),
+      opt("C", "该买的买，凑不动的凑。不缺那点满减，缺的是睡眠。", 8, "为几十块满减熬夜，得不偿失。"),
+    ],
+  ),
+  q(
+    "life-rent-housing",
+    "life",
+    "刷到「同龄人已经买房了」，你看了眼自己的房租转账记录。然后？",
+    "把别人的房本当自己的账单",
+    [
+      opt("A", "算首付、算月供、算自己还要存多少年——越算越觉得自己完了。", 30, "你拿别人的资产做自己的减分题。"),
+      opt("B", "有点酸，但告诉自己「各有节奏」。关掉软件继续生活。", 14, "比较很自然，但别让一条推送定义你。"),
+      opt("C", "划走。房子是资产，但今晚的觉是刚需。", 8, "别人的房本不参与你的作息评分。"),
+    ],
+  ),
 ];
 
 const SCENE_META: Omit<Scene, "questions">[] = [
@@ -925,25 +967,47 @@ const SCENE_META: Omit<Scene, "questions">[] = [
     eyebrow: "WORK // 职场",
     name: "职场全责大师",
     tagline: "把不该你操的心收回来",
-    verdicts: {
-      high: "「替空气加班」脑子下班还在开会。",
-      mid: "「间歇性脑补」多数清醒，偶尔自动加戏。",
-      low: "「下班即离线」不做免费脑力劳动。",
+    personas: {
+      high: {
+        name: "替空气加班侠",
+        title: "下班了，你的脑子还在工位上开会，且没人给你结算加班费。",
+        prescription: "从今晚起，下班后手机静音 1 小时。公司没买你的 7×24 在线。",
+      },
+      mid: {
+        name: "间歇性脑补员",
+        title: "多数时候清醒，偶尔自动替别人把方案想完。",
+        prescription: "下次忍不住脑补前先问一句：这事归我管吗？不归就关掉。",
+      },
+      low: {
+        name: "下班即离线",
+        title: "你不替任何人做免费脑力劳动，工位抽屉已锁。",
+        prescription: "保持住。准时下班不是摸鱼，是合同条款。",
+      },
     },
-    healing: "从明天起：下班后不回非紧急工作消息。nn合同没写「7×24在线客服」。nn这是休息权，不是摸鱼。",
   },
   {
     id: "study",
     short: "学习",
     eyebrow: "STUDY // 学习",
-    name: "学习焦虑粉碎机",
+    name: "上进心粉碎机",
     tagline: "你的节奏不用跟任何人比",
-    verdicts: {
-      high: "「学不动了」别人的进度是你给自己出的考卷。",
-      mid: "「间歇性比较」酸完还能拉回自己。",
-      low: "「比较系统已卸载」学自己的，不看别人。",
+    personas: {
+      high: {
+        name: "备考仓鼠",
+        title: "收藏即学过，买书即考过——资料库里全是没结账的焦虑。",
+        prescription: "今晚只做一件事：把最核心那章读三页，读完就睡。",
+      },
+      mid: {
+        name: "间歇性比较",
+        title: "酸完还能把自己拉回来，已经赢了一半。",
+        prescription: "把朋友圈红点关三天。别人的进度条不参与你的评分。",
+      },
+      low: {
+        name: "比较系统已卸载",
+        title: "学自己的，不看别人，赛道本来就不一样。",
+        prescription: "跟三个月前的自己比一下，你会发现已经走了很远。",
+      },
     },
-    healing: "把朋友圈红点关掉。nn别人的进度不等于你的考核。nn按自己的节奏学，不用对齐任何人。",
   },
   {
     id: "family",
@@ -951,12 +1015,23 @@ const SCENE_META: Omit<Scene, "questions">[] = [
     eyebrow: "FAMILY // 家庭",
     name: "面子税征收处",
     tagline: "道德绑架退散",
-    verdicts: {
-      high: "「边界未上锁」谁都能推门进来。",
-      mid: "「面子税间歇缴纳」偶尔心软，但税率在降。",
-      low: "「防火墙正常」不伤人也能护住自己。",
+    personas: {
+      high: {
+        name: "面子税纳税人",
+        title: "一条链接、一句阴阳，你都照单全收，还贴利息。",
+        prescription: "下次被@，回个表情包就放下。转发是TA的，情绪是你自己的。",
+      },
+      mid: {
+        name: "间歇性心软",
+        title: "偶尔还是接招，但税率已经在降了。",
+        prescription: "不拒绝＝默认可踩。下次先说「这次不太方便」，不解释。",
+      },
+      low: {
+        name: "防火墙正常",
+        title: "不伤人也能完整保护自己，边界是扇会开关的门。",
+        prescription: "保持。别人的情绪是TA的行李，你不用拎。",
+      },
     },
-    healing: "下次被道德绑架：不接招。nn不回怼、不解释、不自证。nn你的情绪是限量版。",
   },
   {
     id: "life",
@@ -964,25 +1039,47 @@ const SCENE_META: Omit<Scene, "questions">[] = [
     eyebrow: "LIFE // 生活",
     name: "我的一地鸡毛",
     tagline: "活着，还行",
-    verdicts: {
-      high: "「灾难预演成瘾」火还没烧，你先演练三遍。",
-      mid: "「快乐打折」允许开心，但总想扣点分。",
-      low: "「边角料也能快乐」从碎屑里也能捡到糖。",
+    personas: {
+      high: {
+        name: "灾难片编剧",
+        title: "火还没烧起来，你已经在脑内演练三遍逃生了。",
+        prescription: "今晚做三件「确定的小事」：擦桌子、叠衣服、喝口水。把控制权拿回来一点。",
+      },
+      mid: {
+        name: "快乐打折会员",
+        title: "允许自己高兴，然后马上觉得不好意思——开心不需要资格证。",
+        prescription: "允许自己为小事高兴：调通一个 bug、听完一首歌，都算数。",
+      },
+      low: {
+        name: "边角料快乐终身会员",
+        title: "你能从生活碎屑里捡出糖来，不挑食的人饿不死。",
+        prescription: "继续。周日就是用来浪费的，那叫充电。",
+      },
     },
-    healing: "从今天起，允许自己为小事高兴。nn调通一个bug、叠好三件衣服、在黑暗里听完一首歌——nn快乐不需要评级。你觉得成立，就成立。",
   },
   {
     id: "love",
     short: "恋爱",
     eyebrow: "LOVE // 恋爱",
-    name: "恋爱脑退散中心",
+    name: "恋爱脑退退退",
     tagline: "安全感别押在回复速度上",
-    verdicts: {
-      high: "「恋爱脑满功率」一个句号都能读出800字。",
-      mid: "「间歇性侦察」大多清醒，偶尔开前任对比。",
-      low: "「情绪边界上锁」不回=在忙，不等于不爱。",
+    personas: {
+      high: {
+        name: "已读不回刑侦队长",
+        title: "对方一个句号，你能读出八百字潜台词，还自带三套结局。",
+        prescription: "TA 不回，先把手机翻过去。TA 大概率只是在洗头。",
+      },
+      mid: {
+        name: "间歇性侦察兵",
+        title: "大多时候清醒，偶尔自动开启前任对比模式。",
+        prescription: "想翻前任账号前，先问自己：电影都下映了，还续什么费。",
+      },
+      low: {
+        name: "情绪边界已上锁",
+        title: "不回＝在忙，不等于不爱。安全感你自己握得稳稳的。",
+        prescription: "保持。你的安全感不寄存在 TA 的回复速度上。",
+      },
     },
-    healing: "下次TA不回，先把手机翻过去。nn别把沉默翻译成「不爱了」。nnTA可能只是在洗头。nn你值得不必监控信号的关系。",
   },
 ];
 
@@ -992,3 +1089,41 @@ export const scenes: Scene[] = SCENE_META.map((meta) => ({
 }));
 
 export const dailyPool: Question[] = [...sceneQuestions, ...dailyOnlyQuestions];
+
+// ================================================================
+// 人格（Persona）—— 结果页人格化 + 分享海报的单一数据源
+// ================================================================
+
+/** MIX 混题模式人格（无独立场景，独立一份） */
+export const MIX_PERSONAS: ScenePersonas = {
+  high: {
+    name: "全场景内耗选手",
+    title: "工作学习家庭恋爱，你雨露均沾地焦虑。",
+    prescription: "今天先放过自己：把「必须搞定」改成「先动一下」。",
+  },
+  mid: {
+    name: "选择性内耗",
+    title: "大多数时候清醒，偶尔自动加戏。",
+    prescription: "察觉到「我又在加戏」的那一刻，喊卡还来得及。",
+  },
+  low: {
+    name: "情绪防火墙全开",
+    title: "哪个场景都烧不进你。",
+    prescription: "保持。你已经摸到了成年人最舒服的生存状态。",
+  },
+};
+
+/** 按场景 + 档位取人格 */
+export function getPersonaByBand(sceneId: string, band: PersonaBand): Persona {
+  const p =
+    sceneId === "mix"
+      ? MIX_PERSONAS
+      : scenes.find((s) => s.id === sceneId)?.personas;
+  return p?.[band] ?? MIX_PERSONAS[band];
+}
+
+/** 按场景 + 分数（0–100 百分比）取人格 */
+export function getPersona(sceneId: string, score: number): Persona {
+  const band: PersonaBand = score >= 70 ? "high" : score >= 40 ? "mid" : "low";
+  return getPersonaByBand(sceneId, band);
+}

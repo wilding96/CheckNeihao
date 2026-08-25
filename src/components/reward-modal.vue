@@ -16,7 +16,7 @@
                 <text class="reward-streak-num">{{ streak }}</text>
                 <text class="reward-streak-unit">天</text>
             </view>
-            <text class="reward-streak-label">连续打卡</text>
+            <text class="reward-streak-label">精神内耗已连续打卡</text>
 
             <!-- 日期标注 -->
             <text class="reward-date">{{ dateLabel }}</text>

@@ -81,11 +81,11 @@ export function getWeeklyReport(now: Date = new Date()): WeeklyReport | null {
 
   let summary: string;
   if (avgScore >= 20) {
-    summary = "本周你的大脑在无偿加班。下周试试把「关我什么事」设为签名。";
+    summary = "本周你的大脑替空气无偿加班。建议下周把「关我什么事」设为聊天签名。";
   } else if (avgScore >= 12) {
     summary = "间歇性内耗选手，刹车踩得还行。下周继续给自己减税。";
   } else {
-    summary = "本周内耗余额充足，请保持这个能耗水平。";
+    summary = "本周内耗余额很充足，请保持这个低能耗水平。";
   }
   if (collected < 7) {
     summary += `（已收集 ${collected}/7 天，明天继续攒数据）`;

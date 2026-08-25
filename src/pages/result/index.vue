@@ -1,6 +1,14 @@
 <template>
     <view class="gq-container">
         <view class="result-area animate-fade">
+            <!-- 好友 PK 对比（被挑战方测完后显示） -->
+            <PkCompareCard
+                v-if="pkChallenge"
+                :my-score="sceneScore"
+                :their-score="pkChallenge.score"
+                :scene-name="pkChallenge.sceneName"
+            />
+
             <ResultSection
                 header-label="检测结果"
                 header-right="// 仅供参考 · 别太当真"
@@ -10,8 +18,9 @@
                 :score-label="scoreLabel"
                 :is-scored="hasPickedAnyA"
                 :verdict-title="verdictTitle"
-                :verdict-desc="verdictDesc"
                 :personal-diagnosis="personalDiagnosis"
+                :persona-name="persona.name"
+                :persona-prescription="persona.prescription"
                 :show-share-bar="true"
             >
                 <template #before-verdict>
@@ -34,10 +43,11 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
-import { scenes as sceneList } from "@/data/questions";
+import { scenes as sceneList, getPersona, type Persona } from "@/data/questions";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import ResultSection from "@/components/result-section.vue";
+import PkCompareCard from "@/components/pk-compare-card.vue";
 
 const { trackPageView, trackShare } = useAnalytics();
 const { has: hasUnlock } = useUnlocks();
@@ -49,8 +59,7 @@ interface Scene {
     name: string;
     tagline: string;
     questions: any[];
-    verdicts: { high: string; mid: string; low: string };
-    healing: string;
+    personas?: { high: Persona; mid: Persona; low: Persona };
 }
 
 // ===== 状态 =====
@@ -60,6 +69,7 @@ const answerHistory = ref<number[]>([]);
 const questionIds = ref<string[]>([]);
 const shareScore = ref(0);
 const savedQuestionCount = ref(0);
+const pkChallenge = ref<{ sceneName: string; score: number } | null>(null);
 
 // 读取数据
 onLoad(() => {
@@ -87,11 +97,27 @@ onLoad(() => {
     if (qLen > 0 && totalScore.value > 0) {
         shareScore.value = Math.round((totalScore.value / (qLen * 30)) * 100);
     }
+
+    // 读取好友 PK 挑战（仅当挑战场景与本次结果场景一致时显示对比）
+    try {
+        const raw = uni.getStorageSync("pk_challenge");
+        if (raw) {
+            const chal = JSON.parse(raw);
+            if (chal && chal.sceneId === activeSceneId.value) {
+                pkChallenge.value = {
+                    sceneName: chal.sceneName || "精神内耗",
+                    score: Number(chal.score) || 0,
+                };
+            }
+            uni.removeStorageSync("pk_challenge");
+        }
+    } catch { /* 静默 */ }
+
     trackPageView("result");
 });
 
 // ===== 计算属性 =====
-// MIX 模式没有独立场景配置，用合成场景兜底判词与名称
+// MIX 模式没有独立场景配置，用合成场景兜底判词与名称（人格走 getPersona("mix", ...)）
 const MIX_SCENE: Scene = {
     id: "mix",
     short: "混题",
@@ -99,12 +125,6 @@ const MIX_SCENE: Scene = {
     name: "混合命题抽查",
     tagline: "五个场景随机抽查",
     questions: [],
-    verdicts: {
-        high: "「全场景内耗选手」工作学习家庭恋爱，你雨露均沾地焦虑。",
-        mid: "「选择性内耗」大多数时候清醒，偶尔自动加戏。",
-        low: "「情绪防火墙全开」哪个场景都烧不进你。",
-    },
-    healing: "",
 };
 
 const activeScene = computed(() => {
@@ -135,13 +155,11 @@ const scoreLabel = computed(() => {
     return "内耗 · 高";
 });
 
-const shareSceneName = computed(() => activeScene.value?.name ?? "精神内耗");
-
 onShareAppMessage(() => {
     trackShare("result");
     const badge = isMasterBadgeUnlocked.value ? ' ⚡' : '';
     return {
-        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%${badge}`,
+        title: `我测出来是「${persona.value.name}」内耗 ${shareScore.value}%${badge}——你是什么？`,
         path: `/pages/home/index?shareResult=1&sceneId=${activeSceneId.value}&score=${shareScore.value}`,
     };
 });
@@ -150,29 +168,18 @@ onShareTimeline(() => {
     trackShare("result");
     const badge = isMasterBadgeUnlocked.value ? ' ⚡' : '';
     return {
-        title: `${shareSceneName.value} · 我的内耗检测结果：${shareScore.value}%${badge}`,
+        title: `我测出来是「${persona.value.name}」内耗 ${shareScore.value}%${badge}——你是什么？`,
     };
 });
 
 const hasPickedAnyA = computed(() => totalScore.value > 0);
 
-const verdictTitle = computed(() => {
-    const s = sceneScore.value;
-    const v = activeScene.value?.verdicts;
-    if (!v) return "「检测完成」";
-    if (s >= 70) return v.high;
-    if (s >= 40) return v.mid;
-    return v.low;
-});
+// ═══ 人格化结果（单一数据源：questions.ts 的 personas） ═══
+const persona = computed(() =>
+    getPersona(activeSceneId.value, sceneScore.value),
+);
 
-const verdictDesc = computed(() => {
-    const s = sceneScore.value;
-    if (s >= 70)
-        return "你的大脑在免费替所有人跑马拉松。良心闹钟震到整栋楼都听得见了。建议立即关机——停止免费赠送你的注意力和脑力，把精力还给唯一值得的人：你自己。";
-    if (s >= 40)
-        return '间歇性替全人类操心，偶尔也能对自己说"关我什么事"。就差最后一步——彻底卸载那个名叫"不好意思拒绝"的出厂预装软件。方向是对的。';
-    return "你已经摸到了成年人最舒适的生存状态——不替别人动脑子，只做自己该做的，下班心无挂碍。不要觉得这是不上进。这叫活得明白。";
-});
+const verdictTitle = computed(() => persona.value.title);
 
 const personalDiagnosis = computed(() => {
     const history = answerHistory.value;

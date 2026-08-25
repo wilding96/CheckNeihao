@@ -3,6 +3,12 @@
         <!-- 噪点颗粒层 -->
         <view class="poster-noise"></view>
 
+        <!-- 裁切标记（印刷四角） -->
+        <view class="poster-trim poster-trim-tl"></view>
+        <view class="poster-trim poster-trim-tr"></view>
+        <view class="poster-trim poster-trim-bl"></view>
+        <view class="poster-trim poster-trim-br"></view>
+
         <!-- 彩纸层 -->
         <view class="confetti-layer">
             <text
@@ -35,8 +41,15 @@
             </view>
         </view>
 
+        <!-- 诊断书抬头（人格化） -->
+        <view v-if="personaName" class="poster-head">
+            <text class="poster-head-kicker">NEI HAO · 内耗诊断书</text>
+            <text class="poster-head-stamp">已确诊 · 「{{ personaName }}」</text>
+        </view>
+
         <!-- 治愈主文 -->
-        <text class="poster-text">{{ message }}</text>
+        <text v-if="personaPrescription" class="poster-rx-label">今日处方</text>
+        <text class="poster-text">{{ displayMessage }}</text>
 
         <!-- 底部：二维码(左下) + 截屏保存(下方) -->
         <view class="poster-footer">
@@ -62,9 +75,14 @@ import qrSrc from "@/static/erweima.jpg";
 
 const props = defineProps<{
     message: string;
+    personaName?: string;
+    personaPrescription?: string;
     confettiTheme?: string;
     forceShiny?: boolean;
 }>();
+
+// 海报主文：有人格处方时用处方（诊断书），否则回落到随机治愈语
+const displayMessage = computed(() => props.personaPrescription || props.message);
 
 const { svg, randomize, isShiny, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
 
@@ -160,6 +178,20 @@ const confettiParticles = computed(() => {
     background-size: 120px 120px;
     mix-blend-mode: multiply;
 }
+
+/* ── 裁切标记（印刷四角） ── */
+.poster-trim {
+    position: absolute;
+    width: 24rpx;
+    height: 24rpx;
+    pointer-events: none;
+    z-index: 6;
+}
+.poster-trim-tl { top: 8rpx; left: 8rpx; border-top: 3rpx solid #1a1a1a; border-left: 3rpx solid #1a1a1a; }
+.poster-trim-tr { top: 8rpx; right: 8rpx; border-top: 3rpx solid #1a1a1a; border-right: 3rpx solid #1a1a1a; }
+.poster-trim-bl { bottom: 8rpx; left: 8rpx; border-bottom: 3rpx solid #1a1a1a; border-left: 3rpx solid #1a1a1a; }
+.poster-trim-br { bottom: 8rpx; right: 8rpx; border-bottom: 3rpx solid #1a1a1a; border-right: 3rpx solid #1a1a1a; }
+
 @keyframes posterIn {
     from {
         opacity: 0;
@@ -191,6 +223,43 @@ const confettiParticles = computed(() => {
 .poster-cat-img {
     width: 100%;
     height: 100%;
+}
+
+/* ── 诊断书抬头（人格化） ── */
+.poster-head {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 20rpx;
+    padding-bottom: 16rpx;
+    border-bottom: 2rpx solid #1a1a1a;
+    display: flex;
+    flex-direction: column;
+    gap: 6rpx;
+    padding-right: 180rpx;
+}
+.poster-head-kicker {
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 3rpx;
+    color: #888;
+}
+.poster-head-stamp {
+    font-size: 32rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #cc4b37;
+}
+
+/* ── 今日处方标签 ── */
+.poster-rx-label {
+    font-size: 18rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #cc4b37;
+    display: block;
+    margin-bottom: 6rpx;
+    position: relative;
+    z-index: 2;
 }
 
 /* ── 主文案 ── */

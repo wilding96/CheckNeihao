@@ -5,7 +5,7 @@
             <view class="dz-top-bar">
                 <text class="dz-back" @click="backToHome">← 返回</text>
                 <text class="dz-date">{{ dateLabel }}</text>
-                <text class="dz-streak" v-if="streak > 1">已连续 {{ streak }} 天</text>
+                <text class="dz-streak" v-if="streak > 1">内耗已连续打卡 {{ streak }} 天</text>
             </view>
 
             <!-- 题目区（共享答题交互组件） -->
@@ -37,13 +37,14 @@
                     :score-label="scoreLabel"
                     :is-scored="todayScore > 0"
                     :verdict-title="dailyVerdict"
-                    :verdict-desc="verdictDesc"
                     :personal-diagnosis="optionalDiagnosis"
+                    :persona-name="dailyPersona.name"
+                    :persona-prescription="dailyPersona.prescription"
                     :is-daily="true"
                 >
                     <template #footer>
                         <view v-if="streak > 0" class="rs-streak-bar">
-                            <text class="rs-streak-text">已连续检测 {{ streak }} 天</text>
+                            <text class="rs-streak-text">精神内耗已连续打卡 {{ streak }} 天</text>
                         </view>
                         <view class="rs-footer">
                             <view class="rs-btn rs-btn-back" @click="backToHome">← 返回首页</view>
@@ -74,7 +75,6 @@ import { ref, computed, onMounted } from "vue";
 import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getDailyQuestion,
-    getDailyVerdict,
     getStreak,
     submitDailyRecord,
     hasAnsweredToday,
@@ -82,6 +82,7 @@ import {
     type GeneratedOption,
     type GeneratedQuestion,
 } from "@/composables/use-question-generator";
+import { getPersonaByBand } from "@/data/questions";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
@@ -135,18 +136,13 @@ const dateLabel = computed(() => {
     return `${d.getMonth() + 1}月${d.getDate()}日`;
 });
 
-const dailyVerdict = computed(() => {
-    if (!currentQuestion.value || selectedOptionIndex.value === null) return "";
-    return getDailyVerdict(currentQuestion.value, selectedOptionIndex.value);
+// ═══ 人格化结果（与结果页共用同一数据源） ═══
+const dailyPersona = computed(() => {
+    const band = todayScore.value >= 25 ? "high" : todayScore.value >= 12 ? "mid" : "low";
+    return getPersonaByBand(currentQuestion.value?.sceneId ?? "life", band);
 });
 
-const verdictDesc = computed(() => {
-    const idx = selectedOptionIndex.value;
-    if (idx === 0) return "今天的你选择了最高内耗路径。没关系——察觉本身就是第一步。";
-    if (idx === 1) return "今天的你在纠结和释然之间踩了一脚刹车。还不错，继续磨。";
-    if (idx === 2) return "今天的你边界清晰、心态松弛。这就是成年人最好的生存状态。";
-    return "今天的题目没框住你。没被定义，也是一种答案。";
-});
+const dailyVerdict = computed(() => dailyPersona.value.title);
 
 const scoreMoodClass = computed(() => {
     const s = todayScore.value;
@@ -278,7 +274,7 @@ onShareAppMessage(() => {
     trackShare("daily");
     const sharePct = Math.round((todayScore.value / 30) * 100);
     return {
-        title: `今天的内耗检测：${todayScore.value}分 · ${dailyVerdict.value}`,
+        title: `我今天的检测：「${dailyPersona.value.name}」· ${todayScore.value}分——你测过今天的题了吗？`,
         path: `/pages/home/index?shareResult=1&sceneId=${currentQuestion.value?.sceneId ?? ""}&score=${sharePct}`,
     };
 });
@@ -286,7 +282,7 @@ onShareAppMessage(() => {
 onShareTimeline(() => {
     trackShare("daily");
     return {
-        title: `今天的内耗检测：${todayScore.value}分 · ${dailyVerdict.value}`,
+        title: `我今天的检测：「${dailyPersona.value.name}」· ${todayScore.value}分——你测过今天的题了吗？`,
     };
 });
 </script>

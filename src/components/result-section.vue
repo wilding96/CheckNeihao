@@ -31,9 +31,18 @@
             :class="clearingPhase === 'shattering' ? 'rs-verdict-dissolve' : ''"
             :style="verdictStyle"
         >
+            <view v-if="personaName" class="rs-persona">
+                <text class="rs-persona-stamp">已确诊 · 内耗人格</text>
+                <text class="rs-persona-name">「{{ personaName }}」</text>
+            </view>
+            <text class="rs-verdict-annot">主编批注</text>
             <text class="rs-verdict-title">{{ verdictTitle }}</text>
             <text v-if="personalDiagnosis" class="rs-verdict-diagnosis">{{ personalDiagnosis }}</text>
-            <text class="rs-verdict-text">{{ verdictDesc }}</text>
+            <view v-if="personaPrescription" class="rs-prescription">
+                <text class="rs-prescription-label">今日处方</text>
+                <text class="rs-prescription-text">{{ personaPrescription }}</text>
+            </view>
+            <text v-if="verdictDesc" class="rs-verdict-text">{{ verdictDesc }}</text>
         </view>
 
         <!-- 释放按钮（闪电双主题） -->
@@ -75,6 +84,8 @@
         <view v-if="clearingPhase === 'healing' && combo" class="rs-healing">
             <ReleasePoster
                 :message="combo.msg"
+                :persona-name="personaName"
+                :persona-prescription="personaPrescription"
                 :confetti-theme="combo.theme.id"
                 :force-shiny="isCatSpecialUnlocked"
             />
@@ -90,6 +101,8 @@
             <view v-if="combo" class="rs-healing rs-healing-zero">
                 <ReleasePoster
                     :message="combo.msg"
+                    :persona-name="personaName"
+                    :persona-prescription="personaPrescription"
                     :confetti-theme="combo.theme.id"
                     :force-shiny="isCatSpecialUnlocked"
                 />
@@ -118,14 +131,19 @@ const props = withDefaults(defineProps<{
     scoreLabel: string;
     isScored: boolean;
     verdictTitle: string;
-    verdictDesc: string;
+    verdictDesc?: string;
     personalDiagnosis?: string;
+    personaName?: string;
+    personaPrescription?: string;
     showShareBar?: boolean;
     /** 是否用于每日一题页（影响释放器分数映射与判词卡片间距） */
     isDaily?: boolean;
 }>(), {
     scoreUnit: "",
     personalDiagnosis: "",
+    verdictDesc: "",
+    personaName: "",
+    personaPrescription: "",
     showShareBar: false,
     isDaily: false,
 });
@@ -394,6 +412,20 @@ onBeforeUnmount(() => {
     );
     animation: feverShake 0.15s ease infinite alternate;
 }
+.rs-score-zone.score-fever::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.05) 0,
+        rgba(255, 255, 255, 0.05) 2rpx,
+        transparent 2rpx,
+        transparent 6rpx
+    );
+}
 .rs-score-zone.score-fever .rs-score-num {
     color: #ff9980;
     text-shadow:
@@ -446,6 +478,15 @@ onBeforeUnmount(() => {
     position: relative;
     overflow: visible;
 }
+.rs-verdict-annot {
+    font-size: 18rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #ff8a70;
+    display: block;
+    margin-bottom: 8rpx;
+    text-align: center;
+}
 .rs-verdict-title {
     font-size: 28rpx;
     font-weight: 700;
@@ -454,6 +495,56 @@ onBeforeUnmount(() => {
     margin-bottom: 20rpx;
     text-align: center;
     letter-spacing: 2rpx;
+}
+
+/* 人格名片（内耗人格化标题） */
+.rs-persona {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 28rpx;
+}
+.rs-persona-stamp {
+    font-size: 18rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #ff8a70;
+    border: 2rpx solid #ff8a70;
+    padding: 4rpx 18rpx;
+    margin-bottom: 18rpx;
+    transform: rotate(-2deg);
+}
+.rs-persona-name {
+    font-size: 46rpx;
+    font-weight: 900;
+    color: #f9f8f6;
+    letter-spacing: 4rpx;
+    line-height: 1.2;
+    text-align: center;
+}
+
+/* 今日处方 */
+.rs-prescription {
+    margin-top: 8rpx;
+    margin-bottom: 24rpx;
+    border-left: 4rpx solid #cc4b37;
+    background: rgba(204, 75, 55, 0.1);
+    padding: 20rpx 24rpx;
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+}
+.rs-prescription-label {
+    font-size: 18rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #ff8a70;
+}
+.rs-prescription-text {
+    font-size: 24rpx;
+    line-height: 1.8;
+    color: #f0ece4;
+    font-weight: 500;
 }
 .rs-verdict-diagnosis {
     font-size: 24rpx;

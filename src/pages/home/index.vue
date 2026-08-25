@@ -1,12 +1,13 @@
 <template>
     <view class="gq-container">
-        <!-- ===== 品牌头 ===== -->
-        <view class="gq-header">
-            <view class="brand-box">
-                <text class="brand-title">NEI HAO</text>
-                <text class="brand-sub">内耗检测器 // 赛博解压工具</text>
+        <!-- ===== 报头（内耗日报） ===== -->
+        <view class="gq-masthead">
+            <view class="masthead-top">
+                <text class="masthead-vol">VOL.{{ issueNo }} · 内耗日报</text>
+                <text class="masthead-date">{{ dateLabel }}</text>
             </view>
-            <view class="tag-badge">纯属娱乐</view>
+            <text class="masthead-title">NEI HAO</text>
+            <view class="masthead-rule"></view>
         </view>
 
         <!-- ===== 首次访问引导浮层 ===== -->
@@ -58,10 +59,6 @@
         <!-- ========== 首页 ========== -->
         <view class="home-area animate-fade">
             <view class="hero-block">
-                <view class="hero-eyebrow">
-                    <text class="hero-dot"></text>
-                    <text>纯娱乐 · 赛博自检</text>
-                </view>
                 <view class="hero-duo">
                     <view class="hero-duo-lines">
                         <text class="hero-line1">{{ heroLine1 }}</text>
@@ -91,55 +88,62 @@
                 <view v-if="!hasAnswered" class="daily-reddot">
                     <view class="daily-reddot-inner"></view>
                 </view>
-                <view class="daily-row-left">
-                    <text class="daily-row-label">每日一题</text>
-                    <text class="daily-row-sub">{{ hasAnswered ? '今日已测 ✓' : '今天也没放过自己' }}</text>
-                </view>
-                <view class="daily-row-tools">
-                    <view class="daily-row-icon" @click.stop="goCalendar">
-                        <text class="daily-row-icon-char">📅</text>
-                        <text class="daily-row-icon-label">日历</text>
+                <view class="daily-row-inner">
+                    <view class="daily-row-left">
+                        <text class="daily-row-label">每日一题</text>
+                        <text class="daily-row-sub">{{ hasAnswered ? '今日已测 ✓' : '今天也没放过自己' }}</text>
                     </view>
-                    <view class="daily-row-icon" @click.stop="onWeeklyClick">
-                        <text class="daily-row-icon-char">{{ weeklyUnlocked ? '📊' : '🔒' }}</text>
-                        <text class="daily-row-icon-label">
-                            周报<text v-if="!weeklyUnlocked" class="daily-row-icon-badge">{{ totalChecked }}/7</text>
-                        </text>
+                    <view class="daily-row-tools">
+                        <view class="daily-row-icon" @click.stop="goCalendar">
+                            <text class="daily-row-icon-char">📅</text>
+                            <text class="daily-row-icon-label">日历</text>
+                        </view>
+                        <view class="daily-row-icon" @click.stop="onWeeklyClick">
+                            <text class="daily-row-icon-char">{{ weeklyUnlocked ? '📊' : '🔒' }}</text>
+                            <text class="daily-row-icon-label">
+                                周报<text v-if="!weeklyUnlocked" class="daily-row-icon-badge">{{ totalChecked }}/7</text>
+                            </text>
+                        </view>
                     </view>
+                    <!-- 未答引导：弹跳小手 -->
+                    <text v-if="!hasAnswered" class="daily-hand">👆</text>
                 </view>
-                <!-- 未答引导：弹跳小手 -->
-                <text v-if="!hasAnswered" class="daily-hand">👆</text>
             </view>
 
             <view class="scene-grid">
                 <view
-                    v-for="scene in sceneListShuffled"
-                    :key="scene.id"
-                    class="scene-card"
-                    :class="'scene-card-' + scene.id"
-                    @click="startScene(scene.id)"
+                    v-for="(row, ri) in sceneRows"
+                    :key="ri"
+                    class="scene-row"
                 >
-                    <view class="scene-card-body">
-                        <text class="scene-card-eyebrow">{{
-                            scene.eyebrow
-                        }}</text>
-                        <text class="scene-card-name">{{ scene.name }}</text>
-                        <text class="scene-card-tagline">{{
-                            scene.tagline
-                        }}</text>
+                    <view
+                        v-for="(cell, ci) in row"
+                        :key="cell ? cell.id : 'mix'"
+                        class="scene-card"
+                        :class="
+                            cell
+                                ? 'scene-card-' + cell.id
+                                : isMixUnlocked
+                                    ? 'scene-card-mix'
+                                    : 'scene-card-mix scene-card-mix-locked'
+                        "
+                        @click="cell ? startScene(cell.id) : onMixClick()"
+                    >
+                        <view class="scene-card-inner">
+                            <view class="scene-card-body">
+                                <text class="scene-card-eyebrow">{{
+                                    cell ? cell.eyebrow : "MIX // 混题"
+                                }}</text>
+                                <text class="scene-card-name">{{
+                                    cell ? cell.name : "随机抽查"
+                                }}</text>
+                            </view>
+                            <text class="scene-card-arrow">{{
+                                cell ? "→" : isMixUnlocked ? "→" : "🔒"
+                            }}</text>
+                        </view>
                     </view>
-                    <text class="scene-card-arrow">→</text>
                 </view>
-            </view>
-
-            <view
-                class="random-card"
-                :class="isMixUnlocked ? '' : 'random-card-disabled'"
-                @click="onMixClick"
-            >
-                <view class="random-badge">MIX</view>
-                <text class="random-label">随机抽查 · 综合命题混合出题</text>
-                <text class="random-tag">{{ isMixUnlocked ? 'MIX 模式' : '敬请期待' }}</text>
             </view>
 
             <view class="home-footnote">
@@ -199,6 +203,21 @@ const heroPhrases: { l1: string; l2: string }[] = [
 const heroLine1 = ref("今天又在");
 const heroLine2 = ref("烦什么");
 
+// ===== 报头（内耗日报）=====
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+
+const issueNo = computed(() => {
+    const epoch = Date.UTC(2024, 0, 1);
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.floor((d.getTime() - epoch) / 86400000) + 1;
+});
+
+const dateLabel = computed(() => {
+    const d = new Date();
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · 星期${WEEKDAYS[d.getDay()]}`;
+});
+
 onLoad((query) => {
     const pick = heroPhrases[Math.floor(Math.random() * heroPhrases.length)];
     heroLine1.value = pick.l1;
@@ -206,17 +225,15 @@ onLoad((query) => {
     trackPageView("home");
     handleShareInvite(query);
 });
-// Fisher-Yates 洗牌
-const shuffle = <T>(arr: T[]): T[] => {
-    const a = [...arr];
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-};
 
-const sceneListShuffled = shuffle(sceneList as Scene[]);
+// 场景固定顺序两两成行（一行两个）；末行补 MIX 凑一对
+const sceneRows: (Scene | null)[][] = [];
+for (let i = 0; i < sceneList.length; i += 2) {
+    sceneRows.push(sceneList.slice(i, i + 2));
+}
+if (sceneRows.length > 0 && sceneRows[sceneRows.length - 1].length === 1) {
+    sceneRows[sceneRows.length - 1].push(null); // null = MIX 占位
+}
 
 onShareAppMessage(() => {
     trackShare("home");
@@ -250,7 +267,16 @@ function handleShareInvite(query: any) {
 const acceptPk = () => {
     if (!pkInvite.value) return;
     const id = pkInvite.value.sceneId;
+    const sceneName = pkInvite.value.sceneName;
+    const score = pkInvite.value.score;
     pkInvite.value = null;
+    // 把挑战方分数透传到结果页（结果页测完后出对比海报）
+    try {
+        uni.setStorageSync(
+            "pk_challenge",
+            JSON.stringify({ sceneId: id, sceneName, score }),
+        );
+    } catch { /* 静默 */ }
     if (id === "mix" || (sceneList as Scene[]).some((s) => s.id === id)) {
         startScene(id);
     } else {
@@ -408,37 +434,42 @@ page {
         "Microsoft YaHei", sans-serif;
 }
 
-/* ===== 品牌头 ===== */
-.gq-header {
+/* ===== 报头（内耗日报） ===== */
+.gq-masthead {
+    border-top: 4rpx solid #1a1a1a;
+    padding-top: 16rpx;
+    margin-bottom: 32rpx;
+}
+.masthead-top {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
-    border-bottom: 2rpx solid #1a1a1a;
-    padding-bottom: 20rpx;
-    margin-bottom: 40rpx;
+    align-items: baseline;
+    margin-bottom: 8rpx;
 }
-.brand-title {
-    font-size: 52rpx;
-    font-weight: 900;
-    letter-spacing: 6rpx;
-    line-height: 1;
-}
-.brand-sub {
-    font-size: 20rpx;
-    color: #9a9a9a;
-    font-weight: 500;
-    margin-top: 8rpx;
-    display: block;
-    letter-spacing: 1rpx;
-}
-.tag-badge {
-    color: #1a1a1a;
-    font-size: 20rpx;
+.masthead-vol {
+    font-size: 18rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    flex-shrink: 0;
-    border: 2rpx solid #1a1a1a;
-    padding: 6rpx 16rpx;
+    color: #999;
+}
+.masthead-date {
+    font-size: 18rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    color: #555;
+    text-align: right;
+}
+.masthead-title {
+    font-size: 72rpx;
+    font-weight: 900;
+    letter-spacing: 8rpx;
+    line-height: 1;
+    color: #1a1a1a;
+}
+.masthead-rule {
+    height: 4rpx;
+    background: #1a1a1a;
+    margin-top: 16rpx;
 }
 
 /* ========================================
@@ -452,22 +483,6 @@ page {
 /* Hero 区 */
 .hero-block {
     margin-bottom: 32rpx;
-}
-.hero-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 12rpx;
-    margin-bottom: 24rpx;
-    font-size: 22rpx;
-    color: #999;
-    font-weight: 700;
-    letter-spacing: 3rpx;
-}
-.hero-dot {
-    width: 12rpx;
-    height: 12rpx;
-    background-color: #cc4b37;
-    flex-shrink: 0;
 }
 .hero-duo {
     display: flex;
@@ -564,13 +579,17 @@ page {
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
     padding: 20rpx 24rpx;
     margin-bottom: 16rpx;
+    transform: skewX(-6deg);
+}
+.daily-row-inner {
+    transform: skewX(6deg);
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 16rpx;
 }
 .daily-row:active {
-    transform: translate(2rpx, 2rpx);
+    transform: skewX(-6deg) translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 .daily-row-left {
@@ -681,42 +700,51 @@ page {
 .scene-grid {
     display: flex;
     flex-direction: column;
-    gap: 16rpx;
+    gap: 24rpx;
     margin-bottom: 24rpx;
 }
 
+.scene-row {
+    display: flex;
+    gap: 16rpx;
+}
+
+/* 卡片：平行四边形（斜边带边框），内容反斜保持正立 */
 .scene-card {
     position: relative;
+    flex: 1;
+    min-width: 0;
     border: 2rpx solid #1a1a1a;
-    padding: 28rpx 36rpx;
+    padding: 32rpx 28rpx;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    transform: skewX(-6deg);
+    animation: sceneIn 0.4s ease backwards;
+}
+.scene-card-inner {
+    transform: skewX(6deg);
     display: flex;
     align-items: center;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    /* 错峰入场：backwards 保证延迟期隐藏，动画结束回归常态不影响按压反馈 */
-    animation: fadeIn 0.4s ease backwards;
 }
-.scene-card:nth-child(1) { animation-delay: 0.1s; }
-.scene-card:nth-child(2) { animation-delay: 0.14s; }
-.scene-card:nth-child(3) { animation-delay: 0.18s; }
-.scene-card:nth-child(4) { animation-delay: 0.22s; }
-.scene-card:nth-child(5) { animation-delay: 0.26s; }
+.scene-row:nth-child(1) .scene-card { animation-delay: 0.05s; }
+.scene-row:nth-child(2) .scene-card { animation-delay: 0.13s; }
+.scene-row:nth-child(3) .scene-card { animation-delay: 0.21s; }
+@keyframes sceneIn {
+    from { opacity: 0; transform: skewX(-6deg) translateY(16rpx); }
+    to { opacity: 1; transform: skewX(-6deg) translateY(0); }
+}
 .scene-card:active {
-    transform: translate(2rpx, 2rpx);
+    transform: skewX(-6deg) translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 .scene-card-body {
     flex: 1;
-}
-.scene-card-study .scene-card-body,
-.scene-card-life .scene-card-body {
-    text-align: right;
-    padding-left: 80rpx;
+    min-width: 0;
 }
 .scene-card-eyebrow {
-    font-size: 18rpx;
+    font-size: 16rpx;
     font-weight: 700;
-    opacity: 0.35;
-    letter-spacing: 3rpx;
+    opacity: 0.4;
+    letter-spacing: 2rpx;
     margin-bottom: 8rpx;
     display: block;
 }
@@ -736,26 +764,19 @@ page {
     color: #b4447a;
 }
 .scene-card-name {
-    font-size: 40rpx;
+    font-size: 34rpx;
     font-weight: 900;
     color: #1a1a1a;
     display: block;
     margin-bottom: 6rpx;
     line-height: 1.2;
 }
-.scene-card-tagline {
-    font-size: 22rpx;
-    color: #888;
-    font-weight: 500;
-    line-height: 1.5;
-    display: block;
-}
 .scene-card-arrow {
-    font-size: 40rpx;
+    font-size: 32rpx;
     color: #1a1a1a;
     opacity: 0.35;
     flex-shrink: 0;
-    margin-left: 16rpx;
+    margin-left: 12rpx;
 }
 
 /* 场景卡片平铺单色 */
@@ -774,56 +795,14 @@ page {
 .scene-card-love {
     background-color: #fce4ec;
 }
-
-/* 随机出题卡片 */
-.random-card {
-    display: flex;
-    align-items: center;
-    padding: 32rpx 40rpx;
-    background-color: #ffffff;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    gap: 20rpx;
+.scene-card-mix {
+    background-color: #ececea;
 }
-.random-card:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+.scene-card-mix .scene-card-eyebrow {
+    color: #cc4b37;
 }
-.random-badge {
-    background-color: #1a1a1a;
-    color: #f9f8f6;
-    font-size: 18rpx;
-    font-weight: 900;
-    letter-spacing: 2rpx;
-    padding: 6rpx 14rpx;
-    flex-shrink: 0;
-}
-.random-label {
-    font-size: 26rpx;
-    color: #888;
-    font-weight: 500;
-    flex: 1;
-}
-.random-arrow {
-    font-size: 36rpx;
-    color: #1a1a1a;
-    opacity: 0.35;
-    flex-shrink: 0;
-}
-.random-tag {
-    font-size: 20rpx;
-    color: #999;
-    font-weight: 900;
-    letter-spacing: 2rpx;
-    flex-shrink: 0;
-}
-.random-card-disabled {
-    opacity: 0.5;
-    pointer-events: auto;
-}
-.random-card-disabled:active {
-    transform: none;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+.scene-card-mix-locked {
+    opacity: 0.55;
 }
 
 .home-footnote {

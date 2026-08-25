@@ -9,7 +9,7 @@
  * 入口: getDailyQuestion() → GeneratedQuestion
  */
 
-import { dailyPool, type Question, type SceneId } from "@/data/questions";
+import { dailyPool, getPersonaByBand, type Question, type SceneId } from "@/data/questions";
 
 // ===== 词位变体池 =====
 
@@ -291,42 +291,16 @@ function generateForDate(date: Date): GeneratedQuestion {
 }
 
 /**
- * 获取每日判词（选项A诊断语）
+ * 获取每日判词（选项A返回题目诊断语，其余按分数档位返回人格判词）
+ * 判词统一来自 questions.ts 的 personas（单一数据源）
  */
 export function getDailyVerdict(question: GeneratedQuestion, optionIndex: number): string {
   if (optionIndex === 0) {
     return question.aDiagnosis;
   }
-  const sceneVerdicts: Record<string, [string, string, string]> = {
-    work: [
-      "「替空气加班」你的脑子下班后还赖在工位上开项目会。没人付你钱。",
-      "「间歇性替人脑补」多数时候清醒，偶尔自动替别人想完了所有方案。减频就行。",
-      "「下班即离线」你不替任何人做免费脑力劳动。工位抽屉已锁。",
-    ],
-    study: [
-      "「朋友圈PTSD」别人的进度是你给自己出的考卷。关掉红点，立刻。",
-      "「间歇性比较」酸完能把自己拉回来。降低刷新频率即可。",
-      "「比较系统已卸载」学自己的，不看别人。",
-    ],
-    family: [
-      "「边界未上锁」你的底线是一扇没关的门。谁都能推。建议装锁。",
-      "「面子税间歇性缴纳」偶尔还是会心软。税率已经在降了。",
-      "「防火墙运转正常」你学会了不伤人的前提下，完整地保护自己。",
-    ],
-    life: [
-      "「灾难预演成瘾」脑中消防演习一周三次，每次都当真。火从来没烧起来。",
-      "「快乐打折会员」允许自己高兴，然后马上觉得不好意思。开心不需要资格证。",
-      "「边角料快乐终身会员」你从生活的碎屑里也能捡出糖来。不挑食的人饿不死。",
-    ],
-    love: [
-      "「恋爱脑全功率运转」对方的一个句号你都能读出八百字潜台词。不累吗。",
-      "「间歇性情感侦察兵」大多数时候清醒，偶尔自动开启前任对比模式。减频就行。",
-      "「情绪边界已上锁」不回你消息就是去洗澡了——你的安全感不寄存在TA的回复速度上。",
-    ],
-  };
   const score = question.options[optionIndex]?.score ?? 14;
-  const idx = score >= 25 ? 0 : score >= 12 ? 1 : 2;
-  return (sceneVerdicts[question.sceneId] ?? sceneVerdicts.life)[idx];
+  const band = score >= 25 ? "high" : score >= 12 ? "mid" : "low";
+  return getPersonaByBand(question.sceneId, band).title;
 }
 
 /**

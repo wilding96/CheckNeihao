@@ -30,10 +30,8 @@
             <!-- 顶部轻量栏 -->
             <view class="qz-top-bar">
                 <text class="qz-back" @click="backToHome">← 返回</text>
-                <text class="qz-scene-tag">{{ isMixMode ? currentQuestion?.sceneShort ?? '混题' : currentSceneShort }}</text>
-                <text class="qz-progress"
-                    >{{ currentIndex + 1 }} / {{ currentQuestions.length }}</text
-                >
+                <text class="qz-scene-tag">专栏 · {{ isMixMode ? currentQuestion?.sceneShort ?? '混题' : currentSceneShort }}</text>
+                <text class="qz-progress">P.{{ currentIndex + 1 }}/{{ currentQuestions.length }}</text>
             </view>
 
             <!-- 轻量进度条 -->
@@ -127,8 +125,7 @@ interface Scene {
     name: string;
     tagline: string;
     questions: Question[];
-    verdicts: { high: string; mid: string; low: string };
-    healing: string;
+    personas?: any;
 }
 
 // ===== 共享答题交互状态机 =====
