@@ -1,5 +1,20 @@
 <template>
     <view class="gq-container">
+        <!-- 弹幕吐槽层 -->
+        <view v-if="danmakuItems.length" class="danmaku-layer">
+            <text
+                v-for="(d, i) in danmakuItems"
+                :key="i"
+                class="danmaku-item"
+                :style="{
+                    top: d.top + '%',
+                    animationDuration: d.duration + 's',
+                    animationDelay: d.delay + 's',
+                    fontSize: d.size + 'rpx',
+                }"
+            >{{ d.text }}</text>
+        </view>
+
         <view class="result-area animate-fade">
             <!-- 好友 PK 对比（被挑战方测完后显示） -->
             <PkCompareCard
@@ -31,6 +46,7 @@
                 </template>
                 <template #footer>
                     <view class="rs-footer">
+                        <view class="rs-btn rs-btn-copy" @click="copyPersonaLabel">复制人格标签 · 去群里扎心</view>
                         <view class="rs-btn rs-btn-back" @click="backToHome">← 重新选择场景</view>
                         <view class="rs-btn rs-btn-retry" @click="retryScene">再测一次</view>
                     </view>
@@ -70,6 +86,20 @@ const questionIds = ref<string[]>([]);
 const shareScore = ref(0);
 const savedQuestionCount = ref(0);
 const pkChallenge = ref<{ sceneName: string; score: number } | null>(null);
+const danmakuItems = ref<{ text: string; top: number; duration: number; delay: number; size: number }[]>([]);
+
+const DANMAKU_GENERIC = [
+    "别慌，大家都一样",
+    "笑死，是我本人",
+    "内耗 +1",
+    "放过自己吧",
+    "这题我也选 A",
+    "已确诊，无药可救",
+    "又在替别人想事了",
+    "今晚又睡不着了？",
+    "你的良心闹钟又响了",
+    "脑内小剧场今日加更",
+];
 
 // 读取数据
 onLoad(() => {
@@ -111,6 +141,22 @@ onLoad(() => {
             }
             uni.removeStorageSync("pk_challenge");
         }
+    } catch { /* 静默 */ }
+
+    // 弹幕吐槽：人格判词 + 通用扎心，随机飘过
+    try {
+        const pool = [...DANMAKU_GENERIC, persona.value.title];
+        const items: typeof danmakuItems.value = [];
+        for (let i = 0; i < 6; i++) {
+            items.push({
+                text: pool[Math.floor(Math.random() * pool.length)],
+                top: 6 + Math.floor(Math.random() * 70),
+                duration: 4 + Math.random() * 4,
+                delay: Math.random() * 3,
+                size: 22 + Math.floor(Math.random() * 8),
+            });
+        }
+        danmakuItems.value = items;
     } catch { /* 静默 */ }
 
     trackPageView("result");
@@ -208,6 +254,16 @@ const retryScene = () => {
     const id = activeSceneId.value;
     uni.reLaunch({ url: "/pages/quiz/index?sceneId=" + id });
 };
+
+// ===== 一键复制人格标签 =====
+const copyPersonaLabel = () => {
+    const text = `我是「${persona.value.name}」内耗 ${sceneScore.value}%——你是什么？`;
+    uni.setClipboardData({
+        data: text,
+        success: () => uni.showToast({ title: "已复制，去群里扎心", icon: "none" }),
+        fail: () => uni.showToast({ title: "复制失败", icon: "none" }),
+    });
+};
 </script>
 
 <style>
@@ -265,6 +321,46 @@ page {
     text-underline-offset: 4rpx;
 }
 .rs-btn-retry:active { opacity: 0.5; }
+.rs-btn-copy {
+    background: #1a1a1a;
+    color: #f9f8f6;
+    border: 2rpx solid #1a1a1a;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+}
+.rs-btn-copy:active {
+    opacity: 0.85;
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+
+/* 弹幕吐槽层 */
+.danmaku-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 999;
+    overflow: hidden;
+}
+.danmaku-item {
+    position: absolute;
+    left: 100%;
+    white-space: nowrap;
+    color: #cc4b37;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+    opacity: 0.72;
+    animation: danmakuMove linear forwards;
+    text-shadow: 1rpx 1rpx 0 rgba(26, 26, 26, 0.15);
+}
+@keyframes danmakuMove {
+    from { transform: translateX(0); }
+    to { transform: translateX(-120vw); }
+}
 
 /* 大师勋章 */
 .badge-master-chip {

@@ -146,6 +146,16 @@
                 </view>
             </view>
 
+            <!-- ★ 只想释放：随时畅玩释放器 -->
+            <view class="release-entry" @click="goRelease">
+                <text class="release-entry-icon">🫧</text>
+                <view class="release-entry-body">
+                    <text class="release-entry-title">不想答题，只想释放内耗</text>
+                    <text class="release-entry-sub">篝火 · 泡泡纸 · 水槽，随便玩</text>
+                </view>
+                <text class="release-entry-arrow">→</text>
+            </view>
+
             <view class="home-footnote">
                 <text>仅供截图发朋友圈装酷 · 不构成任何心理诊断</text>
             </view>
@@ -407,6 +417,12 @@ onMounted(() => {
 const goDaily = () => {
     uni.navigateTo({
         url: "/pages/daily/index",
+    });
+};
+
+const goRelease = () => {
+    uni.navigateTo({
+        url: "/pages/release/index",
     });
 };
 
@@ -811,6 +827,52 @@ page {
     color: #999;
     text-align: center;
     line-height: 1.6;
+}
+
+/* ★ 只想释放入口 */
+.release-entry {
+    margin-top: 32rpx;
+    display: flex;
+    align-items: center;
+    gap: 20rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    padding: 24rpx 28rpx;
+}
+.release-entry:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+.release-entry-icon {
+    font-size: 40rpx;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.release-entry-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4rpx;
+}
+.release-entry-title {
+    font-size: 26rpx;
+    font-weight: 900;
+    color: #f9f8f6;
+    letter-spacing: 2rpx;
+    line-height: 1.3;
+}
+.release-entry-sub {
+    font-size: 18rpx;
+    color: #999;
+    letter-spacing: 1rpx;
+}
+.release-entry-arrow {
+    font-size: 32rpx;
+    color: #ff8a70;
+    flex-shrink: 0;
 }
 
 /* ===== 通用动效 ===== */

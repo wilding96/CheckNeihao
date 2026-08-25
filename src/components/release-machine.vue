@@ -132,6 +132,8 @@ import { ref, computed, onBeforeUnmount } from "vue";
 
 const props = defineProps<{
   score: number; // 0-100
+  /** 指定释放机制（自由畅玩时由用户选）；缺省则随机 */
+  mechanism?: "campfire" | "bubbles" | "tub";
 }>();
 
 const emit = defineEmits<{
@@ -140,10 +142,10 @@ const emit = defineEmits<{
   'score-update': [value: number];
 }>();
 
-// 随机选机制 (B/C/D)
+// 选机制：传入则用指定，否则随机 (B/C/D)
 const pool = ["campfire", "bubbles", "tub"] as const;
 const mechanism = ref<"campfire" | "bubbles" | "tub">(
-  pool[Math.floor(Math.random() * pool.length)]
+  props.mechanism ?? pool[Math.floor(Math.random() * pool.length)]
 );
 
 const cleared = ref(false);

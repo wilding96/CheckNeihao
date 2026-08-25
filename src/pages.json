@@ -35,6 +35,12 @@
       "style": {
         "navigationBarTitleText": "检测结果"
       }
+    },
+    {
+      "path": "pages/release/index",
+      "style": {
+        "navigationBarTitleText": "只想释放"
+      }
     }
   ],
   "globalStyle": {

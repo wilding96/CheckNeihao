@@ -1,0 +1,340 @@
+<template>
+    <view class="rl-page">
+        <!-- 顶部栏 -->
+        <view class="rl-top-bar">
+            <text class="rl-back" @click="goBack">← 返回</text>
+            <text class="rl-title">只想释放</text>
+            <text class="rl-tag">纯属解压</text>
+        </view>
+
+        <!-- 选机制 -->
+        <view v-if="phase === 'pick'" class="rl-pick">
+            <!-- 假装内耗：背景随选中机制变化 -->
+            <view class="rl-score-box" :style="scoreBoxStyle">
+                <text class="rl-score-label">假装你有这么多内耗</text>
+                <text class="rl-score-num">{{ score }}%</text>
+                <text class="rl-score-reshuffle" @click="reshuffleScore">换一个 →</text>
+            </view>
+
+            <text class="rl-section-label">选一个释放器</text>
+            <view class="rl-mech-grid">
+                <view
+                    class="rl-mech"
+                    :class="{ 'is-active': selectedMech === 'campfire' }"
+                    :style="{ background: MECH_BG.campfire }"
+                    @click="select('campfire')"
+                >
+                    <text class="rl-mech-icon">🔥</text>
+                    <text class="rl-mech-name">篝火</text>
+                    <text class="rl-mech-desc">烧个干净</text>
+                </view>
+                <view
+                    class="rl-mech"
+                    :class="{ 'is-active': selectedMech === 'bubbles' }"
+                    :style="{ background: MECH_BG.bubbles }"
+                    @click="select('bubbles')"
+                >
+                    <text class="rl-mech-icon">🫧</text>
+                    <text class="rl-mech-name">泡泡纸</text>
+                    <text class="rl-mech-desc">逐个捏爆</text>
+                </view>
+                <view
+                    class="rl-mech"
+                    :class="{ 'is-active': selectedMech === 'tub' }"
+                    :style="{ background: MECH_BG.tub }"
+                    @click="select('tub')"
+                >
+                    <text class="rl-mech-icon">🛁</text>
+                    <text class="rl-mech-name">水槽</text>
+                    <text class="rl-mech-desc">拔塞放掉</text>
+                </view>
+                <view
+                    class="rl-mech rl-mech-random"
+                    :style="{ background: DEFAULT_BG }"
+                    @click="selectRandom"
+                >
+                    <text class="rl-mech-icon">🎲</text>
+                    <text class="rl-mech-name">随机</text>
+                    <text class="rl-mech-desc">交给运气</text>
+                </view>
+            </view>
+
+            <view v-if="selectedMech" class="rl-start" @click="confirmStart">
+                <text>开始释放 →</text>
+            </view>
+        </view>
+
+        <!-- 释放中 -->
+        <view v-else-if="phase === 'playing'" class="rl-play">
+            <ReleaseMachine
+                :score="score"
+                :mechanism="mechanism"
+                @cleared="onCleared"
+            />
+        </view>
+
+        <!-- 治愈海报 -->
+        <view v-else-if="phase === 'healing' && combo" class="rl-heal">
+            <ReleasePoster
+                :message="combo.msg"
+                :confetti-theme="combo.theme.id"
+            />
+            <view class="rl-again" @click="reset">再来一次</view>
+        </view>
+    </view>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from "vue";
+import ReleaseMachine from "@/components/release-machine.vue";
+import ReleasePoster from "@/components/release-poster.vue";
+import { useRelease } from "@/composables/use-release";
+
+type Mech = "campfire" | "bubbles" | "tub";
+
+const phase = ref<"pick" | "playing" | "healing">("pick");
+const mechanism = ref<Mech>("campfire");
+const selectedMech = ref<Mech | null>(null);
+const score = ref(70);
+const { combo, randomize } = useRelease();
+
+// 三种机制风格背景（与 release-machine 视觉一致）
+const MECH_BG: Record<Mech, string> = {
+    campfire:
+        "radial-gradient(ellipse at 80% 0%, rgba(255,180,100,0.22) 0%, transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(255,80,40,0.14) 0%, transparent 50%), linear-gradient(135deg, #fffaf4 0%, #fff3e0 100%)",
+    bubbles:
+        "radial-gradient(ellipse at 20% 10%, rgba(120,200,255,0.20) 0%, transparent 50%), radial-gradient(ellipse at 100% 100%, rgba(180,130,255,0.14) 0%, transparent 55%), linear-gradient(135deg, #f8faff 0%, #efeaff 100%)",
+    tub:
+        "radial-gradient(ellipse at 0% 0%, rgba(80,200,190,0.22) 0%, transparent 50%), radial-gradient(ellipse at 100% 100%, rgba(60,120,200,0.14) 0%, transparent 55%), linear-gradient(135deg, #f2fffd 0%, #e7f3ff 100%)",
+};
+const DEFAULT_BG =
+    "radial-gradient(ellipse at 50% 0%, rgba(204,75,55,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
+
+const scoreBoxStyle = computed(() => ({
+    background: selectedMech.value ? MECH_BG[selectedMech.value] : DEFAULT_BG,
+}));
+
+onMounted(() => {
+    score.value = 40 + Math.floor(Math.random() * 56); // 40 ~ 95
+});
+
+const reshuffleScore = () => {
+    score.value = 40 + Math.floor(Math.random() * 56);
+};
+
+const select = (m: Mech) => {
+    selectedMech.value = m;
+};
+
+const selectRandom = () => {
+    const pool: Mech[] = ["campfire", "bubbles", "tub"];
+    selectedMech.value = pool[Math.floor(Math.random() * pool.length)];
+};
+
+const confirmStart = () => {
+    if (!selectedMech.value) return;
+    mechanism.value = selectedMech.value;
+    phase.value = "playing";
+};
+
+const onCleared = () => {
+    try { uni.vibrateLong(); } catch {}
+    randomize();
+    phase.value = "healing";
+};
+
+const reset = () => {
+    phase.value = "pick";
+    selectedMech.value = null;
+    reshuffleScore();
+};
+
+const goBack = () => {
+    uni.navigateBack({
+        fail: () => uni.reLaunch({ url: "/pages/home/index" }),
+    });
+};
+</script>
+
+<style>
+page {
+    background-color: #f9f8f6;
+}
+</style>
+
+<style scoped>
+.rl-page {
+    padding: 32rpx 48rpx 80rpx;
+    background-color: #f9f8f6;
+    min-height: 100vh;
+    color: #1a1a1a;
+    font-family:
+        -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
+        "Microsoft YaHei", sans-serif;
+}
+
+/* 顶部 */
+.rl-top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 40rpx;
+}
+.rl-back {
+    font-size: 24rpx;
+    font-weight: 500;
+    color: #999;
+}
+.rl-back:active {
+    color: #1a1a1a;
+}
+.rl-title {
+    font-size: 28rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+}
+.rl-tag {
+    font-size: 18rpx;
+    font-weight: 700;
+    color: #cc4b37;
+    letter-spacing: 1rpx;
+    border: 2rpx solid #cc4b37;
+    padding: 2rpx 12rpx;
+}
+
+/* 分数盒子（背景随选中机制切换） */
+.rl-score-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    padding: 32rpx 24rpx;
+    margin-bottom: 40rpx;
+    transition: background 0.3s ease;
+}
+.rl-score-label {
+    font-size: 20rpx;
+    color: #666;
+    letter-spacing: 2rpx;
+    font-weight: 700;
+}
+.rl-score-num {
+    font-size: 80rpx;
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -2rpx;
+    color: #1a1a1a;
+}
+.rl-score-reshuffle {
+    margin-top: 8rpx;
+    font-size: 22rpx;
+    font-weight: 700;
+    color: #cc4b37;
+    letter-spacing: 1rpx;
+}
+.rl-score-reshuffle:active {
+    opacity: 0.6;
+}
+
+/* 机制选择 */
+.rl-section-label {
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #999;
+    letter-spacing: 3rpx;
+    margin-bottom: 20rpx;
+    display: block;
+}
+.rl-mech-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20rpx;
+}
+.rl-mech {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8rpx;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    padding: 32rpx 20rpx;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+.rl-mech:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.rl-mech.is-active {
+    border-color: #cc4b37;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+}
+.rl-mech-icon {
+    font-size: 56rpx;
+    line-height: 1;
+}
+.rl-mech-name {
+    font-size: 28rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 2rpx;
+}
+.rl-mech-desc {
+    font-size: 18rpx;
+    color: #777;
+    letter-spacing: 1rpx;
+}
+
+/* 开始释放 */
+.rl-start {
+    margin-top: 32rpx;
+    padding: 26rpx;
+    text-align: center;
+    border: 2rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    font-size: 26rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    animation: rlStartIn 0.3s ease;
+}
+.rl-start:active {
+    opacity: 0.85;
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+@keyframes rlStartIn {
+    from { opacity: 0; transform: translateY(12rpx); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* 释放中 */
+.rl-play {
+    padding-top: 20rpx;
+}
+
+/* 治愈海报 */
+.rl-heal {
+    display: flex;
+    flex-direction: column;
+    padding-top: 20rpx;
+}
+.rl-again {
+    margin-top: 16rpx;
+    padding: 22rpx;
+    text-align: center;
+    border: 2rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    font-size: 24rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+}
+.rl-again:active {
+    opacity: 0.85;
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+</style>
