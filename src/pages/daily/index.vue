@@ -64,7 +64,7 @@
             :streak="currentStreak"
             :date-label="dateLabel"
             :unlock-items="newUnlockItems"
-            :next-mile="rewardNextMile"
+            :milestones="rewardMilestones"
             @close="dismissReward"
         />
     </view>
@@ -94,7 +94,7 @@ import AnswerCard from "@/components/answer-card.vue";
 import RewardModal from "@/components/reward-modal.vue";
 
 const { trackPageView, trackDailyAnswer, trackShare } = useAnalytics();
-const { checkUnlocks, allMilestones } = useUnlocks();
+const { checkUnlocks, allMilestones, has: hasUnlock } = useUnlocks();
 
 // 每日一题的 D 逃逸口文案（4 条轮换）
 const DAILY_D_FEEDBACK = [
@@ -166,16 +166,15 @@ const optionalDiagnosis = computed(() => {
     return "";
 });
 
-const rewardNextMile = computed(() => {
-    if (currentStreak.value <= 0) return null;
-    const next = allMilestones.find((u) => u.unlockedAt > currentStreak.value);
-    if (!next) return null;
-    return {
-        name: next.name,
-        remaining: next.unlockedAt - currentStreak.value,
-        percent: Math.min(100, Math.round((currentStreak.value / next.unlockedAt) * 100)),
-    };
-});
+const rewardMilestones = computed(() =>
+    allMilestones.map((u) => ({
+        key: u.key,
+        name: u.name,
+        icon: u.icon,
+        unlockedAt: u.unlockedAt,
+        unlocked: hasUnlock(u.key),
+    })),
+);
 
 // ===== 奖励弹窗 =====
 function dismissReward() {

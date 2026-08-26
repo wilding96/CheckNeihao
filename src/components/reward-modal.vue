@@ -1,27 +1,24 @@
 <template>
     <view class="reward-overlay" @click="$emit('close')">
         <view class="reward-card" @click.stop>
-            <!-- 顶部装饰角标 -->
+            <!-- 顶部装饰条 -->
             <view class="reward-ribbon"></view>
-            <view class="reward-ribbon-shadow"></view>
 
-            <!-- 印章 -->
+            <!-- 印章（盖章入场动效） -->
             <view class="reward-seal">
                 <text class="reward-seal-text">打卡</text>
                 <text class="reward-seal-text">成功</text>
             </view>
 
-            <!-- 连续天数大数字 -->
+            <!-- 连续天数 -->
             <view class="reward-streak-hero">
                 <text class="reward-streak-num">{{ streak }}</text>
                 <text class="reward-streak-unit">天</text>
             </view>
             <text class="reward-streak-label">精神内耗已连续打卡</text>
-
-            <!-- 日期标注 -->
             <text class="reward-date">{{ dateLabel }}</text>
 
-            <!-- 解锁奖励 -->
+            <!-- 本次新解锁 -->
             <view v-if="unlockItems.length > 0" class="reward-unlock-section">
                 <view class="reward-divider"></view>
                 <text class="reward-section-label">✦ 解锁新奖励</text>
@@ -33,24 +30,39 @@
                     >
                         <text class="reward-unlock-chip-icon">{{ item.icon }}</text>
                         <text class="reward-unlock-chip-name">{{ item.name }}</text>
+                        <text class="reward-unlock-chip-new">NEW</text>
                     </view>
                 </view>
-            </view>
-
-            <!-- 下一里程碑 -->
-            <view v-if="nextMile" class="reward-milestone">
-                <view class="reward-divider"></view>
-                <view class="reward-mile-track">
-                    <view class="reward-mile-fill" :style="{ width: nextMile.percent + '%' }"></view>
+                <!-- 解锁彩纸 -->
+                <view class="reward-burst">
+                    <text
+                        v-for="(c, ci) in burstChars"
+                        :key="ci"
+                        class="reward-burst-p"
+                        :style="{ '--i': ci }"
+                    >{{ c }}</text>
                 </view>
-                <text class="reward-mile-label">
-                    再打卡 <text class="reward-mile-num">{{ nextMile.remaining }}</text> 天解锁「{{ nextMile.name }}」
-                </text>
             </view>
 
-            <!-- 装饰光点 -->
-            <view class="reward-dots">
-                <view v-for="(_, di) in 6" :key="di" class="reward-dot" :style="{ '--i': di }"></view>
+            <!-- 奖励路线图（全部里程碑） -->
+            <view v-if="milestones.length" class="reward-roadmap">
+                <view class="reward-divider"></view>
+                <text class="reward-section-label">奖励路线图</text>
+                <view class="reward-roadmap-track">
+                    <view class="reward-roadmap-line"></view>
+                    <view
+                        v-for="m in milestones"
+                        :key="m.key"
+                        class="reward-roadmap-node"
+                        :class="{ 'is-unlocked': m.unlocked }"
+                    >
+                        <view class="reward-node-dot">
+                            <text class="reward-node-icon">{{ m.unlocked ? m.icon : '🔒' }}</text>
+                        </view>
+                        <text class="reward-node-name">{{ m.name }}</text>
+                        <text class="reward-node-day">{{ m.unlockedAt }} 天</text>
+                    </view>
+                </view>
             </view>
 
             <view class="reward-btn" @click="$emit('close')">知道了</view>
@@ -63,12 +75,14 @@ defineProps<{
     streak: number;
     dateLabel: string;
     unlockItems: { name: string; icon: string }[];
-    nextMile: { name: string; remaining: number; percent: number } | null;
+    milestones: { key: string; name: string; icon: string; unlockedAt: number; unlocked: boolean }[];
 }>();
 
 defineEmits<{
     (e: "close"): void;
 }>();
+
+const burstChars = ["✨", "🎉", "🎊", "🌟", "💥", "🎀"];
 </script>
 
 <style scoped>
@@ -93,13 +107,14 @@ defineEmits<{
     background: #f9f8f6;
     border: 3rpx solid #1a1a1a;
     box-shadow: 6rpx 6rpx 0 rgba(204, 75, 55, 0.85);
-    padding: 60rpx 40rpx 44rpx;
+    padding: 60rpx 36rpx 40rpx;
     width: 100%;
     max-width: 560rpx;
+    max-height: 88vh;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     align-items: center;
-    overflow: hidden;
 }
 /* 顶部装饰条 */
 .reward-ribbon {
@@ -118,29 +133,27 @@ defineEmits<{
         #f9f8f6 32rpx
     );
 }
-.reward-ribbon-shadow {
-    position: absolute;
-    top: 10rpx;
-    left: 0;
-    right: 0;
-    height: 1rpx;
-    background: rgba(0, 0, 0, 0.06);
-}
-/* 印章 */
+/* 印章：盖章入场 */
 .reward-seal {
     margin-top: 8rpx;
-    width: 104rpx;
-    height: 104rpx;
+    width: 108rpx;
+    height: 108rpx;
     border: 4rpx solid #cc4b37;
     border-radius: 50%;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    transform: rotate(-8deg);
-    background: rgba(204, 75, 55, 0.04);
+    background: rgba(204, 75, 55, 0.05);
     box-shadow: inset 0 0 0 4rpx rgba(204, 75, 55, 0.08);
     margin-bottom: 24rpx;
+    animation: sealStamp 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.15s backwards;
+}
+@keyframes sealStamp {
+    0% { opacity: 0; transform: scale(3) rotate(-30deg); }
+    60% { opacity: 1; transform: scale(0.9) rotate(-6deg); }
+    80% { transform: scale(1.06) rotate(-9deg); }
+    100% { opacity: 1; transform: scale(1) rotate(-8deg); }
 }
 .reward-seal-text {
     font-size: 26rpx;
@@ -171,8 +184,8 @@ defineEmits<{
     font-size: 22rpx;
     font-weight: 700;
     color: #999;
-    letter-spacing: 6rpx;
-    margin-top: 4rpx;
+    letter-spacing: 5rpx;
+    margin-top: 6rpx;
 }
 .reward-date {
     font-size: 20rpx;
@@ -187,13 +200,6 @@ defineEmits<{
     background: #ddd;
     margin: 24rpx 0 20rpx;
 }
-/* 解锁奖励区域 */
-.reward-unlock-section {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-}
 .reward-section-label {
     font-size: 20rpx;
     font-weight: 700;
@@ -201,24 +207,38 @@ defineEmits<{
     letter-spacing: 3rpx;
     margin-bottom: 14rpx;
 }
+/* 本次新解锁 */
+.reward-unlock-section {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
 .reward-unlock-list {
     display: flex;
     flex-direction: column;
-    gap: 10rpx;
+    gap: 12rpx;
     width: 100%;
 }
 .reward-unlock-chip {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12rpx;
-    padding: 16rpx 28rpx;
-    border: 2rpx solid #1a1a1a;
+    padding: 18rpx 24rpx;
+    border: 2rpx solid #cc4b37;
     background: #fff;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    animation: unlockPop 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) backwards;
+}
+@keyframes unlockPop {
+    from { opacity: 0; transform: translateY(12rpx) scale(0.9); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .reward-unlock-chip-icon {
-    font-size: 28rpx;
+    font-size: 30rpx;
 }
 .reward-unlock-chip-name {
     font-size: 26rpx;
@@ -226,62 +246,97 @@ defineEmits<{
     color: #1a1a1a;
     letter-spacing: 2rpx;
 }
-/* 下一里程碑 */
-.reward-milestone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-}
-.reward-mile-track {
-    width: 75%;
-    height: 8rpx;
-    background: #e8e6e2;
-    border-radius: 4rpx;
-    overflow: hidden;
-    margin-bottom: 12rpx;
-}
-.reward-mile-fill {
-    height: 100%;
-    background: #1a1a1a;
-    border-radius: 4rpx;
-    transition: width 0.8s ease;
-}
-.reward-mile-label {
-    font-size: 20rpx;
-    color: #999;
-    letter-spacing: 1rpx;
-    text-align: center;
-    line-height: 1.6;
-}
-.reward-mile-num {
+.reward-unlock-chip-new {
+    font-size: 16rpx;
     font-weight: 900;
-    color: #cc4b37;
+    color: #fff;
+    background: #cc4b37;
+    padding: 2rpx 10rpx;
+    letter-spacing: 1rpx;
+    transform: rotate(-3deg);
 }
-/* 装饰光点 */
-.reward-dots {
+/* 解锁彩纸 */
+.reward-burst {
     position: absolute;
     inset: 0;
     pointer-events: none;
     overflow: hidden;
 }
-.reward-dot {
+.reward-burst-p {
     position: absolute;
-    width: 6rpx;
-    height: 6rpx;
-    background: #cc4b37;
-    border-radius: 50%;
+    left: calc(20% + var(--i) * 10%);
+    top: calc(55% + (var(--i) % 3) * 12%);
+    font-size: 32rpx;
     opacity: 0;
-    animation: rewardDotFloat 3s ease-in-out infinite;
-    animation-delay: calc(var(--i) * 0.5s);
-    left: calc(15% + var(--i) * 14%);
-    top: calc(20% + var(--i) * 10%);
+    animation: burstPop 1s ease-out forwards;
+    animation-delay: calc(var(--i) * 0.07s);
 }
-@keyframes rewardDotFloat {
-    0%, 100% { opacity: 0; transform: translateY(0); }
-    20% { opacity: 0.5; }
-    50% { opacity: 0.15; transform: translateY(-20rpx); }
-    80% { opacity: 0.3; }
+@keyframes burstPop {
+    0% { opacity: 0; transform: scale(0) translateY(0); }
+    30% { opacity: 1; transform: scale(1.4) translateY(-24rpx); }
+    100% { opacity: 0; transform: scale(0.7) translateY(-90rpx); }
+}
+/* 奖励路线图 */
+.reward-roadmap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+.reward-roadmap-track {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6rpx 0 4rpx;
+}
+.reward-roadmap-line {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    top: 34rpx;
+    height: 3rpx;
+    background: #ddd;
+}
+.reward-roadmap-node {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6rpx;
+    position: relative;
+    z-index: 1;
+}
+.reward-node-dot {
+    width: 68rpx;
+    height: 68rpx;
+    border-radius: 50%;
+    border: 3rpx solid #ccc;
+    background: #f9f8f6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.reward-roadmap-node.is-unlocked .reward-node-dot {
+    border-color: #cc4b37;
+    background: rgba(204, 75, 55, 0.08);
+}
+.reward-node-icon {
+    font-size: 28rpx;
+    line-height: 1;
+}
+.reward-node-name {
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #999;
+    letter-spacing: 1rpx;
+}
+.reward-roadmap-node.is-unlocked .reward-node-name {
+    color: #1a1a1a;
+}
+.reward-node-day {
+    font-size: 16rpx;
+    color: #bbb;
 }
 /* 按钮 */
 .reward-btn {

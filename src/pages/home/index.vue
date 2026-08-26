@@ -52,7 +52,7 @@
             :streak="streak"
             :date-label="todayDateLabel"
             :unlock-items="newUnlockItems"
-            :next-mile="rewardNextMile"
+            :milestones="rewardMilestones"
             @close="dismissReward"
         />
 
@@ -323,16 +323,15 @@ const todayDateLabel = computed(() => {
     return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
 });
 
-const rewardNextMile = computed(() => {
-    if (streak.value <= 0) return null;
-    const next = allMilestones.find((u) => u.unlockedAt > streak.value);
-    if (!next) return null;
-    return {
-        name: next.name,
-        remaining: next.unlockedAt - streak.value,
-        percent: Math.min(100, Math.round((streak.value / next.unlockedAt) * 100)),
-    };
-});
+const rewardMilestones = computed(() =>
+    allMilestones.map((u) => ({
+        key: u.key,
+        name: u.name,
+        icon: u.icon,
+        unlockedAt: u.unlockedAt,
+        unlocked: hasUnlock(u.key),
+    })),
+);
 
 function checkPendingReward() {
     try {
