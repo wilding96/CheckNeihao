@@ -14,7 +14,7 @@
 
     <!-- 分数中央大区（始终显示） -->
     <view class="rs-score-zone" :class="scoreMoodClass">
-        <text class="rs-score-num">{{ displayScore }}</text>
+        <text class="rs-score-num" :class="{ 'is-settled': scoreSettled }">{{ displayScore }}</text>
         <text v-if="scoreUnit" class="rs-score-unit">{{ scoreUnit }}</text>
         <text class="rs-score-label">{{ scoreLabel }}</text>
     </view>
@@ -268,18 +268,38 @@ const onVerdictTap = () => {
 
 // ═══ 分数动画 ═══
 const animatedScore = ref(0);
+const scoreSettled = ref(false);
 let scoreTimer: ReturnType<typeof setInterval> | null = null;
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
 
-const displayScore = computed(() => {
-    if (clearingPhase.value === "idle" || clearingPhase.value === "shattering") {
-        if (scoreTimer !== null) { clearInterval(scoreTimer); scoreTimer = null; }
-        animatedScore.value = props.score;
-        return props.score;
+const displayScore = computed(() => animatedScore.value);
+
+/** 入场：内耗程度从 0 滚动到最终分数（计数器上涨，先快后慢） */
+function startCountUp() {
+    if (scoreTimer !== null) { clearInterval(scoreTimer); scoreTimer = null; }
+    const target = props.score;
+    if (target <= 0) {
+        animatedScore.value = 0;
+        return;
     }
-    return animatedScore.value;
-});
+    const duration = 900;
+    const start = Date.now();
+    scoreTimer = setInterval(() => {
+        const t = Math.min((Date.now() - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - t, 3); // easeOutCubic
+        animatedScore.value = Math.round(target * eased);
+        if (t >= 1) {
+            animatedScore.value = target;
+            if (scoreTimer !== null) { clearInterval(scoreTimer); scoreTimer = null; }
+            // 落定后轻弹一下
+            scoreSettled.value = true;
+            settleTimer = setTimeout(() => { scoreSettled.value = false; }, 320);
+        }
+    }, 30);
+}
 
 function startScoreAnimation() {
+    if (scoreTimer !== null) { clearInterval(scoreTimer); scoreTimer = null; }
     const from = props.score;
     const duration = 800;
     const start = Date.now();
@@ -312,11 +332,13 @@ function onReleaseCleared() {
 
 onMounted(() => {
     randomize();
+    startCountUp();
     setTimeout(startLightning, 200);
 });
 
 onBeforeUnmount(() => {
     if (scoreTimer !== null) clearInterval(scoreTimer);
+    if (settleTimer !== null) clearTimeout(settleTimer);
     if (lightningTimer !== null) clearInterval(lightningTimer);
 });
 </script>
@@ -442,6 +464,15 @@ onBeforeUnmount(() => {
     font-weight: 900;
     line-height: 1;
     letter-spacing: -4rpx;
+}
+/* 计数落定后的轻弹 */
+.rs-score-num.is-settled {
+    animation: rsScoreSettle 0.32s ease;
+}
+@keyframes rsScoreSettle {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.1); }
+    100% { transform: scale(1); }
 }
 .rs-score-unit {
     font-size: 32rpx;

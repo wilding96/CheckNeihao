@@ -115,6 +115,8 @@ interface Question {
     title: string;
     aDiagnosis?: string;
     sceneShort?: string;
+    /** D 选项（逃逸口）定制文案；缺省回落「以上都不符合」 */
+    dLabel?: string;
     options: Option[];
 }
 
@@ -188,14 +190,14 @@ onLoad((query) => {
         raw = shuffleQuestions(scene.questions);
     }
 
-    // 每道题追加 D 选项（逃逸口：以上都不像，不计分）
+    // 每道题追加 D 选项（逃逸口：题目定制文案，缺省「以上都不符合」，不计分）
     shuffledQuestions.value = raw.map((q) => ({
         ...q,
         options: [
             ...q.options,
             {
                 letter: "D",
-                label: "以上都不符合",
+                label: q.dLabel ?? "以上都不符合",
                 score: 0,
                 feedback: "",
             },
@@ -271,7 +273,10 @@ const onOptionClick = (idx: number, opt: Option) => {
     if (isLocked.value) return;
 
     // 选项 A 首次点击：随机整蛊拦截
-    if (idx === 0 && tryTrick()) return;
+    if (idx === 0 && tryTrick()) {
+        try { uni.vibrateShort(); } catch {}
+        return;
+    }
 
     // 第二次点击 A：归位 → 正常选中
     if (idx === 0) settleTrick();

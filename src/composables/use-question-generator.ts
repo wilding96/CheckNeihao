@@ -124,6 +124,18 @@ const poolByScene = (() => {
   return map;
 })();
 
+/** 判断题目在指定日期是否处于季节区间内（无 season 字段 = 全年可用） */
+function inSeason(q: Question, date: Date): boolean {
+  if (!q.season) return true;
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  const md = `${mm}-${dd}`;
+  const { start, end } = q.season;
+  if (start <= end) return md >= start && md <= end;
+  // 跨年区间（如 12-20 ~ 01-05）
+  return md >= start || md <= end;
+}
+
 /**
  * 轮换选题（纯函数：同一天永远同一题，可回溯）。
  *  1. 场景维度：固定序列轮换（day % 5）→ 任意连续 5 天恰好覆盖 5 个场景
@@ -136,10 +148,13 @@ function pickBaseQuestion(date: Date): Question {
   const sceneIdx =
     ((day % SCENE_ORDER.length) + SCENE_ORDER.length) % SCENE_ORDER.length;
   const sceneId = SCENE_ORDER[sceneIdx];
-  const scenePool = poolByScene[sceneId] ?? dailyPool;
-  if (scenePool.length === 0) {
+  const rawPool = poolByScene[sceneId] ?? dailyPool;
+  if (rawPool.length === 0) {
     throw new Error(`场景 ${sceneId} 题库为空，请检查 @/data/questions`);
   }
+  // 季节过滤：只保留当天处于季节区间的题；过滤后为空则回落全量池
+  const seasonPool = rawPool.filter((q) => inSeason(q, date));
+  const scenePool = seasonPool.length > 0 ? seasonPool : rawPool;
 
   // 该场景的洗牌袋：每 n 次使用为一「轮」，轮内按同一份洗牌顺序依次取 → 轮内不重复
   const cycle = Math.floor(day / SCENE_ORDER.length);
@@ -151,10 +166,14 @@ function pickBaseQuestion(date: Date): Question {
     seededRandom(hashStr(`round-${sceneId}-${round}`)),
   );
   // 轮界去重：避免「上一轮最后一题 = 下一轮第一题」导致仅隔 5 天重现。
-  // 调整对本轮所有位置一致生效（纯函数，不依赖调用顺序）
+  // 上一轮实际使用的是 5 天前的季节池（季节可能已切换），按当天日期回溯计算
   if (round > 0) {
+    const prevDate = new Date(date);
+    prevDate.setDate(prevDate.getDate() - SCENE_ORDER.length);
+    const prevSeasonPool = rawPool.filter((q) => inSeason(q, prevDate));
+    const prevPool = prevSeasonPool.length > 0 ? prevSeasonPool : rawPool;
     const prevOrder = seededShuffle(
-      scenePool,
+      prevPool,
       seededRandom(hashStr(`round-${sceneId}-${round - 1}`)),
     );
     if (order[0].id === prevOrder[prevOrder.length - 1].id) {
@@ -285,7 +304,7 @@ function generateForDate(date: Date): GeneratedQuestion {
         score: o.score,
         feedback: fill(o.feedback),
       })),
-      { letter: "D", label: "以上都不符合", score: 0, feedback: "" },
+      { letter: "D", label: base.dLabel ?? "以上都不符合", score: 0, feedback: "" },
     ],
   };
 }

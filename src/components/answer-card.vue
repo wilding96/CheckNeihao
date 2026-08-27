@@ -3,8 +3,7 @@
         <!-- 题干区 -->
         <view class="ac-question-zone">
             <text class="ac-deco-quote">"</text>
-            <text class="ac-question-text">{{ question.title }}</text>
-            <text v-if="clickAttempt === 1" class="ac-retap-badge">再选一次</text>
+            <text class="ac-question-text">{{ question.title }}<text v-if="clickAttempt === 1" class="ac-retap-badge">再点一次</text></text>
         </view>
 
         <!-- 选项卡片 -->
@@ -25,7 +24,7 @@
                     idx === 0 && clickAttempt === 1 && currentTrick === 6 ? 'trick-dodge' : '',
                     idx === 0 && clickAttempt === 1 && currentTrick === 7 ? 'trick-shake' : '',
                     idx === 0 && clickAttempt === 1 && currentTrick === 8 ? 'trick-tremble' : '',
-                    clickAttempt === 1 ? 'opt-pulse' : '',
+                    clickAttempt === 1 && currentTrick === 0 ? 'opt-pulse' : '',
                     idx === 0 && clickAttempt === 1 && (currentTrick <= 2 || currentTrick >= 5) ? 'shadow-red' : '',
                 ]"
                 @click="$emit('option-click', idx, opt)"
@@ -162,6 +161,22 @@ defineEmits<{
     box-shadow: 6rpx 6rpx 0 #ff3b30;
 }
 
+/* 选项 A 再点脉冲（放在整蛊动效之前：同优先级下整蛊特效优先展示） */
+.ac-option.opt-pulse {
+    animation: acOptPulse 1s ease-in-out infinite;
+}
+@keyframes acOptPulse {
+    0%,
+    100% {
+        box-shadow: 4rpx 4rpx 0 #1a1a1a;
+        transform: scale(1);
+    }
+    50% {
+        box-shadow: 6rpx 6rpx 0 #1a1a1a;
+        transform: scale(1.015);
+    }
+}
+
 /* ==== 整蛊动效 ==== */
 .ac-option.trick-dangle {
     transform-origin: left bottom;
@@ -222,25 +237,27 @@ defineEmits<{
 }
 
 .ac-option.trick-flick {
-    animation: acFlickOut 0.5s ease forwards;
+    animation: acFlickOut 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 @keyframes acFlickOut {
+    /* 弹飞：甩出屏幕右侧，回弹后停在右缘只露一个角 */
     0% { transform: translateX(0); }
-    30% { transform: translateX(120rpx); opacity: 0.7; }
-    55% { transform: translateX(-60rpx); opacity: 0.85; }
-    75% { transform: translateX(20rpx); }
-    90% { transform: translateX(-6rpx); }
-    100% { transform: translateX(0); }
+    25% { transform: translateX(640rpx) rotate(6deg); opacity: 0.9; }
+    45% { transform: translateX(520rpx) rotate(4deg); }
+    60% { transform: translateX(580rpx) rotate(5deg); }
+    75% { transform: translateX(540rpx) rotate(3deg); }
+    100% { transform: translateX(555rpx) rotate(3deg); opacity: 0.95; }
 }
 
 .ac-option.trick-dodge {
     animation: acDodgeCorner 0.5s ease forwards;
 }
 @keyframes acDodgeCorner {
-    0% { transform: translate(0, 0); }
-    40% { transform: translate(60rpx, 40rpx); }
-    70% { transform: translate(70rpx, 50rpx); }
-    100% { transform: translate(0, 0); }
+    /* 缩角：缩小并滑到屏幕右缘，只露一个角躲着 */
+    0% { transform: translate(0, 0) scale(1); }
+    30% { transform: translate(150rpx, 0) scale(0.92); }
+    60% { transform: translate(320rpx, 0) scale(0.85); }
+    100% { transform: translate(410rpx, 0) scale(0.8); }
 }
 
 .ac-option.trick-shake {
@@ -411,46 +428,33 @@ defineEmits<{
     letter-spacing: 0.5rpx;
 }
 
-/* 题目后"再选一次"徽章 */
+/* 题目末尾"再点一次"提示（内嵌题目文字流，随句子同行渲染） */
 .ac-retap-badge {
     display: inline-block;
-    margin-left: 16rpx;
-    padding: 6rpx 20rpx;
+    margin-left: 12rpx;
+    padding: 4rpx 18rpx;
     font-size: 22rpx;
     font-weight: 900;
-    color: #1a1a1a;
-    background: #f9f8f6;
+    color: #f9f8f6;
+    background: #cc4b37;
     border: 2rpx solid #1a1a1a;
-    box-shadow: 3rpx 3rpx 0 #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
     letter-spacing: 2rpx;
+    line-height: 1.5;
     vertical-align: middle;
-    animation: acRetapBadgePulse 1s ease-in-out infinite;
+    animation: acRetapBreathe 1.2s ease-in-out infinite;
 }
-@keyframes acRetapBadgePulse {
+@keyframes acRetapBreathe {
     0%,
     100% {
         transform: scale(1);
-        box-shadow: 3rpx 3rpx 0 #1a1a1a;
+        opacity: 1;
     }
     50% {
         transform: scale(1.05);
-        box-shadow: 5rpx 5rpx 0 #1a1a1a;
+        opacity: 0.9;
     }
 }
 
-/* 选项 A 再点脉冲 */
-.ac-option.opt-pulse {
-    animation: acOptPulse 1s ease-in-out infinite;
-}
-@keyframes acOptPulse {
-    0%,
-    100% {
-        box-shadow: 4rpx 4rpx 0 #1a1a1a;
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 6rpx 6rpx 0 #1a1a1a;
-        transform: scale(1.015);
-    }
-}
+/* 选项 A 再点脉冲（已移至整蛊动效之前，避免覆盖特效） */
 </style>

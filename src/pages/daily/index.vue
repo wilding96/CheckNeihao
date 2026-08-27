@@ -212,7 +212,10 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
     if (isLocked.value || isDone.value) return;
 
     // 选项 A 首次点击：整蛊拦截
-    if (idx === 0 && tryTrick()) return;
+    if (idx === 0 && tryTrick()) {
+        try { uni.vibrateShort(); } catch {}
+        return;
+    }
 
     // 第二次点击 A：归位 → 正常选中
     if (idx === 0) settleTrick();

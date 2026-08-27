@@ -9,8 +9,8 @@
 
         <!-- 选机制 -->
         <view v-if="phase === 'pick'" class="rl-pick">
-            <!-- 假装内耗：背景随选中机制变化 -->
-            <view class="rl-score-box" :style="scoreBoxStyle">
+            <!-- 假装内耗：三档风格背景（高内耗 = 发烧抖动，与结果页同语言） -->
+            <view class="rl-score-box" :class="scoreBoxClass">
                 <text class="rl-score-label">假装你有这么多内耗</text>
                 <text class="rl-score-num">{{ score }}%</text>
                 <text class="rl-score-reshuffle" @click="reshuffleScore">换一个 →</text>
@@ -110,16 +110,20 @@ const MECH_BG: Record<Mech, string> = {
 const DEFAULT_BG =
     "radial-gradient(ellipse at 50% 0%, rgba(204,75,55,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
 
-const scoreBoxStyle = computed(() => ({
-    background: selectedMech.value ? MECH_BG[selectedMech.value] : DEFAULT_BG,
-}));
+// 假装内耗档位：低/中/高三档背景（高分档带抖动）
+const scoreBoxClass = computed(() => {
+    const s = score.value;
+    if (s >= 70) return "rl-score-fever";
+    if (s >= 40) return "rl-score-neon";
+    return "rl-score-faded";
+});
 
 onMounted(() => {
-    score.value = 40 + Math.floor(Math.random() * 56); // 40 ~ 95
+    score.value = 10 + Math.floor(Math.random() * 86); // 10 ~ 95（三档都能摇到）
 });
 
 const reshuffleScore = () => {
-    score.value = 40 + Math.floor(Math.random() * 56);
+    score.value = 10 + Math.floor(Math.random() * 86);
 };
 
 const select = (m: Mech) => {
@@ -202,7 +206,7 @@ page {
     padding: 2rpx 12rpx;
 }
 
-/* 分数盒子（背景随选中机制切换） */
+/* 分数盒子（三档内耗风格：低-灰调 / 中-霓虹 / 高-发烧抖动） */
 .rl-score-box {
     display: flex;
     flex-direction: column;
@@ -212,6 +216,48 @@ page {
     padding: 32rpx 24rpx;
     margin-bottom: 40rpx;
     transition: background 0.3s ease;
+    background: linear-gradient(135deg, #e4e3df, #f0efe9);
+}
+.rl-score-box.rl-score-faded .rl-score-num,
+.rl-score-box.rl-score-faded .rl-score-label {
+    color: #6a6a6a;
+}
+.rl-score-box.rl-score-neon {
+    background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a);
+    animation: rlNeonBreathe 8s ease-in-out infinite;
+}
+.rl-score-box.rl-score-neon .rl-score-num {
+    color: #c8c0ff;
+    text-shadow: 3rpx 0 0 #ff00cc, -3rpx 0 0 #0066ff;
+}
+.rl-score-box.rl-score-neon .rl-score-label {
+    color: #9999cc;
+}
+.rl-score-box.rl-score-fever {
+    background: radial-gradient(ellipse at center, #5a1608 0%, #3a0e05 40%, #0a0100 100%);
+    animation: rlFeverShake 0.15s ease infinite alternate;
+}
+.rl-score-box.rl-score-fever .rl-score-num {
+    color: #ff9980;
+    text-shadow: 4rpx 4rpx 0 rgba(255, 30, 0, 0.4), -2rpx -2rpx 0 rgba(255, 60, 0, 0.3);
+}
+.rl-score-box.rl-score-fever .rl-score-label {
+    color: #cc6a5a;
+}
+.rl-score-box.rl-score-fever .rl-score-reshuffle {
+    color: #ff9980;
+}
+@keyframes rlNeonBreathe {
+    0%, 100% { background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a); }
+    50% { background: linear-gradient(180deg, #12122e, #220a40, #480a30); }
+}
+@keyframes rlFeverShake {
+    0% { transform: translate(0, 0); }
+    20% { transform: translate(-2rpx, 1rpx); }
+    40% { transform: translate(2rpx, -1rpx); }
+    60% { transform: translate(-1rpx, -1rpx); }
+    80% { transform: translate(1rpx, 1rpx); }
+    100% { transform: translate(0, 0); }
 }
 .rl-score-label {
     font-size: 20rpx;

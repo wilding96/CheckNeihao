@@ -46,7 +46,7 @@
                 </template>
                 <template #footer>
                     <view class="rs-footer">
-                        <view class="rs-btn rs-btn-copy" @click="copyPersonaLabel">复制人格标签 · 去群里扎心</view>
+                        <view class="rs-btn rs-btn-copy" @click="copyPersonaLabel">复制人格标签</view>
                         <view class="rs-btn rs-btn-back" @click="backToHome">← 重新选择场景</view>
                         <view class="rs-btn rs-btn-retry" @click="retryScene">再测一次</view>
                     </view>
@@ -260,7 +260,7 @@ const copyPersonaLabel = () => {
     const text = `我是「${persona.value.name}」内耗 ${sceneScore.value}%——你是什么？`;
     uni.setClipboardData({
         data: text,
-        success: () => uni.showToast({ title: "已复制，去群里扎心", icon: "none" }),
+        success: () => uni.showToast({ title: "已复制 · 发朋友圈装酷用", icon: "none" }),
         fail: () => uni.showToast({ title: "复制失败", icon: "none" }),
     });
 };
@@ -348,18 +348,20 @@ page {
 }
 .danmaku-item {
     position: absolute;
-    left: 100%;
+    left: 0;
     white-space: nowrap;
     color: #cc4b37;
     font-weight: 700;
     letter-spacing: 2rpx;
     opacity: 0.72;
-    animation: danmakuMove linear forwards;
+    /* both：延迟期套用起点帧（屏外右侧不露头），结束后保持终点帧（屏外左侧） */
+    animation: danmakuMove linear both;
     text-shadow: 1rpx 1rpx 0 rgba(26, 26, 26, 0.15);
 }
 @keyframes danmakuMove {
-    from { transform: translateX(0); }
-    to { transform: translateX(-120vw); }
+    /* 起点：左缘位于屏幕右外；终点：右缘恰好移出屏幕左外——长文案也不会残留 */
+    from { transform: translateX(100vw); }
+    to { transform: translateX(-100%); }
 }
 
 /* 大师勋章 */

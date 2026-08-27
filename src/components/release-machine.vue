@@ -266,6 +266,7 @@ const campfireBtnText = computed(() => {
 
 const onCampfireTap = () => {
   if (cleared.value || isVenting.value) return;
+  try { uni.vibrateShort(); } catch {}
   startDrain();
   emit("started");
   const ival = setInterval(() => {
@@ -300,6 +301,8 @@ const starPool = ["✦", "✧", "✨", "💫", "🌟"];
 
 const popBubble = (idx: number) => {
   if (cleared.value || bubbleState.value[idx] !== 0) return;
+  // 每戳破一个泡泡，短震一下
+  try { uni.vibrateShort(); } catch {}
   // 标记为正在破
   bubbleState.value[idx] = 2;
   bubblePopping.value = idx;
@@ -348,6 +351,7 @@ const tubHint = computed(() => {
 
 const onTubClick = () => {
   if (cleared.value || isVenting.value) return;
+  try { uni.vibrateShort(); } catch {}
   startDrain();
   emit("started");
 };
