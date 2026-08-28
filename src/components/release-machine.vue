@@ -124,16 +124,45 @@
       <text class="rm-tb-label">点击拔塞 · 放掉内耗</text>
       <text class="rm-tb-hint" :class="{ 'is-done': cleared }">{{ tubHint }}</text>
     </view>
+
+    <!-- ═══════════ E: 摸狗狗 ═══════════ -->
+    <view v-else-if="mechanism === 'puppy'" class="rm-pu">
+      <view class="rm-noise"></view>
+      <view class="rm-pu-stage">
+        <!-- 像素狗 + 手臂（canvas 2d 逐像素绘制） -->
+        <canvas
+          id="puppyCanvas"
+          type="2d"
+          class="rm-pu-canvas"
+          :class="{ 'is-happy': puppyPhase !== 'idle' }"
+        ></canvas>
+        <!-- 爱心粒子 -->
+        <text
+          v-for="h in puppyHearts"
+          :key="h.id"
+          class="rm-pu-heart"
+          :style="{ left: h.left + '%', fontSize: h.size + 'rpx' }"
+        >♥</text>
+      </view>
+      <text class="rm-pu-hint" :class="{ 'is-done': cleared }">{{ puppyHint }}</text>
+      <view
+        class="rm-pu-btn"
+        :class="{ 'is-venting': isVenting, 'is-done': cleared }"
+        @click="onPuppyTap"
+      >
+        <text>{{ puppyBtnText }}</text>
+      </view>
+    </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount } from "vue";
+import { ref, computed, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
 
 const props = defineProps<{
   score: number; // 0-100
-  /** 指定释放机制（自由畅玩时由用户选）；缺省则随机 */
-  mechanism?: "campfire" | "bubbles" | "tub";
+  /** 指定释放机制（自由畅玩时由用户选）；缺省则随机（不含 puppy） */
+  mechanism?: "campfire" | "bubbles" | "tub" | "puppy";
 }>();
 
 const emit = defineEmits<{
@@ -142,9 +171,9 @@ const emit = defineEmits<{
   'score-update': [value: number];
 }>();
 
-// 选机制：传入则用指定，否则随机 (B/C/D)
-const pool = ["campfire", "bubbles", "tub"] as const;
-const mechanism = ref<"campfire" | "bubbles" | "tub">(
+// 选机制：传入则用指定，否则随机（含 puppy，结果页释放器也会随机到摸狗狗）
+const pool = ["campfire", "bubbles", "tub", "puppy"] as const;
+const mechanism = ref<"campfire" | "bubbles" | "tub" | "puppy">(
   props.mechanism ?? pool[Math.floor(Math.random() * pool.length)]
 );
 
@@ -178,12 +207,22 @@ const finish = () => {
   if (mechanism.value === "campfire") {
     showFlash.value = true;
     sparkBurst();
+  } else if (mechanism.value === "puppy") {
+    puppyPhase.value = "done";
+    pDoneAt = performance.now();
+    if (puppyHeartTimer) {
+      clearInterval(puppyHeartTimer);
+      puppyHeartTimer = null;
+    }
+    puppyHeartBurst();
   }
   setTimeout(() => emit("cleared"), 700);
 };
 
 onBeforeUnmount(() => {
   if (drainTimer) clearInterval(drainTimer);
+  if (puppyHeartTimer) clearInterval(puppyHeartTimer);
+  if (pRafId) pCaf(pRafId);
 });
 
 // ═══════════ B: 篝火 ═══════════
@@ -354,6 +393,292 @@ const onTubClick = () => {
   try { uni.vibrateShort(); } catch {}
   startDrain();
   emit("started");
+};
+
+// ═══════════ E: 摸狗狗 ═══════════
+const puppyPhase = ref<"idle" | "petting" | "done">("idle");
+const puppyHearts = ref<{ id: number; left: number; size: number }[]>([]);
+let puppyHeartId = 0;
+let puppyHeartTimer: ReturnType<typeof setInterval> | null = null;
+
+// ── canvas 2d 像素绘制（复用 HTML 原型坐标，逻辑 384×348，顶部预留手臂空间）──
+const PS = 6;
+const PW = 64;
+const PH = 58;
+const PCX = 32;
+const PDOG_DY = 8;        // 狗整体下移 8 格（48px），顶部留给手臂
+const ARM_ON_Y = 9;       // 手臂落位后的手中心（逻辑 y，指尖触头顶）
+const ARM_HIDDEN_Y = -80;
+const PC = {
+  k: "#3a2514", f: "#f2b95c", h: "#fbd68a", d: "#d98d34",
+  c: "#faeed6", e: "#2b1608", w: "#ffffff", n: "#241208",
+  t: "#f08a8a", r: "#e8936e", col: "#cf5240",
+};
+let pctx: CanvasRenderingContext2D | null = null;
+let pcanvasReady = false;
+let pRafId = 0;
+let pPetStart = 0;
+let pDoneAt = 0;
+let pBlinkOn = false;
+let pBlinkAt = 0;
+let pNextBlink = 1600;
+
+// rAF 跨端兜底：优先全局 requestAnimationFrame，缺失则回退 setTimeout
+const pRaf = (cb: (n: number) => void): number =>
+  typeof requestAnimationFrame === "function"
+    ? requestAnimationFrame(cb)
+    : (setTimeout(() => cb(Date.now()), 16) as unknown as number);
+const pCaf = (id: number): void => {
+  if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+  else clearTimeout(id);
+};
+
+function ppx(x: number, y: number, col: string) {
+  const g = pctx; if (!g) return;
+  x = Math.round(x); y = Math.round(y);
+  if (x >= 0 && x < PW && y >= 0 && y < PH) {
+    g.fillStyle = col; g.fillRect(x * PS, y * PS, PS, PS);
+  }
+}
+function prect(x: number, y: number, w: number, h: number, col: string) {
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) ppx(i, j, col);
+}
+function pell(cx: number, cy: number, rx: number, ry: number, col: string) {
+  const x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry), y1 = Math.ceil(cy + ry);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry;
+    if (dx * dx + dy * dy <= 1) ppx(x, y, col);
+  }
+}
+function pmRect(x: number, y: number, w: number, h: number, col: string) {
+  for (let j = y; j < y + h; j++) for (let i = 0; i < w; i++) {
+    ppx(x + i, j, col); ppx(2 * PCX - (x + i), j, col);
+  }
+}
+function pmEll(cx: number, cy: number, rx: number, ry: number, col: string) {
+  const x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx);
+  const y0 = Math.floor(cy - ry), y1 = Math.ceil(cy + ry);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry;
+    if (dx * dx + dy * dy <= 1) { ppx(x, y, col); ppx(2 * PCX - x, y, col); }
+  }
+}
+function peyeCaret(cx: number, cy: number) {
+  ppx(cx - 1, cy + 1, PC.e); ppx(cx, cy, PC.e); ppx(cx + 1, cy + 1, PC.e);
+}
+
+function drawPuppyDog(o: { tailWag: number; hopY: number; mood: string; blink: boolean; tongue: boolean }) {
+  const g = pctx; if (!g) return;
+  g.clearRect(0, 0, PW * PS, PH * PS);
+  g.save();
+  g.translate(0, Math.round((o.hopY + PDOG_DY) * PS));
+  const tw = o.tailWag;
+  // 尾巴
+  pell(15, 37, 3.2, 3.2, PC.k); pell(15, 37, 2.4, 2.4, PC.d);
+  pell(11.5 + tw, 33, 2.8, 2.8, PC.k); pell(11.5 + tw, 33, 2.1, 2.1, PC.f);
+  pell(10 + tw * 1.5, 29, 2.4, 2.4, PC.k); pell(10 + tw * 1.5, 29, 1.8, 1.8, PC.h);
+  // 身体
+  pmEll(32, 33, 17, 13, PC.k);
+  pmEll(32, 33, 16, 12, PC.f);
+  pmEll(32, 32, 10, 8, PC.c);
+  pmEll(32, 40, 9, 4, PC.d);
+  // 前腿 + 爪
+  pmRect(21, 34, 7, 13, PC.k);
+  pmRect(22, 34, 5, 13, PC.f);
+  pmEll(24, 47, 4.5, 2.6, PC.k);
+  pmEll(24, 47, 3.6, 2.0, PC.c);
+  // 垂耳
+  pmEll(17, 13, 5.5, 8.5, PC.k);
+  pmEll(17, 13, 4.5, 7.5, PC.d);
+  pmEll(17, 14, 2.4, 4.5, PC.r);
+  // 头
+  pmEll(32, 11, 14, 12, PC.k);
+  pmEll(32, 11, 13, 11, PC.f);
+  pmEll(32, 7, 8, 4.5, PC.h);
+  // 口鼻
+  pmEll(32, 16.5, 7, 5.3, PC.c);
+  // 鼻子
+  pell(32, 14, 2.7, 2.2, PC.n);
+  ppx(31, 13, PC.w);
+  // 嘴巴
+  ppx(30, 17, PC.k); ppx(34, 17, PC.k);
+  ppx(31, 18, PC.k); ppx(32, 18, PC.k); ppx(33, 18, PC.k);
+  // 舌头
+  if (o.tongue) {
+    pell(32, 20, 2.3, 2.8, PC.k);
+    pell(32, 20, 1.7, 2.2, PC.t);
+  }
+  // 眼睛
+  if (o.mood === "happy") {
+    peyeCaret(25, 9); peyeCaret(39, 9);
+  } else if (o.blink) {
+    prect(24, 9, 4, 1, PC.e); prect(38, 9, 4, 1, PC.e);
+  } else {
+    pell(25, 9, 2, 2.4, PC.e); pell(39, 9, 2, 2.4, PC.e);
+    ppx(24, 8, PC.w); ppx(38, 8, PC.w);
+  }
+  // 项圈
+  prect(25, 22, 14, 2, PC.col);
+  pell(32, 25, 1.6, 1.6, PC.col);
+  g.restore();
+}
+
+function drawPuppyArm(cx: number, cy: number) {
+  const g = pctx; if (!g) return;
+  g.save();
+  g.translate(cx, cy);
+  g.scale(3, 3);
+  g.scale(1, -1);        // 手指朝下
+  g.translate(-13, -13);
+  const K = "#3a2514", SK = "#f2c9a0", L = "#fbe4c2";
+  const hp = (x: number, y: number, col: string) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  const he = (ecx: number, ecy: number, rx: number, ry: number, col: string) => {
+    for (let y = Math.floor(ecy - ry); y <= Math.ceil(ecy + ry); y++)
+      for (let x = Math.floor(ecx - rx); x <= Math.ceil(ecx + rx); x++) {
+        const dx = (x - ecx) / rx, dy = (y - ecy) / ry;
+        if (dx * dx + dy * dy <= 1) hp(x, y, col);
+      }
+  };
+  const hr = (x: number, y: number, w: number, h2: number, col: string) => {
+    for (let j = y; j < y + h2; j++) for (let i = x; i < x + w; i++) hp(i, j, col);
+  };
+  // 中指
+  he(13.5, 4, 2.2, 2.6, K); he(13.5, 4, 1.8, 2.2, SK);
+  hr(12, 6, 4, 7, K); hr(13, 6, 2, 7, SK);
+  // 食指
+  he(18.5, 6, 2, 2.2, K); he(18.5, 6, 1.6, 1.8, SK);
+  hr(17, 8, 4, 5, K); hr(18, 8, 2, 5, SK);
+  // 无名指
+  he(8.5, 6, 2, 2.2, K); he(8.5, 6, 1.6, 1.8, SK);
+  hr(7, 8, 4, 5, K); hr(8, 8, 2, 5, SK);
+  // 小指
+  he(4.5, 8, 1.8, 2, K); he(4.5, 8, 1.4, 1.6, SK);
+  hr(3.5, 9, 3, 4, K); hr(4.5, 9, 2, 4, SK);
+  // 掌心
+  he(13, 16, 10, 5.5, K); he(13, 16, 9, 4.8, SK);
+  // 拇指
+  he(4, 16, 2.4, 3.6, K); he(4, 16, 1.9, 3, SK);
+  // 指节高光
+  hp(13, 9, L); hp(18, 10, L); hp(8, 10, L); hp(4.5, 11, L);
+  g.restore();
+}
+
+function initPuppyCanvas() {
+  const inst = getCurrentInstance();
+  const q = uni.createSelectorQuery();
+  if (inst) q.in(inst.proxy as any);
+  q.select("#puppyCanvas")
+    .fields({ node: true, size: true }, (res: any) => {
+      if (!res || !res.node || !res.width) return;
+      const canvas = res.node as any;
+      const dpr = (uni.getSystemInfoSync().pixelRatio as number) || 1;
+      canvas.width = res.width * dpr;
+      canvas.height = res.height * dpr;
+      const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | null;
+      if (!ctx) return;
+      ctx.scale((dpr * res.width) / (PW * PS), (dpr * res.height) / (PH * PS));
+      pctx = ctx;
+      pcanvasReady = true;
+    })
+    .exec();
+}
+
+function puppyTick(now: number) {
+  if (!pcanvasReady || !pctx) {
+    pRafId = pRaf(puppyTick);
+    return;
+  }
+  const t = now / 1000;
+
+  // 眨眼
+  if (pBlinkOn) {
+    if (now - pBlinkAt > 110) pBlinkOn = false;
+  } else if (now - pNextBlink > 0) {
+    pBlinkOn = true; pBlinkAt = now; pNextBlink = now + 2200 + Math.random() * 2200;
+  }
+
+  let tailWag = 0, hopY = 0, mood = "normal", tongue = false;
+
+  if (puppyPhase.value === "idle") {
+    tailWag = Math.sin(t * 2.4) * 1.2;
+    hopY = Math.sin(t * 1.8) * 0.14;
+  } else if (puppyPhase.value === "petting") {
+    tailWag = Math.sin(t * 8) * 3.0;
+    hopY = Math.sin(t * 3.6) * 0.28;
+    mood = "happy"; tongue = true;
+  } else {
+    const el = t - pDoneAt / 1000;
+    tailWag = Math.sin(t * 14) * 4.4;
+    mood = "happy"; tongue = true;
+    hopY = el < 5 ? -Math.abs(Math.sin(el * 4.2)) * 2.6 : Math.sin(t * 3) * 0.3;
+  }
+
+  drawPuppyDog({ tailWag, hopY, mood, blink: pBlinkOn, tongue });
+
+  // 手臂：petting 落下 + 抚摸；done 抬起
+  const armCx = PCX * PS;
+  if (puppyPhase.value === "petting") {
+    const el = (now - pPetStart) / 1000;
+    const fallT = 0.45;
+    const cy = el < fallT
+      ? ARM_HIDDEN_Y + (el / fallT) * (ARM_ON_Y - ARM_HIDDEN_Y)
+      : ARM_ON_Y;
+    const wob = el < fallT ? 0 : Math.sin(t * 7) * 10;
+    drawPuppyArm(armCx + wob, cy);
+  } else if (puppyPhase.value === "done") {
+    const el = (now - pDoneAt) / 1000;
+    const lift = Math.min(el / 0.4, 1);
+    const cy = ARM_ON_Y - lift * (ARM_ON_Y - ARM_HIDDEN_Y);
+    if (el < 0.4) drawPuppyArm(armCx, cy);
+  }
+
+  pRafId = pRaf(puppyTick);
+}
+
+onMounted(() => {
+  if (mechanism.value !== "puppy") return;
+  initPuppyCanvas();
+  pRafId = pRaf(puppyTick);
+});
+
+const puppyHint = computed(() => {
+  if (cleared.value) return "✦ 摸摸就满足了 · 内耗已释放 ✓";
+  if (isVenting.value) return "正在摸摸… 好舒服";
+  return "点一下，把手放到狗狗头上摸一摸";
+});
+const puppyBtnText = computed(() => {
+  if (cleared.value) return "已释放 ✓";
+  if (isVenting.value) return "摸一摸中…";
+  return "摸摸它 🐾";
+});
+
+const spawnPuppyHeart = (burst = false) => {
+  const id = ++puppyHeartId;
+  puppyHearts.value.push({
+    id,
+    left: burst ? 18 + Math.random() * 64 : 30 + Math.random() * 40,
+    size: burst ? 30 + Math.random() * 32 : 26 + Math.random() * 18,
+  });
+  setTimeout(() => {
+    puppyHearts.value = puppyHearts.value.filter((h) => h.id !== id);
+  }, 1600);
+};
+
+const puppyHeartBurst = () => {
+  for (let i = 0; i < 8; i++) {
+    setTimeout(() => spawnPuppyHeart(true), i * 70);
+  }
+};
+
+const onPuppyTap = () => {
+  if (cleared.value || isVenting.value) return;
+  try { uni.vibrateShort(); } catch {}
+  puppyPhase.value = "petting";
+  pPetStart = performance.now();
+  startDrain();
+  emit("started");
+  puppyHeartTimer = setInterval(() => spawnPuppyHeart(false), 340);
 };
 </script>
 
@@ -856,4 +1181,92 @@ const onTubClick = () => {
   transition: color 0.3s;
 }
 .rm-tb-hint.is-done { color: #1a1a1a; font-weight: 700; }
+
+/* ═══════════ E: 摸狗狗 ═══════════ */
+.rm-pu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 2rpx solid #1a1a1a;
+  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(255, 200, 110, 0.20) 0%, transparent 55%),
+    radial-gradient(ellipse at 0% 100%, rgba(240, 170, 80, 0.14) 0%, transparent 50%),
+    linear-gradient(135deg, #fff9ef 0%, #fdf0da 100%);
+  padding: 20rpx 28rpx 32rpx;
+  position: relative;
+}
+.rm-pu-stage {
+  position: relative;
+  width: 100%;
+  height: 580rpx;
+  overflow: hidden;
+}
+/* 像素狗 canvas（宽高比需保持 384:348，避免变形） */
+.rm-pu-canvas {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 640rpx;
+  height: 580rpx;
+}
+.rm-pu-canvas.is-happy {
+  animation: puHappy 0.5s ease-in-out infinite alternate;
+}
+@keyframes puHappy {
+  0% { transform: translateX(-50%) translateY(0) rotate(-1.5deg); }
+  100% { transform: translateX(-50%) translateY(-8rpx) rotate(1.5deg); }
+}
+/* 爱心粒子 */
+.rm-pu-heart {
+  position: absolute;
+  top: 24rpx;
+  color: #e6536f;
+  pointer-events: none;
+  z-index: 6;
+  animation: puHeartFloat 1.6s ease-out forwards;
+}
+@keyframes puHeartFloat {
+  0% { opacity: 0; transform: translateY(0) scale(0.4); }
+  15% { opacity: 1; transform: translateY(-12rpx) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-160rpx) scale(0.9); }
+}
+/* 提示 + 按钮 */
+.rm-pu-hint {
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: #666;
+  letter-spacing: 1rpx;
+  transition: color 0.3s;
+}
+.rm-pu-hint.is-done { color: #1a1a1a; font-weight: 700; }
+.rm-pu-btn {
+  margin-top: 16rpx;
+  padding: 16rpx 44rpx;
+  border: 2rpx solid #1a1a1a;
+  box-shadow: 3rpx 3rpx 0 #1a1a1a;
+  background: #fff;
+  font-size: 24rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  transition: all 0.1s;
+}
+.rm-pu-btn:active {
+  transform: translate(2rpx, 2rpx);
+  box-shadow: 1rpx 1rpx 0 #1a1a1a;
+}
+.rm-pu-btn.is-venting {
+  background: #1a1a1a;
+  color: #f9f8f6;
+  box-shadow: 3rpx 3rpx 0 #cc4b37;
+  border-color: #cc4b37;
+}
+.rm-pu-btn.is-done {
+  background: #f0efea;
+  color: #999;
+  border-color: #999;
+  box-shadow: none;
+  pointer-events: none;
+}
 </style>

@@ -49,6 +49,16 @@
                     <text class="rl-mech-desc">拔塞放掉</text>
                 </view>
                 <view
+                    class="rl-mech"
+                    :class="{ 'is-active': selectedMech === 'puppy' }"
+                    :style="{ background: MECH_BG.puppy }"
+                    @click="select('puppy')"
+                >
+                    <text class="rl-mech-icon">🐶</text>
+                    <text class="rl-mech-name">摸狗狗</text>
+                    <text class="rl-mech-desc">摸摸狗头</text>
+                </view>
+                <view
                     class="rl-mech rl-mech-random"
                     :style="{ background: DEFAULT_BG }"
                     @click="selectRandom"
@@ -90,7 +100,7 @@ import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
 import { useRelease } from "@/composables/use-release";
 
-type Mech = "campfire" | "bubbles" | "tub";
+type Mech = "campfire" | "bubbles" | "tub" | "puppy";
 
 const phase = ref<"pick" | "playing" | "healing">("pick");
 const mechanism = ref<Mech>("campfire");
@@ -106,6 +116,8 @@ const MECH_BG: Record<Mech, string> = {
         "radial-gradient(ellipse at 20% 10%, rgba(120,200,255,0.20) 0%, transparent 50%), radial-gradient(ellipse at 100% 100%, rgba(180,130,255,0.14) 0%, transparent 55%), linear-gradient(135deg, #f8faff 0%, #efeaff 100%)",
     tub:
         "radial-gradient(ellipse at 0% 0%, rgba(80,200,190,0.22) 0%, transparent 50%), radial-gradient(ellipse at 100% 100%, rgba(60,120,200,0.14) 0%, transparent 55%), linear-gradient(135deg, #f2fffd 0%, #e7f3ff 100%)",
+    puppy:
+        "radial-gradient(ellipse at 80% 0%, rgba(255,200,110,0.22) 0%, transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(240,170,80,0.14) 0%, transparent 50%), linear-gradient(135deg, #fff9ef 0%, #fdf0da 100%)",
 };
 const DEFAULT_BG =
     "radial-gradient(ellipse at 50% 0%, rgba(204,75,55,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
@@ -131,7 +143,7 @@ const select = (m: Mech) => {
 };
 
 const selectRandom = () => {
-    const pool: Mech[] = ["campfire", "bubbles", "tub"];
+    const pool: Mech[] = ["campfire", "bubbles", "tub", "puppy"];
     selectedMech.value = pool[Math.floor(Math.random() * pool.length)];
 };
 
@@ -329,6 +341,9 @@ page {
     font-size: 18rpx;
     color: #777;
     letter-spacing: 1rpx;
+}
+.rl-mech-random {
+    grid-column: 1 / -1;
 }
 
 /* 开始释放 */
