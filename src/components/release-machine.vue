@@ -209,7 +209,7 @@ const finish = () => {
     sparkBurst();
   } else if (mechanism.value === "puppy") {
     puppyPhase.value = "done";
-    pDoneAt = performance.now();
+    pDoneAt = Date.now();
     if (puppyHeartTimer) {
       clearInterval(puppyHeartTimer);
       puppyHeartTimer = null;
@@ -584,11 +584,12 @@ function initPuppyCanvas() {
     .exec();
 }
 
-function puppyTick(now: number) {
+function puppyTick(_now: number) {
   if (!pcanvasReady || !pctx) {
     pRafId = pRaf(puppyTick);
     return;
   }
+  const now = Date.now();
   const t = now / 1000;
 
   // 眨眼
@@ -675,7 +676,7 @@ const onPuppyTap = () => {
   if (cleared.value || isVenting.value) return;
   try { uni.vibrateShort(); } catch {}
   puppyPhase.value = "petting";
-  pPetStart = performance.now();
+  pPetStart = Date.now();
   startDrain();
   emit("started");
   puppyHeartTimer = setInterval(() => spawnPuppyHeart(false), 340);

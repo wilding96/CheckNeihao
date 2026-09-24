@@ -289,3 +289,82 @@ export function useCatGenerator(initialGenome?: CatGenome, forceShiny = false) {
 
   return { svg, genome, randomize, isShiny, setForceShiny };
 }
+
+// ===== 把猫绘制到 2d canvas（供海报保存使用，不依赖 SVG feDisplacementMap 滤镜） =====
+function tracePath(ctx: any, d: string) {
+  const segs = parsePathCommands(d);
+  ctx.beginPath();
+  for (const seg of segs) {
+    const cmd = seg.cmd;
+    const n = seg.nums;
+    if (cmd === "M" || cmd === "m") {
+      ctx.moveTo(n[0], n[1]);
+    } else if (cmd === "C" || cmd === "c") {
+      for (let i = 0; i + 5 < n.length; i += 6) {
+        ctx.bezierCurveTo(n[i], n[i + 1], n[i + 2], n[i + 3], n[i + 4], n[i + 5]);
+      }
+    } else if (cmd === "L" || cmd === "l") {
+      for (let i = 0; i + 1 < n.length; i += 2) {
+        ctx.lineTo(n[i], n[i + 1]);
+      }
+    } else if (cmd === "H" || cmd === "h") {
+      for (const v of n) ctx.lineTo(v, 0);
+    } else if (cmd === "V" || cmd === "v") {
+      for (const v of n) ctx.lineTo(0, v);
+    }
+  }
+}
+
+export function drawCatToCanvas(
+  ctx: any,
+  genome: CatGenome,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const src = SPLIT_CATS[genome.srcIdx % SPLIT_CATS.length];
+  const scheme = ALL_SCHEMES[genome.schemeIdx % ALL_SCHEMES.length];
+  const vb = src.viewBox.split(" ").map(Number);
+  const [vbx, vby, vbw, vbh] = vb;
+
+  const seedSrc =
+    genome.srcIdx * 100 +
+    genome.morphIdx * 10 +
+    Math.round(genome.strength * 10) +
+    (genome.mirror ? 5000 : 0);
+  const rand = seededRandom(seedSrc);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  const scale = Math.min(w / vbw, h / vbh);
+  const ox = x + (w - vbw * scale) / 2;
+  const oy = y + (h - vbh * scale) / 2;
+
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
+  ctx.translate(-vbx, -vby);
+
+  if (genome.mirror) {
+    ctx.translate(vbx + vbw / 2, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-(vbx + vbw / 2), 0);
+  }
+
+  ctx.translate(vbx + vbw / 2, vby + vbh / 2);
+  ctx.scale(genome.sx, genome.sy);
+  ctx.translate(-(vbx + vbw / 2), -(vby + vbh / 2));
+
+  for (const p of src.paths) {
+    const color = colorFromPath(p.fill, scheme.colors);
+    const d = morphPath(p.d, genome.strength, rand);
+    tracePath(ctx, d);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  ctx.restore();
+}

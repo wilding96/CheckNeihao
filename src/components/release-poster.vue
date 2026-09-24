@@ -1,5 +1,6 @@
 <template>
-    <view class="poster">
+    <view class="poster-wrap">
+        <view class="poster">
         <!-- 噪点颗粒层 -->
         <view class="poster-noise"></view>
 
@@ -61,16 +62,21 @@
                         class="poster-qr-img"
                     />
                 </view>
-                <text class="poster-hint">截屏保存</text>
+                <text class="poster-hint">长按识别 · 一起测测</text>
             </view>
+        </view>
+        <canvas type="2d" id="posterCanvas" class="poster-canvas"></canvas>
+        </view>
+        <view class="poster-save" :class="{ 'is-saving': saving }" @click="savePoster">
+            <text>{{ saving ? '保存中…' : '保存海报' }}</text>
         </view>
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from "vue";
+import { computed, ref, watch, onMounted, getCurrentInstance } from "vue";
 import { themeConfetti } from "@/data/release-themes";
-import { useCatGenerator } from "@/composables/use-cat-generator";
+import { useCatGenerator, drawCatToCanvas } from "@/composables/use-cat-generator";
 import qrSrc from "@/static/erweima.jpg";
 
 const props = defineProps<{
@@ -84,7 +90,7 @@ const props = defineProps<{
 // 海报主文：有人格处方时用处方（诊断书），否则回落到随机治愈语
 const displayMessage = computed(() => props.personaPrescription || props.message);
 
-const { svg, randomize, isShiny, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
+const { svg, genome, randomize, isShiny, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
 
 watch(() => props.forceShiny, (v) => {
     setForceShiny(v ?? false);
@@ -147,6 +153,190 @@ const confettiParticles = computed(() => {
         left: 10 + Math.floor(Math.random() * 80),
     }));
 });
+const instance = getCurrentInstance();
+const saving = ref(false);
+
+function wrapText(ctx: any, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const ch of text) {
+    if (ctx.measureText(line + ch).width > maxWidth && line) {
+      lines.push(line);
+      line = ch;
+    } else {
+      line += ch;
+    }
+  }
+  if (line) lines.push(line);
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], x, y + i * lineHeight);
+  }
+}
+
+function loadImage(canvas: any, src: string): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const img = canvas.createImage();
+    img.onload = () => resolve(img);
+    img.onerror = (e: any) => reject(e);
+    img.src = src;
+  });
+}
+
+function drawTrimMarks(ctx: any, s: number, w: number, h: number) {
+  const len = 24 * s;
+  const off = 8 * s;
+  ctx.strokeStyle = "#1a1a1a";
+  ctx.lineWidth = 3 * s;
+  ctx.beginPath();
+  ctx.moveTo(off, off + len); ctx.lineTo(off, off); ctx.lineTo(off + len, off);
+  ctx.moveTo(w - off - len, off); ctx.lineTo(w - off, off); ctx.lineTo(w - off, off + len);
+  ctx.moveTo(off, h - off - len); ctx.lineTo(off, h - off); ctx.lineTo(off + len, h - off);
+  ctx.moveTo(w - off - len, h - off); ctx.lineTo(w - off, h - off); ctx.lineTo(w - off, h - off - len);
+  ctx.stroke();
+}
+
+async function drawPoster(ctx: any, canvas: any, W: number, H: number) {
+  const s = W / 750;
+  const padX = 40 * s;
+  const padTop = 64 * s;
+  const padBottom = 40 * s;
+  const shadow = 8 * s;
+
+  ctx.fillStyle = "#1a1a1a";
+  ctx.fillRect(shadow, shadow, W - shadow, H - shadow);
+
+  ctx.fillStyle = "#f9f8f6";
+  ctx.fillRect(0, 0, W - shadow, H - shadow);
+
+  ctx.strokeStyle = "#1a1a1a";
+  ctx.lineWidth = 2 * s;
+  ctx.strokeRect(1 * s, 1 * s, W - shadow - 2 * s, H - shadow - 2 * s);
+
+  drawTrimMarks(ctx, s, W - shadow, H - shadow);
+
+  ctx.textBaseline = "top";
+
+  const catSize = 340 * s;
+  const catCx = (W - shadow) - padX - catSize / 2;
+  const catCy = (H - shadow) / 2;
+  const catBg = (catBgStyle.value && catBgStyle.value.backgroundColor) || "rgba(235,159,39,0.12)";
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = catBg;
+  ctx.beginPath();
+  ctx.arc(catCx, catCy, catSize / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  try {
+    const pad = 60 * s;
+    drawCatToCanvas(ctx, genome.value, catCx - catSize / 2 + pad, catCy - catSize / 2 + pad, catSize - pad * 2, catSize - pad * 2);
+  } catch { /* 猫绘制失败不阻断 */ }
+
+  ctx.fillStyle = "#888";
+  ctx.font = "bold " + Math.round(20 * s) + "px sans-serif";
+  ctx.fillText("NEI HAO · 内耗诊断书", padX, padTop);
+
+  if (props.personaName) {
+    ctx.fillStyle = "#cc4b37";
+    ctx.font = "bold " + Math.round(32 * s) + "px sans-serif";
+    ctx.fillText("已确诊 · 「" + props.personaName + "」", padX, padTop + 30 * s);
+  }
+
+  ctx.fillStyle = "#333";
+  ctx.font = "italic " + Math.round(30 * s) + "px sans-serif";
+  const textMaxW = (W - shadow) - padX - 180 * s - 20 * s;
+  wrapText(ctx, displayMessage.value, padX, padTop + 96 * s, textMaxW, 44 * s);
+
+  const qrSize = 120 * s;
+  const qrX = padX;
+  const qrY = (H - shadow) - padBottom - qrSize;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(qrX, qrY, qrSize, qrSize);
+  ctx.strokeStyle = "#1a1a1a";
+  ctx.lineWidth = 2 * s;
+  ctx.strokeRect(qrX, qrY, qrSize, qrSize);
+
+  try {
+    const img = await loadImage(canvas, qrSrc);
+    ctx.drawImage(img, qrX + 6 * s, qrY + 6 * s, qrSize - 12 * s, qrSize - 12 * s);
+  } catch { /* QR 缺失不阻断 */ }
+
+  ctx.fillStyle = "#888";
+  ctx.font = Math.round(20 * s) + "px sans-serif";
+  ctx.fillText("扫码 · 一起测测", qrX, qrY + qrSize + 10 * s);
+}
+
+async function savePoster() {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    const inst = instance;
+    const query = uni.createSelectorQuery() as any;
+    if (inst) query.in(inst.proxy as any);
+
+    const results: any = await new Promise((resolve, reject) => {
+      query
+        .select("#posterCanvas").fields({ node: true, size: true })
+        .select(".poster").boundingClientRect()
+        .exec((res: any) => {
+          if (res && res[0] && res[0].node && res[1] && res[1].width && res[1].height) {
+            resolve(res);
+          } else {
+            reject(new Error("poster not ready"));
+          }
+        });
+    });
+
+    const canvas: any = results[0].node;
+    const posterRect: any = results[1];
+    const W = 750;
+    const ratio = posterRect.height / posterRect.width;
+    const H = Math.max(1, Math.round(W * ratio));
+    canvas.width = W;
+    canvas.height = H;
+
+    const ctx = canvas.getContext("2d");
+    await drawPoster(ctx, canvas, W, H);
+
+    const tempFilePath: string = await new Promise((resolve, reject) => {
+      (uni as any).canvasToTempFilePath({
+        canvas,
+        x: 0,
+        y: 0,
+        width: W,
+        height: H,
+        destWidth: W,
+        destHeight: H,
+        success: (r: any) => resolve(r.tempFilePath),
+        fail: (e: any) => reject(e),
+      });
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      uni.saveImageToPhotosAlbum({
+        filePath: tempFilePath,
+        success: () => resolve(),
+        fail: (e: any) => reject(e),
+      });
+    });
+
+    uni.showToast({ title: "已保存到相册", icon: "none" });
+  } catch (e: any) {
+    const msg = (e && e.errMsg) || (e && e.message) || "";
+    if (msg.includes("auth") || msg.includes("authorize") || msg.includes("deny")) {
+      uni.showModal({
+        title: "需要授权",
+        content: "请在设置中允许保存到相册",
+        confirmText: "去设置",
+        success: (r) => { if (r.confirm) uni.openSetting(); },
+      });
+    } else {
+      uni.showToast({ title: "保存失败，请重试", icon: "none" });
+    }
+  } finally {
+    saving.value = false;
+  }
+}
 </script>
 
 <style scoped>
@@ -449,4 +639,25 @@ const confettiParticles = computed(() => {
     50% { opacity: 0.2; transform: scale(0.6) rotate(120deg); }
     75% { opacity: 0.85; transform: scale(1.05) rotate(180deg); }
 }
+/* 保存海报按钮状态 + 隐藏 canvas */
+.poster-wrap { display: flex; flex-direction: column; width: 100%; }
+.poster-save {
+    margin-top: 4rpx;
+    padding: 24rpx;
+    text-align: center;
+    border: 2rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    font-size: 26rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+}
+.poster-save:active {
+    opacity: 0.85;
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+.poster-save.is-saving { opacity: 0.6; pointer-events: none; }
+.poster-canvas { position: fixed; left: -9999px; top: 0; width: 750px; height: 1200px; }
 </style>
