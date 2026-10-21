@@ -7,6 +7,13 @@
       }
     },
     {
+      "path": "pages/spend/index",
+      "style": {
+        "navigationBarTitleText": "消费冷静室",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
       "path": "pages/daily/index",
       "style": {
         "navigationBarTitleText": "今日一题"
@@ -48,5 +55,21 @@
     "navigationBarTitleText": "NEI HAO",
     "navigationBarBackgroundColor": "#F8F8F8",
     "backgroundColor": "#F8F8F8"
+  },
+  "tabBar": {
+    "color": "#777777",
+    "selectedColor": "#CC4B37",
+    "backgroundColor": "#F9F8F6",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "内耗检测"
+      },
+      {
+        "pagePath": "pages/spend/index",
+        "text": "消费冷静室"
+      }
+    ]
   }
 }
