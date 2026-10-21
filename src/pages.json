@@ -20,6 +20,12 @@
       }
     },
     {
+      "path": "pages/spend-detail/index",
+      "style": {
+        "navigationBarTitleText": "审批详情"
+      }
+    },
+    {
       "path": "pages/daily/index",
       "style": {
         "navigationBarTitleText": "今日一题"
