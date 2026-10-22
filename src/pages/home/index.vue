@@ -6,7 +6,7 @@
                 <text class="masthead-vol">VOL.{{ issueNo }} · 内耗日报</text>
                 <text class="masthead-date">{{ dateLabel }}</text>
             </view>
-            <text class="masthead-title">NEI HAO</text>
+            <text class="masthead-title">内耗实验室</text>
             <view class="masthead-rule"></view>
         </view>
 
@@ -15,7 +15,7 @@
             <view class="onboard-card" @click.stop>
                 <view class="onboard-header">
                     <text class="onboard-title">小提示</text>
-                    <text class="onboard-sub">内耗检测器使用指南</text>
+                    <text class="onboard-sub">内耗实验室 · 检测指南</text>
                 </view>
                 <view class="onboard-steps">
                     <view class="onboard-step">
@@ -110,6 +110,8 @@
                 </view>
             </view>
 
+            <StreakMilestone :streak="streak" />
+
             <view class="scene-grid">
                 <view
                     v-for="(row, ri) in sceneRows"
@@ -166,7 +168,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { scenes as sceneList } from "@/data/questions";
-import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
+import { onLoad, onShow, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getStreak,
     hasAnsweredToday,
@@ -177,6 +179,7 @@ import { useUnlocks } from "@/composables/use-unlocks";
 import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import RewardModal from "@/components/reward-modal.vue";
+import StreakMilestone from "@/components/streak-milestone.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
 const { allMilestones, has: hasUnlock } = useUnlocks();
@@ -413,6 +416,12 @@ onMounted(() => {
     checkPendingReward();
 });
 
+onShow(() => {
+    streak.value = getStreak();
+    hasAnswered.value = hasAnsweredToday();
+    totalChecked.value = getCollectedDaysCount();
+});
+
 const goDaily = () => {
     uni.navigateTo({
         url: "/pages/daily/index",
@@ -592,7 +601,7 @@ page {
     background: #fff;
     border: 2rpx solid #1a1a1a;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    padding: 20rpx 24rpx;
+    padding: 40rpx 32rpx;
     margin-bottom: 16rpx;
     transform: skewX(-6deg);
 }
@@ -615,14 +624,14 @@ page {
     min-width: 0;
 }
 .daily-row-label {
-    font-size: 28rpx;
+    font-size: 40rpx;
     font-weight: 900;
     color: #1a1a1a;
     letter-spacing: 3rpx;
     line-height: 1.2;
 }
 .daily-row-sub {
-    font-size: 18rpx;
+    font-size: 24rpx;
     color: #999;
     font-weight: 500;
     letter-spacing: 1rpx;
@@ -640,8 +649,8 @@ page {
     align-items: center;
     justify-content: center;
     gap: 4rpx;
-    width: 92rpx;
-    height: 84rpx;
+    width: 104rpx;
+    height: 96rpx;
     border: 2rpx solid #1a1a1a;
     background: #f9f8f6;
     box-shadow: 2rpx 2rpx 0 #1a1a1a;

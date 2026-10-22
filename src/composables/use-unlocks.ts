@@ -133,6 +133,11 @@ export function useUnlocks() {
     return unlockedKeys.value.includes(key);
   }
 
+  /** 重新从本地读取已解锁项（页面 onShow 返回时刷新用） */
+  function refresh() {
+    unlockedKeys.value = loadUnlocks();
+  }
+
   return {
     unlockedKeys,
     unlockedItems,
@@ -140,6 +145,7 @@ export function useUnlocks() {
     checkUnlocks,
     getProgress,
     has,
+    refresh,
     allMilestones: UNLOCKS,
   };
 }

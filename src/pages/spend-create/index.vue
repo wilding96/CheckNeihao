@@ -1,10 +1,10 @@
 <template>
     <view class="form-page">
         <view class="form-head">
-            <text class="form-kicker">SPEND APPROVAL / 01</text>
-            <text class="form-title">这笔钱，</text>
-            <text class="form-title form-title-muted">真的要花吗？</text>
-            <text class="form-sub">写清楚一点，朋友才有机会拦住你。</text>
+            <text class="form-kicker">IMPULSE CHECK-IN / 01</text>
+            <text class="form-title">这个冲动，</text>
+            <text class="form-title form-title-muted">现在就要兑现吗？</text>
+            <text class="form-sub">写清楚一点，朋友才知道怎么帮你看看。</text>
         </view>
 
         <view class="form-card">
@@ -77,7 +77,7 @@
             :class="{ 'submit-button-disabled': submitting }"
             @click="submit"
         >
-            <text>{{ submitting ? "正在递交……" : "交给朋友审批" }}</text>
+            <text>{{ submitting ? "正在放进去……" : "放进观察舱" }}</text>
             <text class="submit-arrow">→</text>
         </view>
     </view>

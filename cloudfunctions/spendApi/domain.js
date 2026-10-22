@@ -11,6 +11,7 @@ const ALLOWED_REASON_TAGS = new Set([
     "expensive",
     "support",
 ]);
+const REASON_TAG_ORDER = Array.from(ALLOWED_REASON_TAGS);
 
 class ApiError extends Error {
     constructor(code, message) {
@@ -97,12 +98,27 @@ function normalizeVoteInput(input = {}) {
     const vote = String(input.vote ?? "");
     const reasonTag = input.reasonTag ? String(input.reasonTag) : "";
     if (vote !== "yes" && vote !== "no") {
-        throw new ApiError("INVALID_VOTE", "请选择通过或驳回");
+        throw new ApiError("INVALID_VOTE", "请选择可以下单或再想想");
     }
     if (reasonTag && !ALLOWED_REASON_TAGS.has(reasonTag)) {
-        throw new ApiError("INVALID_REASON_TAG", "审批标签无效");
+        throw new ApiError("INVALID_REASON_TAG", "投票理由无效");
     }
     return { vote, reasonTag };
+}
+
+function summarizeVoteTags(votes = []) {
+    const counts = new Map();
+    for (const vote of votes) {
+        const tag = String(vote?.reasonTag || "");
+        if (!ALLOWED_REASON_TAGS.has(tag)) continue;
+        counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+
+    return Array.from(counts, ([tag, count]) => ({ tag, count })).sort(
+        (left, right) =>
+            right.count - left.count ||
+            REASON_TAG_ORDER.indexOf(left.tag) - REASON_TAG_ORDER.indexOf(right.tag),
+    );
 }
 
 function hashValue(value) {
@@ -152,6 +168,7 @@ module.exports = {
     requestDocId,
     settleAfterVote,
     startOfBeijingDay,
+    summarizeVoteTags,
     toMillis,
     voteDocId,
 };

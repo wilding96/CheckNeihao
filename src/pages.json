@@ -3,26 +3,26 @@
     {
       "path": "pages/home/index",
       "style": {
-        "navigationBarTitleText": "首页"
+        "navigationBarTitleText": "内耗实验室"
       }
     },
     {
       "path": "pages/spend/index",
       "style": {
-        "navigationBarTitleText": "消费冷静室",
+        "navigationBarTitleText": "冲动观察舱",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/spend-create/index",
       "style": {
-        "navigationBarTitleText": "发起审批"
+        "navigationBarTitleText": "放进观察舱"
       }
     },
     {
       "path": "pages/spend-detail/index",
       "style": {
-        "navigationBarTitleText": "审批详情"
+        "navigationBarTitleText": "朋友怎么说"
       }
     },
     {
@@ -64,7 +64,7 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "NEI HAO",
+    "navigationBarTitleText": "内耗实验室",
     "navigationBarBackgroundColor": "#F8F8F8",
     "backgroundColor": "#F8F8F8"
   },
@@ -80,7 +80,7 @@
       },
       {
         "pagePath": "pages/spend/index",
-        "text": "消费冷静室"
+        "text": "冲动观察舱"
       }
     ]
   }

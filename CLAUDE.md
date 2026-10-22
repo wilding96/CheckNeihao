@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**NEI HAO** — 内耗检测器 / 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学习、家庭、生活、恋爱五个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。另有"每日一题"打卡功能。
+**内耗实验室** — 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学习、家庭、生活、恋爱五个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。另有"每日一题"打卡与"冲动观察舱"功能。
 
 ## Dev Commands
 

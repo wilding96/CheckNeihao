@@ -11,6 +11,7 @@ const {
     normalizeVoteInput,
     priceToCents,
     settleAfterVote,
+    summarizeVoteTags,
     voteDocId,
 } = require("../cloudfunctions/spendApi/domain.js");
 
@@ -102,4 +103,34 @@ test("同一申请与用户生成稳定投票 ID", () => {
 test("金额格式化保留两位小数", () => {
     assert.equal(formatPrice(1500), "15.00");
     assert.equal(formatPrice(1508), "15.08");
+});
+
+test("审批标签按数量汇总并忽略空标签", () => {
+    assert.deepEqual(
+        summarizeVoteTags([
+            { reasonTag: "alternative" },
+            { reasonTag: "support" },
+            { reasonTag: "alternative" },
+            { reasonTag: "" },
+        ]),
+        [
+            { tag: "alternative", count: 2 },
+            { tag: "support", count: 1 },
+        ],
+    );
+});
+
+test("数量相同时审批标签按预设顺序汇总", () => {
+    assert.deepEqual(
+        summarizeVoteTags([
+            { reasonTag: "support" },
+            { reasonTag: "expensive" },
+            { reasonTag: "needless" },
+        ]),
+        [
+            { tag: "needless", count: 1 },
+            { tag: "expensive", count: 1 },
+            { tag: "support", count: 1 },
+        ],
+    );
 });

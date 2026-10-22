@@ -1,19 +1,19 @@
 <template>
     <view class="detail-page">
         <view v-if="loading" class="state-card">
-            <text>正在调取审批记录……</text>
+            <text>正在打开观察舱……</text>
         </view>
 
         <view v-else-if="error" class="state-card state-error">
             <text class="error-code">LINK ERROR</text>
             <text class="error-copy">{{ error }}</text>
-            <view class="back-button" @click="backToSpend">回到消费冷静室</view>
+            <view class="back-button" @click="backToSpend">回到冲动观察舱</view>
         </view>
 
         <template v-else-if="request">
             <view class="masthead">
                 <view class="masthead-top">
-                    <text class="masthead-kicker">SPEND APPROVAL</text>
+                    <text class="masthead-kicker">IMPULSE CHECK-IN</text>
                     <text class="status-pill" :class="statusClass">
                         {{ statusText }}
                     </text>
@@ -34,7 +34,7 @@
 
             <view class="vote-board">
                 <view class="vote-board-head">
-                    <text>审批进度</text>
+                    <text>朋友怎么说</text>
                     <text>{{ totalVotes }}/{{ request.minVotes }}</text>
                 </view>
                 <view class="vote-dots">
@@ -46,9 +46,27 @@
                     ></view>
                 </view>
                 <view class="vote-counts">
-                    <text>通过 {{ request.yesCount }}</text>
-                    <text>驳回 {{ request.noCount }}</text>
+                    <text>可以下单 {{ request.yesCount }}</text>
+                    <text>再想想 {{ request.noCount }}</text>
                     <text>{{ remainingText }}</text>
+                </view>
+                <view
+                    v-if="tagTotal > 0"
+                    class="tag-summary-toggle"
+                    @click="showTags = !showTags"
+                >
+                    <text>{{ showTags ? "收起理由" : "看看理由" }}</text>
+                    <text class="tag-summary-badge">{{ tagTotal }}</text>
+                </view>
+                <view v-if="showTags && tagTotal > 0" class="tag-summary-panel">
+                    <view
+                        v-for="item in request.tagSummary"
+                        :key="item.tag"
+                        class="tag-summary-row"
+                    >
+                        <text>{{ reasonTagLabel(item.tag) }}</text>
+                        <text class="tag-summary-count">× {{ item.count }}</text>
+                    </view>
                 </view>
             </view>
 
@@ -60,19 +78,19 @@
                 <view class="statement-block">
                     <text class="statement-label">替代方案</text>
                     <text class="statement-copy">
-                        {{ request.alternative || "申请人没有提供替代方案" }}
+                        {{ request.alternative || "没有写替代方案" }}
                     </text>
                 </view>
-                <text class="created-at">发起于 {{ formatDate(request.createdAtMs) }}</text>
+                <text class="created-at">放进来的时间 {{ formatDate(request.createdAtMs) }}</text>
             </view>
 
             <view v-if="request.myVote" class="already-voted">
-                <text>你投的是：{{ request.myVote === "yes" ? "通过" : "驳回" }}</text>
+                <text>你的想法：{{ request.myVote === "yes" ? "可以下单" : "再想想" }}</text>
             </view>
 
             <view v-else-if="request.canVote" class="vote-panel">
-                <text class="vote-panel-title">轮到你批了</text>
-                <text class="vote-panel-sub">只凭对方写下的信息判断，别替 TA 冲动。</text>
+                <text class="vote-panel-title">朋友，你怎么看？</text>
+                <text class="vote-panel-sub">看看这些信息，说说你的真实想法。</text>
                 <view class="tag-list">
                     <view
                         v-for="tag in REASON_TAG_OPTIONS"
@@ -86,48 +104,51 @@
                 </view>
                 <view class="vote-actions">
                     <view class="vote-button vote-reject" @click="submitVote('no')">
-                        驳回
+                        再想想
                     </view>
                     <view class="vote-button vote-approve" @click="submitVote('yes')">
-                        通过
+                        可以下单
                     </view>
                 </view>
             </view>
 
             <view v-if="request.isOwner" class="owner-panel">
                 <view class="owner-head">
-                    <text class="owner-title">申请人操作</text>
-                    <text class="owner-note">链接只给熟人，转发后无法收回访问范围</text>
+                    <text class="owner-title">我的操作</text>
+                    <text class="owner-note">链接只发给熟人，转发后无法收回范围</text>
                 </view>
 
-                <button
-                    v-if="shareToken"
-                    class="share-button"
-                    open-type="share"
-                >
-                    分享给朋友审批
-                </button>
-                <view v-else class="share-button" @click="generateShareLink">
-                    生成邀请链接
-                </view>
-                <view class="text-action" @click="generateShareLink">
-                    {{ shareToken ? "重新生成分享链接" : "刷新邀请令牌" }}
-                </view>
-
-                <view
-                    v-if="request.status === 'pending'"
-                    class="text-action text-action-muted"
-                    @click="revoke"
-                >
-                    撤回申请
-                </view>
-                <view class="text-action text-action-danger" @click="remove">
-                    删除这条申请
+                <view class="owner-actions">
+                    <button
+                        class="owner-action owner-action-primary"
+                        open-type="share"
+                    >
+                        叫朋友来看看
+                    </button>
+                    <view
+                        class="owner-action owner-action-secondary"
+                        @click="generateShareLink"
+                    >
+                        换一个新链接
+                    </view>
+                    <view
+                        v-if="request.status === 'pending'"
+                        class="owner-action owner-action-secondary"
+                        @click="revoke"
+                    >
+                        先拿回来
+                    </view>
+                    <view
+                        class="owner-action owner-action-danger"
+                        @click="remove"
+                    >
+                        删掉记录
+                    </view>
                 </view>
             </view>
 
             <view class="footnote">
-                <text>审批结果仅供娱乐，不构成消费或金融建议。</text>
+                <text>朋友的投票结果仅供娱乐，不构成消费或金融建议。</text>
             </view>
         </template>
     </view>
@@ -149,6 +170,7 @@ import {
 import {
     REASON_TAG_OPTIONS,
     STATUS_LABELS,
+    reasonTagLabel,
     remainingLabel,
 } from "@/utils/spend-format";
 
@@ -161,8 +183,10 @@ const error = ref("");
 const reasonTag = ref<SpendReasonTag | "">("");
 const voting = ref(false);
 const now = ref(Date.now());
+const showTags = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 let firstShow = true;
+let shareTokenPromise: Promise<string> | null = null;
 
 const statusText = computed(() =>
     request.value ? STATUS_LABELS[request.value.status] : "",
@@ -173,25 +197,98 @@ const statusClass = computed(() =>
 const totalVotes = computed(() =>
     request.value ? request.value.yesCount + request.value.noCount : 0,
 );
+const tagTotal = computed(() =>
+    request.value
+        ? request.value.tagSummary.reduce((sum, item) => sum + item.count, 0)
+        : 0,
+);
 const remainingText = computed(() =>
     request.value ? remainingLabel(request.value.expiresAtMs, now.value) : "",
 );
 const verdictTitle = computed(() => {
     if (!request.value) return "";
     const map: Record<SpendStatus, string> = {
-        pending: "等待朋友落槌",
-        approved: "批了，买吧",
-        rejected: "驳回，再想想",
-        undecided: "没批完，先缓缓",
-        revoked: "申请人已撤回",
+        pending: "等朋友来看看",
+        approved: "朋友们说，可以下单",
+        rejected: "朋友们说，先再想想",
+        undecided: "这次没等到结论",
+        revoked: "你已经把它拿回来了",
     };
     return map[request.value.status];
 });
 const verdictSub = computed(() => {
     if (!request.value) return "";
-    if (request.value.status === "pending") return "把链接发给至少三位朋友";
-    return `最终票数：通过 ${request.value.yesCount} / 驳回 ${request.value.noCount}`;
+    if (request.value.status === "pending") {
+        return "把链接发给 3 位朋友，听听他们怎么说";
+    }
+    return `最终票数：${request.value.yesCount} 说可以下单 / ${request.value.noCount} 说再想想`;
 });
+
+function shareTokenCacheKey(requestId: string) {
+    return `spend_share_token_${requestId}`;
+}
+
+function cacheShareToken(requestId: string, token: string, expiresAtMs: number) {
+    try {
+        uni.setStorageSync(
+            shareTokenCacheKey(requestId),
+            JSON.stringify({ token, expiresAtMs }),
+        );
+    } catch {
+        // 本地缓存失败不影响使用当前页面内的令牌
+    }
+}
+
+function readCachedShareToken(requestId: string, expiresAtMs: number): string {
+    if (Date.now() >= expiresAtMs) return "";
+    try {
+        const raw = uni.getStorageSync(shareTokenCacheKey(requestId));
+        if (!raw) return "";
+        const cached = JSON.parse(raw) as { token?: string; expiresAtMs?: number };
+        return cached.token && Number(cached.expiresAtMs) === expiresAtMs
+            ? cached.token
+            : "";
+    } catch {
+        return "";
+    }
+}
+
+function clearCachedShareToken(requestId: string) {
+    try {
+        uni.removeStorageSync(shareTokenCacheKey(requestId));
+    } catch {
+        // 静默处理本地缓存清理失败
+    }
+}
+
+async function ensureShareToken(): Promise<string> {
+    if (shareToken.value) return shareToken.value;
+    if (!request.value) {
+        throw new Error("这条记录还没加载好");
+    }
+    if (!request.value.isOwner) {
+        throw new Error("只有创建它的人可以生成邀请链接");
+    }
+    if (shareTokenPromise) return shareTokenPromise;
+
+    shareTokenPromise = refreshSpendToken(request.value.id)
+        .then((token) => {
+            shareToken.value = token;
+            if (request.value) {
+                cacheShareToken(
+                    request.value.id,
+                    token,
+                    request.value.expiresAtMs,
+                );
+            }
+            return token;
+        })
+        .finally(() => {
+            shareTokenPromise = null;
+        });
+
+    return shareTokenPromise;
+}
 
 async function load() {
     loading.value = true;
@@ -207,8 +304,28 @@ async function load() {
             if (!inviteToken.value || !requestId.value) throw err;
             request.value = await getSpendRequest({ requestId: requestId.value });
         }
-        if (request.value.isOwner && inviteToken.value) {
-            shareToken.value = inviteToken.value;
+        if (!Array.isArray(request.value.tagSummary)) {
+            request.value.tagSummary = [];
+        }
+        if (request.value.isOwner) {
+            if (inviteToken.value) {
+                shareToken.value = inviteToken.value;
+                cacheShareToken(
+                    request.value.id,
+                    inviteToken.value,
+                    request.value.expiresAtMs,
+                );
+            } else {
+                shareToken.value = readCachedShareToken(
+                    request.value.id,
+                    request.value.expiresAtMs,
+                );
+                if (!shareToken.value) {
+                    void ensureShareToken().catch(() => {
+                        // 用户点击分享时会再次尝试，并在失败时提示
+                    });
+                }
+            }
         }
     } catch (err) {
         request.value = null;
@@ -227,7 +344,10 @@ async function submitVote(vote: "yes" | "no") {
             vote,
             reasonTag: reasonTag.value,
         });
-        uni.showToast({ title: "审批已记录", icon: "success" });
+        if (!Array.isArray(request.value.tagSummary)) {
+            request.value.tagSummary = [];
+        }
+        uni.showToast({ title: "收到，等朋友来看看", icon: "success" });
     } catch (err) {
         uni.showToast({
             title: err instanceof Error ? err.message : "投票失败，请重试",
@@ -243,6 +363,11 @@ async function generateShareLink() {
     if (!request.value) return;
     try {
         shareToken.value = await refreshSpendToken(request.value.id);
+        cacheShareToken(
+            request.value.id,
+            shareToken.value,
+            request.value.expiresAtMs,
+        );
         uni.showToast({ title: "已生成新链接，旧链接已失效", icon: "none" });
     } catch (err) {
         uni.showToast({
@@ -255,12 +380,13 @@ async function generateShareLink() {
 function revoke() {
     if (!request.value) return;
     uni.showModal({
-        title: "撤回申请？",
-        content: "撤回后，已经打开的邀请链接也不能继续投票。",
+        title: "先拿回来？",
+        content: "拿回来以后，朋友打开旧链接也不能再投票。",
         success: async (result) => {
             if (!result.confirm || !request.value) return;
             try {
                 await revokeSpendRequest(request.value.id);
+                clearCachedShareToken(request.value.id);
                 shareToken.value = "";
                 await load();
             } catch (err) {
@@ -276,13 +402,14 @@ function revoke() {
 function remove() {
     if (!request.value) return;
     uni.showModal({
-        title: "永久删除？",
-        content: "申请和关联投票都会被删除，无法恢复。",
+        title: "删掉这条记录？",
+        content: "这条冲动和朋友的投票都会被删除，不能恢复。",
         confirmColor: "#CC4B37",
         success: async (result) => {
             if (!result.confirm || !request.value) return;
             try {
                 await deleteSpendRequest(request.value.id);
+                clearCachedShareToken(request.value.id);
                 uni.showToast({ title: "已删除", icon: "success" });
                 setTimeout(backToSpend, 500);
             } catch (err) {
@@ -333,18 +460,28 @@ onUnload(() => {
 });
 
 onShareAppMessage(() => {
-    if (shareToken.value) {
+    if (!request.value || (!request.value.isOwner && !shareToken.value)) {
         return {
-            title: "帮我批一下这笔冲动消费",
-            path: `/pages/spend-detail/index?token=${encodeURIComponent(
-                shareToken.value,
-            )}`,
+            title: "来冲动观察舱，先看看这次冲动",
+            path: "/pages/spend/index",
         };
     }
-    return {
-        title: "来消费冷静室，先把冲动放一放",
-        path: "/pages/spend/index",
-    };
+
+    return ensureShareToken()
+        .then((token) => ({
+            title: "来帮我看看，这钱该不该花？",
+            path: `/pages/spend-detail/index?token=${encodeURIComponent(token)}`,
+        }))
+        .catch((error) => {
+            uni.showToast({
+                title:
+                    error instanceof Error
+                        ? error.message
+                        : "邀请链接生成失败，请重试",
+                icon: "none",
+            });
+            return Promise.reject(error);
+        });
 });
 </script>
 
@@ -393,8 +530,7 @@ page {
     font-weight: 800;
 }
 
-.back-button,
-.share-button {
+.back-button {
     padding: 24rpx 28rpx;
     border: 2rpx solid #1a1a1a;
     background: #1a1a1a;
@@ -406,8 +542,7 @@ page {
     line-height: 1.4;
 }
 
-.back-button:active,
-.share-button:active {
+.back-button:active {
     opacity: 0.8;
 }
 
@@ -544,6 +679,49 @@ page {
     font-size: 19rpx;
 }
 
+.tag-summary-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18rpx;
+    padding-top: 14rpx;
+    border-top: 1rpx dashed #bbb;
+    color: #1a1a1a;
+    font-size: 19rpx;
+    font-weight: 800;
+}
+
+.tag-summary-badge {
+    min-width: 32rpx;
+    padding: 3rpx 9rpx;
+    background: #cc4b37;
+    color: #fff;
+    font-size: 17rpx;
+    text-align: center;
+}
+
+.tag-summary-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10rpx;
+    margin-top: 14rpx;
+    padding: 16rpx 18rpx;
+    border: 1rpx solid #1a1a1a;
+    background: #fff;
+}
+
+.tag-summary-row {
+    display: flex;
+    justify-content: space-between;
+    color: #555;
+    font-size: 19rpx;
+}
+
+.tag-summary-count {
+    color: #1a1a1a;
+    font-weight: 900;
+}
+
 .statement-card {
     margin-top: 28rpx;
     padding: 28rpx;
@@ -630,10 +808,13 @@ page {
 }
 
 .tag-chip {
+    width: calc(50% - 6rpx);
+    box-sizing: border-box;
     padding: 10rpx 16rpx;
     border: 1rpx solid #bbb;
     color: #666;
     font-size: 19rpx;
+    text-align: center;
 }
 
 .tag-chip-active {
@@ -680,30 +861,55 @@ page {
     text-align: right;
 }
 
-.share-button {
-    width: 100%;
+.owner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16rpx;
     margin-top: 24rpx;
+}
+
+.owner-action {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: calc(50% - 8rpx);
+    min-height: 84rpx;
     box-sizing: border-box;
-}
-
-button.share-button::after {
-    border: 0;
-}
-
-.text-action {
-    margin-top: 20rpx;
-    color: #cc4b37;
+    padding: 16rpx 12rpx;
+    border: 2rpx solid #1a1a1a;
     font-size: 21rpx;
-    font-weight: 800;
+    font-weight: 900;
+    line-height: 1.35;
     text-align: center;
 }
 
-.text-action-muted {
-    color: #777;
+button.owner-action::after {
+    border: 0;
 }
 
-.text-action-danger {
-    color: #a33325;
+.owner-action-primary {
+    background: #1a1a1a;
+    color: #f9f8f6;
+    box-shadow: 3rpx 3rpx 0 #cc4b37;
+}
+
+.owner-action-secondary {
+    background: #fff;
+    color: #1a1a1a;
+}
+
+.owner-action-danger {
+    border-color: #8f2f24;
+    background: #cc4b37;
+    color: #fff;
+}
+
+.owner-action-danger:last-child:nth-child(odd) {
+    width: 100%;
+}
+
+.owner-action:active {
+    transform: translate(1rpx, 1rpx);
 }
 
 .footnote {

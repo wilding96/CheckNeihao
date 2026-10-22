@@ -49,6 +49,51 @@ export function isShinyScheme(schemeIdx: number): boolean {
   return schemeIdx >= SCHEMES.length;
 }
 
+// ===== 稀有度分层（SR / SSR / UR）=====
+export type RarityKey = "SR" | "SSR" | "UR";
+
+const RARE_META: { rarity: RarityKey; title: string }[] = [
+  { rarity: "SR", title: "机械虎斑" },
+  { rarity: "SR", title: "赛博三花" },
+  { rarity: "UR", title: "霓虹缅因" },
+  { rarity: "SR", title: "蒸汽美短" },
+  { rarity: "SR", title: "午夜暹罗" },
+  { rarity: "SSR", title: "量子奶牛" },
+  { rarity: "SSR", title: "白银金吉拉" },
+  { rarity: "SSR", title: "熔岩玳瑁" },
+];
+
+export function getCatRarity(schemeIdx: number): RarityKey | null {
+  if (schemeIdx < SCHEMES.length) return null;
+  const rareIdx = schemeIdx - SCHEMES.length;
+  return RARE_META[rareIdx % RARE_META.length]?.rarity ?? "SR";
+}
+
+export function getCatTitle(schemeIdx: number): string {
+  if (schemeIdx < SCHEMES.length) return "";
+  const rareIdx = schemeIdx - SCHEMES.length;
+  return RARE_META[rareIdx % RARE_META.length]?.title ?? "异色猫咪";
+}
+
+/** 按是否解锁稀有池分层抽取 schemeIdx：普通 70% / SR 16% / SSR 10% / UR 4% */
+function rollSchemeIdx(rareUnlocked: boolean): number {
+  const r = Math.random();
+  if (rareUnlocked) {
+    if (r < 0.06) return SCHEMES.length + 2; // UR：霓虹缅因
+    if (r < 0.20) return SCHEMES.length + 5 + Math.floor(Math.random() * 3); // SSR：5/6/7
+    if (r < 0.40) {
+      const sr = [0, 1, 3, 4];
+      return SCHEMES.length + sr[Math.floor(Math.random() * sr.length)];
+    }
+    return Math.floor(Math.random() * SCHEMES.length);
+  }
+  // 未解锁：10% 彩蛋稀有（偶遇，激发解锁欲望）
+  if (r < 0.10) {
+    return SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length);
+  }
+  return Math.floor(Math.random() * SCHEMES.length);
+}
+
 // ===== SVG 滤镜变形预设 =====
 export interface MorphPreset {
   name: string
@@ -223,7 +268,6 @@ export function svgToDataUrl(svg: string): string {
 
 // ===== 随机基因组生成 =====
 export function randomGenome(forceShiny = false): CatGenome {
-  const isRare = forceShiny || Math.random() < 0.10;
   return {
     srcIdx: Math.floor(Math.random() * SPLIT_CATS.length),
     morphIdx: Math.floor(Math.random() * MORPH_PRESETS.length),
@@ -232,9 +276,7 @@ export function randomGenome(forceShiny = false): CatGenome {
     sy: 0.85 + Math.random() * 0.3,
     rot: (Math.random() - 0.5) * 10,
     mirror: Math.random() > 0.5,
-    schemeIdx: isRare
-      ? SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length)
-      : Math.floor(Math.random() * SCHEMES.length),
+    schemeIdx: rollSchemeIdx(forceShiny),
   };
 }
 
@@ -249,14 +291,7 @@ function mutateGenome(g: CatGenome, forceShiny = false): CatGenome {
     sy: clamp(g.sy * (0.82 + Math.random() * 0.36), 0.7, 1.3),
     rot: clamp(g.rot + (Math.random() - 0.5) * 6, -12, 12),
     mirror: Math.random() < 0.2 ? !g.mirror : g.mirror,
-    schemeIdx:
-      forceShiny
-        ? SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length)
-        : (Math.random() < 0.35
-          ? (Math.random() < 0.10
-            ? SCHEMES.length + Math.floor(Math.random() * RARE_SCHEMES.length)
-            : Math.floor(Math.random() * SCHEMES.length))
-          : g.schemeIdx),
+    schemeIdx: Math.random() < 0.5 ? rollSchemeIdx(forceShiny) : g.schemeIdx,
   };
 }
 
@@ -275,6 +310,8 @@ export function useCatGenerator(initialGenome?: CatGenome, forceShiny = false) {
   const genome = ref<CatGenome>(g);
   const svg = computed(() => svgToDataUrl(buildCatSvg(genome.value)));
   const isShiny = computed(() => isShinyScheme(genome.value.schemeIdx));
+  const rarity = computed(() => getCatRarity(genome.value.schemeIdx));
+  const title = computed(() => getCatTitle(genome.value.schemeIdx));
   const shinyForced = ref(forceShiny);
 
   function randomize(): CatGenome {
@@ -287,7 +324,7 @@ export function useCatGenerator(initialGenome?: CatGenome, forceShiny = false) {
     shinyForced.value = v;
   }
 
-  return { svg, genome, randomize, isShiny, setForceShiny };
+  return { svg, genome, randomize, isShiny, rarity, title, setForceShiny };
 }
 
 // ===== 把猫绘制到 2d canvas（供海报保存使用，不依赖 SVG feDisplacementMap 滤镜） =====

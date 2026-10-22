@@ -5,7 +5,8 @@
     "dev:h5": "uni",
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:h5": "uni build",
-    "build:mp-weixin": "uni build -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin && node scripts/sync-cloudfunctions.mjs",
+    "sync:cloud": "node scripts/sync-cloudfunctions.mjs",
     "type-check": "vue-tsc --noEmit",
     "test:spend": "node --test tests/spend-domain.test.mjs"
   },

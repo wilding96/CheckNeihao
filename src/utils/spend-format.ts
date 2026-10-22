@@ -1,11 +1,11 @@
 import type { SpendReasonTag, SpendStatus } from "./spend-cloud";
 
 export const STATUS_LABELS: Record<SpendStatus, string> = {
-    pending: "正在审批",
-    approved: "通过，买吧",
-    rejected: "驳回，再想想",
-    undecided: "未决，先放购物车",
-    revoked: "已撤回",
+    pending: "等朋友中",
+    approved: "可以下单",
+    rejected: "先别下单",
+    undecided: "已结束",
+    revoked: "已收回",
 };
 
 export const REASON_TAG_OPTIONS: Array<{
@@ -15,8 +15,12 @@ export const REASON_TAG_OPTIONS: Array<{
     { value: "needless", label: "确实没必要" },
     { value: "alternative", label: "有替代品" },
     { value: "expensive", label: "价格偏高" },
-    { value: "support", label: "支持你买" },
+    { value: "support", label: "这次值得买" },
 ];
+
+export function reasonTagLabel(tag: SpendReasonTag): string {
+    return REASON_TAG_OPTIONS.find((option) => option.value === tag)?.label ?? "其他";
+}
 
 export function remainingLabel(expiresAtMs: number, now = Date.now()): string {
     const remaining = expiresAtMs - now;
@@ -28,5 +32,5 @@ export function remainingLabel(expiresAtMs: number, now = Date.now()): string {
 }
 
 export function voteSummary(yesCount: number, noCount: number): string {
-    return `通过 ${yesCount} · 驳回 ${noCount}`;
+    return `可以下单 ${yesCount} · 再想想 ${noCount}`;
 }

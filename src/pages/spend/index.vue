@@ -2,31 +2,31 @@
     <view class="spend-page">
         <view class="masthead">
             <view class="masthead-top">
-                <text class="masthead-kicker">NEI HAO · 消费审慎计划</text>
+                <text class="masthead-kicker">内耗实验室 · 冲动观察计划</text>
                 <text class="masthead-tag">FRIENDS ONLY</text>
             </view>
-            <text class="masthead-title">消费冷静室</text>
+            <text class="masthead-title">冲动观察舱</text>
             <view class="masthead-rule"></view>
         </view>
 
         <view class="hero">
             <text class="hero-copy">先别下单。</text>
-            <text class="hero-copy hero-copy-muted">让朋友批一下。</text>
-            <text class="hero-note">24 小时 · 三票出结果 · 申请人不能投票</text>
+            <text class="hero-copy hero-copy-muted">让朋友看看。</text>
+            <text class="hero-note">放 24 小时 · 3 位朋友投票 · 自己不能投</text>
         </view>
 
         <view class="create-button" @click="goCreate">
-            <text class="create-button-main">发起一次审批</text>
+            <text class="create-button-main">把这次冲动放进舱</text>
             <text class="create-button-arrow">→</text>
         </view>
 
         <view class="section-head">
-            <text class="section-title">我的申请</text>
+            <text class="section-title">我放进舱里的</text>
             <text class="section-count">{{ requests.length }}</text>
         </view>
 
         <view v-if="loading" class="state-card">
-            <text>正在翻审批簿……</text>
+            <text>正在打开观察舱……</text>
         </view>
 
         <view v-else-if="error" class="state-card state-card-error">
@@ -36,8 +36,8 @@
 
         <view v-else-if="requests.length === 0" class="empty-card">
             <text class="empty-mark">?</text>
-            <text class="empty-title">还没有购物申请</text>
-            <text class="empty-copy">下一次犹豫买不买时，把它交给朋友审判。</text>
+            <text class="empty-title">观察舱还空着</text>
+            <text class="empty-copy">下次拿不准要不要买，先把这次冲动放进来。</text>
         </view>
 
         <view v-else class="request-list">
@@ -56,7 +56,7 @@
                         {{ statusText(item.status) }}
                     </text>
                     <text class="request-votes">
-                        {{ item.yesCount }} 通过 / {{ item.noCount }} 驳回
+                        {{ item.yesCount }} 说可以下单 / {{ item.noCount }} 说再想想
                     </text>
                 </view>
                 <view class="request-foot">
@@ -67,7 +67,7 @@
         </view>
 
         <view class="footnote">
-            <text>娱乐性决策工具 · 不构成消费或金融建议</text>
+            <text>娱乐性观察工具 · 不构成消费或金融建议</text>
         </view>
     </view>
 </template>

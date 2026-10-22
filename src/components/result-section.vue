@@ -26,7 +26,7 @@
     <template v-if="isScored">
         <!-- 判词卡片 -->
         <view
-            v-if="clearingPhase === 'idle' || clearingPhase === 'shattering'"
+            v-if="!hideVerdict && (clearingPhase === 'idle' || clearingPhase === 'shattering')"
             class="rs-verdict"
             :class="clearingPhase === 'shattering' ? 'rs-verdict-dissolve' : ''"
             :style="verdictStyle"
@@ -138,6 +138,8 @@ const props = withDefaults(defineProps<{
     showShareBar?: boolean;
     /** 是否用于每日一题页（影响释放器分数映射与判词卡片间距） */
     isDaily?: boolean;
+    /** 隐藏判词卡片（每日诊断卡已承担洞察职责时使用） */
+    hideVerdict?: boolean;
 }>(), {
     scoreUnit: "",
     personalDiagnosis: "",
@@ -146,6 +148,7 @@ const props = withDefaults(defineProps<{
     personaPrescription: "",
     showShareBar: false,
     isDaily: false,
+    hideVerdict: false,
 });
 
 defineEmits<{
@@ -239,9 +242,10 @@ function startLightning() {
 type ClearingPhase = "idle" | "shattering" | "releasing" | "healing";
 const clearingPhase = ref<ClearingPhase>("idle");
 
-const releaseTriggerStyle = computed(() => ({
-    marginTop: isDailyPage.value ? "-80rpx" : "-200rpx",
-}));
+const releaseTriggerStyle = computed(() => {
+    if (props.hideVerdict) return { marginTop: "0" };
+    return { marginTop: isDailyPage.value ? "-80rpx" : "-200rpx" };
+});
 
 const verdictStyle = computed(() => ({
     paddingBottom: isDailyPage.value ? "80rpx" : "140rpx",

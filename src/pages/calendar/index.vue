@@ -8,6 +8,8 @@
         </view>
 
         <!-- 日历（独立组件，含月切换与过往详情） -->
+        <StreakMilestone :streak="streak" />
+
         <CheckinCalendar />
     </view>
 </template>
@@ -15,6 +17,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import CheckinCalendar from "@/components/checkin-calendar.vue";
+import StreakMilestone from "@/components/streak-milestone.vue";
 import { getStreak } from "@/composables/use-question-generator";
 
 const streak = ref(getStreak());

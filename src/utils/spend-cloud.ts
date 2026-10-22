@@ -8,6 +8,11 @@ export type SpendStatus =
 export type SpendVote = "yes" | "no";
 export type SpendReasonTag = "needless" | "alternative" | "expensive" | "support";
 
+export interface SpendTagSummary {
+    tag: SpendReasonTag;
+    count: number;
+}
+
 export interface SpendRequestView {
     id: string;
     productName: string;
@@ -23,6 +28,7 @@ export interface SpendRequestView {
     createdAtMs: number;
     isOwner: boolean;
     myVote: SpendVote | null;
+    tagSummary: SpendTagSummary[];
     canVote: boolean;
     shareToken?: string;
 }

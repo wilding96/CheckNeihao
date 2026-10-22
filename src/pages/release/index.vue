@@ -88,6 +88,7 @@
             <ReleasePoster
                 :message="combo.msg"
                 :confetti-theme="combo.theme.id"
+                :force-rare="forceRare"
             />
             <view class="rl-again" @click="reset">再来一次</view>
         </view>
@@ -96,6 +97,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { onLoad } from "@dcloudio/uni-app";
 import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
 import { useRelease } from "@/composables/use-release";
@@ -107,6 +109,7 @@ const mechanism = ref<Mech>("campfire");
 const selectedMech = ref<Mech | null>(null);
 const score = ref(70);
 const { combo, randomize } = useRelease();
+const forceRare = ref(false);
 
 // 三种机制风格背景（与 release-machine 视觉一致）
 const MECH_BG: Record<Mech, string> = {
@@ -132,6 +135,11 @@ const scoreBoxClass = computed(() => {
 
 onMounted(() => {
     score.value = 10 + Math.floor(Math.random() * 86); // 10 ~ 95（三档都能摇到）
+});
+
+onLoad((query: any) => {
+    // 调试：链接加 ?rare=1 强制本次出稀有猫
+    forceRare.value = query?.rare === "1";
 });
 
 const reshuffleScore = () => {

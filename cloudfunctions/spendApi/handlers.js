@@ -11,6 +11,7 @@ const {
     requestDocId,
     settleAfterVote,
     startOfBeijingDay,
+    summarizeVoteTags,
     toMillis,
     voteDocId,
 } = require("./domain");
@@ -78,6 +79,7 @@ function publicRequest(doc, ctx, options = {}) {
         createdAtMs: toMillis(doc.createdAt),
         isOwner,
         myVote: myVote?.vote || null,
+        tagSummary: options.tagSummary || [],
         canVote: !isOwner && status === "pending" && !myVote,
         ...(options.shareToken ? { shareToken: options.shareToken } : {}),
     };
@@ -118,10 +120,10 @@ async function create(ctx, data) {
     ]);
 
     if (activeResult.total >= 3) {
-        throw new ApiError("ACTIVE_LIMIT", "最多同时保留 3 条待审批申请");
+        throw new ApiError("ACTIVE_LIMIT", "同时最多放 3 条冲动进观察舱");
     }
     if (todayResult.total >= 10) {
-        throw new ApiError("DAILY_LIMIT", "今天创建的申请已达上限");
+        throw new ApiError("DAILY_LIMIT", "今天放进观察舱的次数已经到上限");
     }
 
     await assertSafeText(
@@ -209,8 +211,20 @@ async function detail(ctx, data) {
         }
     }
 
-    const myVote = await findMyVote(ctx, doc._id);
-    return { request: publicRequest(doc, ctx, { myVote }) };
+    const [myVote, votesResult] = await Promise.all([
+        findMyVote(ctx, doc._id),
+        ctx.db
+            .collection(VOTES)
+            .where({ requestId: doc._id })
+            .limit(100)
+            .get(),
+    ]);
+    return {
+        request: publicRequest(doc, ctx, {
+            myVote,
+            tagSummary: summarizeVoteTags(votesResult.data),
+        }),
+    };
 }
 
 async function vote(ctx, data) {
@@ -242,7 +256,7 @@ async function vote(ctx, data) {
             throw new ApiError("INVALID_LINK", "链接无效或已失效");
         }
         if (current.ownerOpenid === ctx.openid) {
-            throw new ApiError("OWNER_CANNOT_VOTE", "不能审批自己的申请");
+            throw new ApiError("OWNER_CANNOT_VOTE", "自己的这次冲动，不能自己投票");
         }
 
         const currentStatus = deriveStatus(
@@ -252,7 +266,7 @@ async function vote(ctx, data) {
             current.expiresAt,
         );
         if (currentStatus !== "pending") {
-            throw new ApiError("VOTE_CLOSED", "这条申请已经结束");
+            throw new ApiError("VOTE_CLOSED", "这次观察已经结束");
         }
 
         const existingVote = await getOptional(
@@ -289,6 +303,11 @@ async function vote(ctx, data) {
         });
         await transaction.commit();
 
+        const votesResult = await ctx.db
+            .collection(VOTES)
+            .where({ requestId })
+            .limit(100)
+            .get();
         return {
             request: publicRequest(
                 {
@@ -303,13 +322,14 @@ async function vote(ctx, data) {
                     myVote: {
                         vote: voteInput.vote,
                     },
+                    tagSummary: summarizeVoteTags(votesResult.data),
                 },
             ),
         };
     } catch (error) {
         await transaction.rollback();
         if (isTransactionConflict(error)) {
-            throw new ApiError("RETRYABLE", "审批人数刚好在变化，请再试一次");
+            throw new ApiError("RETRYABLE", "朋友的投票刚好在变化，请再试一次");
         }
         throw error;
     }
@@ -317,12 +337,12 @@ async function vote(ctx, data) {
 
 async function ownedRequest(ctx, requestId) {
     if (!/^[a-f0-9]{32}$/.test(String(requestId || ""))) {
-        throw new ApiError("NOT_FOUND", "申请不存在");
+        throw new ApiError("NOT_FOUND", "这条记录不存在");
     }
     const collection = ctx.db.collection(REQUESTS);
     const doc = await getOptional(collection, requestId);
     if (!doc || doc.ownerOpenid !== ctx.openid) {
-        throw new ApiError("NOT_FOUND", "申请不存在");
+        throw new ApiError("NOT_FOUND", "这条记录不存在");
     }
     return { collection, doc };
 }
@@ -333,7 +353,7 @@ async function manage(ctx, action, data) {
 
     if (action === "refreshToken") {
         if (doc.status === "revoked") {
-            throw new ApiError("REQUEST_CLOSED", "申请已撤回");
+            throw new ApiError("REQUEST_CLOSED", "这条记录已经拿回去了");
         }
         const shareToken = createShareToken();
         await collection.doc(requestId).update({
@@ -353,7 +373,7 @@ async function manage(ctx, action, data) {
             doc.expiresAt,
         );
         if (status !== "pending") {
-            throw new ApiError("REQUEST_CLOSED", "这条申请已经结束");
+            throw new ApiError("REQUEST_CLOSED", "这次观察已经结束");
         }
         await collection.doc(requestId).update({
             data: { status: "revoked", updatedAt: new Date() },
