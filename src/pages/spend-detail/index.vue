@@ -93,13 +93,19 @@
                 <text class="vote-panel-sub">看看这些信息，说说你的真实想法。</text>
                 <view class="tag-list">
                     <view
-                        v-for="tag in REASON_TAG_OPTIONS"
-                        :key="tag.value"
-                        class="tag-chip"
-                        :class="{ 'tag-chip-active': reasonTag === tag.value }"
-                        @click="reasonTag = tag.value"
+                        v-for="(row, rowIndex) in reasonTagRows"
+                        :key="rowIndex"
+                        class="tag-row"
                     >
-                        <text>{{ tag.label }}</text>
+                        <view
+                            v-for="tag in row"
+                            :key="tag.value"
+                            class="tag-chip"
+                            :class="{ 'tag-chip-active': reasonTag === tag.value }"
+                            @click="reasonTag = tag.value"
+                        >
+                            <text>{{ tag.label }}</text>
+                        </view>
                     </view>
                 </view>
                 <view class="vote-actions">
@@ -109,6 +115,24 @@
                     <view class="vote-button vote-approve" @click="submitVote('yes')">
                         可以下单
                     </view>
+                </view>
+            </view>
+
+            <view class="next-sample-card">
+                <view class="next-sample-copy">
+                    <text class="next-sample-title">
+                        {{ request.isOwner ? "还有别的冲动？" : "你也有拿不准的消费？" }}
+                    </text>
+                    <text class="next-sample-sub">
+                        {{
+                            request.isOwner
+                                ? "再放一条进来，继续让朋友帮你看。"
+                                : "也放一条进来，让朋友帮你看看。"
+                        }}
+                    </text>
+                </view>
+                <view class="next-sample-action" @click="goCreate">
+                    {{ request.isOwner ? "再放一条进来" : "我也放一条" }}
                 </view>
             </view>
 
@@ -174,6 +198,7 @@ import {
     remainingLabel,
 } from "@/utils/spend-format";
 
+// 私密观察详情不开放朋友圈分享，避免邀请 token 进入公开传播链路。
 const requestId = ref("");
 const inviteToken = ref("");
 const shareToken = ref("");
@@ -202,6 +227,13 @@ const tagTotal = computed(() =>
         ? request.value.tagSummary.reduce((sum, item) => sum + item.count, 0)
         : 0,
 );
+const reasonTagRows = computed(() => {
+    const rows: Array<(typeof REASON_TAG_OPTIONS)[number][]> = [];
+    for (let index = 0; index < REASON_TAG_OPTIONS.length; index += 2) {
+        rows.push(REASON_TAG_OPTIONS.slice(index, index + 2));
+    }
+    return rows;
+});
 const remainingText = computed(() =>
     request.value ? remainingLabel(request.value.expiresAtMs, now.value) : "",
 );
@@ -426,6 +458,10 @@ function backToSpend() {
     uni.switchTab({ url: "/pages/spend/index" });
 }
 
+function goCreate() {
+    uni.navigateTo({ url: "/pages/spend-create/index" });
+}
+
 function formatDate(ms: number) {
     const date = new Date(ms);
     return `${date.getMonth() + 1}月${date.getDate()}日 ${String(
@@ -460,17 +496,25 @@ onUnload(() => {
 });
 
 onShareAppMessage(() => {
-    if (!request.value || (!request.value.isOwner && !shareToken.value)) {
-        return {
-            title: "来冲动观察舱，先看看这次冲动",
-            path: "/pages/spend/index",
-        };
-    }
+    const fallback = {
+        title: "来冲动观察舱，先看看这次冲动",
+        path: "/pages/spend/index",
+    };
+    if (!request.value) return fallback;
 
-    return ensureShareToken()
+    const tokenPromise = request.value.isOwner
+        ? ensureShareToken()
+        : Promise.resolve(inviteToken.value);
+    return tokenPromise
         .then((token) => ({
-            title: "来帮我看看，这钱该不该花？",
-            path: `/pages/spend-detail/index?token=${encodeURIComponent(token)}`,
+            ...(token
+                ? {
+                      title: request.value?.isOwner
+                          ? "来帮我看看，这钱该不该花？"
+                          : "一起看看这笔冲动，投个票？",
+                      path: `/pages/spend-detail/index?token=${encodeURIComponent(token)}`,
+                  }
+                : fallback),
         }))
         .catch((error) => {
             uni.showToast({
@@ -802,19 +846,32 @@ page {
 
 .tag-list {
     display: flex;
-    flex-wrap: wrap;
-    gap: 12rpx;
+    flex-direction: column;
     margin-top: 20rpx;
 }
 
+.tag-row {
+    display: flex;
+}
+
+.tag-row + .tag-row {
+    margin-top: 12rpx;
+}
+
 .tag-chip {
-    width: calc(50% - 6rpx);
+    flex: 1 1 0;
+    min-width: 0;
+    margin-right: 12rpx;
     box-sizing: border-box;
     padding: 10rpx 16rpx;
     border: 1rpx solid #bbb;
     color: #666;
     font-size: 19rpx;
     text-align: center;
+}
+
+.tag-chip:last-child {
+    margin-right: 0;
 }
 
 .tag-chip-active {
@@ -846,6 +903,53 @@ page {
 .vote-approve {
     background: #cc4b37;
     color: #fff;
+}
+
+.next-sample-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24rpx;
+    margin-top: 32rpx;
+    padding: 26rpx 28rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #1a1a1a;
+    color: #f9f8f6;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+}
+
+.next-sample-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.next-sample-title {
+    display: block;
+    font-size: 27rpx;
+    font-weight: 900;
+}
+
+.next-sample-sub {
+    display: block;
+    margin-top: 7rpx;
+    color: #bbb;
+    font-size: 18rpx;
+    line-height: 1.5;
+}
+
+.next-sample-action {
+    flex-shrink: 0;
+    padding: 16rpx 20rpx;
+    border: 2rpx solid #f9f8f6;
+    background: #cc4b37;
+    font-size: 21rpx;
+    font-weight: 900;
+    line-height: 1.3;
+    text-align: center;
+}
+
+.next-sample-action:active {
+    transform: translate(1rpx, 1rpx);
 }
 
 .owner-head {

@@ -69,18 +69,22 @@
     "backgroundColor": "#F8F8F8"
   },
   "tabBar": {
-    "color": "#777777",
-    "selectedColor": "#CC4B37",
-    "backgroundColor": "#F9F8F6",
+    "color": "#746E68",
+    "selectedColor": "#1A1A1A",
+    "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "内耗检测"
+        "text": "不内耗",
+        "iconPath": "static/tabbar/calm.png",
+        "selectedIconPath": "static/tabbar/calm-active.png"
       },
       {
         "pagePath": "pages/spend/index",
-        "text": "冲动观察舱"
+        "text": "听人劝",
+        "iconPath": "static/tabbar/advice.png",
+        "selectedIconPath": "static/tabbar/advice-active.png"
       }
     ]
   }

@@ -74,7 +74,12 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import { onPullDownRefresh, onShow } from "@dcloudio/uni-app";
+import {
+    onPullDownRefresh,
+    onShareAppMessage,
+    onShareTimeline,
+    onShow,
+} from "@dcloudio/uni-app";
 import {
     listMySpendRequests,
     type SpendRequestView,
@@ -119,6 +124,15 @@ function openDetail(item: SpendRequestView) {
 
 onShow(load);
 onPullDownRefresh(load);
+
+onShareAppMessage(() => ({
+    title: "想买但拿不准？来冲动观察舱，让朋友帮你看看",
+    path: "/pages/spend/index",
+}));
+
+onShareTimeline(() => ({
+    title: "想买但拿不准？先把这次冲动放进观察舱",
+}));
 </script>
 
 <style>

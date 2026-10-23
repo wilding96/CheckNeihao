@@ -85,6 +85,7 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { onShareAppMessage } from "@dcloudio/uni-app";
 import {
     createSpendRequest,
     makeClientRequestId,
@@ -151,6 +152,11 @@ async function submit() {
         submitting.value = false;
     }
 }
+
+onShareAppMessage(() => ({
+    title: "想买但拿不准？来冲动观察舱，让朋友投个票",
+    path: "/pages/spend/index",
+}));
 </script>
 
 <style>

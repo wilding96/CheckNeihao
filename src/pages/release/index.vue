@@ -97,7 +97,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { onLoad } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
 import { useRelease } from "@/composables/use-release";
@@ -178,6 +178,15 @@ const goBack = () => {
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });
 };
+
+onShareAppMessage(() => ({
+    title: "不想答题？来捏个泡泡，把内耗放掉",
+    path: "/pages/release/index",
+}));
+
+onShareTimeline(() => ({
+    title: "不想答题？来捏个泡泡，把内耗放掉",
+}));
 </script>
 
 <style>

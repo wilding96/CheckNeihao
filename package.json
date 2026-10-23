@@ -8,7 +8,9 @@
     "build:mp-weixin": "uni build -p mp-weixin && node scripts/sync-cloudfunctions.mjs",
     "sync:cloud": "node scripts/sync-cloudfunctions.mjs",
     "type-check": "vue-tsc --noEmit",
-    "test:spend": "node --test tests/spend-domain.test.mjs"
+    "test:spend": "node --test tests/spend-domain.test.mjs",
+    "test:share": "node --test tests/page-share.test.mjs",
+    "test:tabbar": "node --test tests/tabbar.test.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4080420251103001",

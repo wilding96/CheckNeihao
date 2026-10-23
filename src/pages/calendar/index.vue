@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { onShareAppMessage } from "@dcloudio/uni-app";
 import CheckinCalendar from "@/components/checkin-calendar.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
 import { getStreak } from "@/composables/use-question-generator";
@@ -27,6 +28,11 @@ const goBack = () => {
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });
 };
+
+onShareAppMessage(() => ({
+    title: "我在给情绪打卡，你也来看看今天是什么在消耗你",
+    path: "/pages/home/index",
+}));
 </script>
 
 <style>

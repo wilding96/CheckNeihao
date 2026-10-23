@@ -28,6 +28,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
+import { onShareAppMessage } from "@dcloudio/uni-app";
 import WeeklyReport from "@/components/weekly-report.vue";
 import { getStreak } from "@/composables/use-question-generator";
 import { getWeeklyReport, getCollectedDaysCount } from "@/composables/use-weekly-report";
@@ -46,6 +47,11 @@ const goBack = () => {
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });
 };
+
+onShareAppMessage(() => ({
+    title: "坚持记录一周后，我的内耗周报长这样",
+    path: "/pages/home/index",
+}));
 </script>
 
 <style>
