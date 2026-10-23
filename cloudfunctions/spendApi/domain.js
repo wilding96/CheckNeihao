@@ -2,9 +2,32 @@ const crypto = require("node:crypto");
 
 const MIN_VOTES = 3;
 const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
+const REPORT_HIDE_THRESHOLD = 3;
 const MAX_PRODUCT_NAME = 40;
 const MAX_REASON = 120;
 const MAX_ALTERNATIVE = 80;
+const PUBLIC_CATEGORIES = new Set([
+    "life",
+    "relationship",
+    "work",
+    "study",
+    "consumption",
+    "other",
+]);
+const PUBLIC_REPORT_REASONS = new Set([
+    "privacy",
+    "offensive",
+    "spam",
+    "other",
+]);
+const PUBLIC_CATEGORY_ALIASES = {
+    food: "life",
+    daily: "life",
+    experience: "life",
+    digital: "consumption",
+    fashion: "consumption",
+};
+const ANONYMOUS_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const ALLOWED_REASON_TAGS = new Set([
     "needless",
     "alternative",
@@ -32,16 +55,29 @@ function toMillis(value) {
     return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function deriveStatus(status, yesCount, noCount, expiresAt, now = Date.now()) {
+function deriveStatus(
+    status,
+    yesCount,
+    noCount,
+    expiresAt,
+    now = Date.now(),
+    minVotes = MIN_VOTES,
+) {
     if (status !== "pending") return status;
-    if (yesCount + noCount >= MIN_VOTES) {
-        return settleAfterVote(yesCount, noCount);
+    const target = Number(minVotes);
+    const total = yesCount + noCount;
+    if (target > 0 && total >= target) {
+        return settleAfterVote(yesCount, noCount, target);
     }
-    return toMillis(expiresAt) <= now ? "undecided" : "pending";
+    if (toMillis(expiresAt) <= now) {
+        return settleAfterVote(yesCount, noCount, 0);
+    }
+    return "pending";
 }
 
-function settleAfterVote(yesCount, noCount) {
-    if (yesCount + noCount < MIN_VOTES) return "pending";
+function settleAfterVote(yesCount, noCount, minVotes = MIN_VOTES) {
+    const target = Number(minVotes);
+    if (target > 0 && yesCount + noCount < target) return "pending";
     if (yesCount > noCount) return "approved";
     if (noCount > yesCount) return "rejected";
     return "undecided";
@@ -70,13 +106,14 @@ function normalizeCreateInput(input = {}) {
     const reason = String(input.reason ?? "").trim();
     const alternative = String(input.alternative ?? "").trim();
     const clientRequestId = String(input.clientRequestId ?? "").trim();
-    const priceCents = priceToCents(input.price);
+    const rawPrice = String(input.price ?? "").trim();
+    const priceCents = rawPrice ? priceToCents(rawPrice) : 0;
 
     if (charLength(productName) < 2 || charLength(productName) > MAX_PRODUCT_NAME) {
-        throw new ApiError("INVALID_PRODUCT", "商品名称需为 2～40 个字符");
+        throw new ApiError("INVALID_PRODUCT", "事项名称需为 2～40 个字符");
     }
     if (charLength(reason) < 5 || charLength(reason) > MAX_REASON) {
-        throw new ApiError("INVALID_REASON", "购买理由需为 5～120 个字符");
+        throw new ApiError("INVALID_REASON", "理由需为 5～120 个字符");
     }
     if (charLength(alternative) > MAX_ALTERNATIVE) {
         throw new ApiError("INVALID_ALTERNATIVE", "替代方案不能超过 80 个字符");
@@ -94,6 +131,40 @@ function normalizeCreateInput(input = {}) {
     };
 }
 
+function normalizePublishOptions(input = {}) {
+    const visibility = String(input.visibility ?? "private");
+    if (visibility === "private") {
+        return { visibility, publicCategory: null };
+    }
+    if (visibility !== "public") {
+        throw new ApiError("INVALID_VISIBILITY", "发布范围无效");
+    }
+
+    const publicCategory = String(input.publicCategory ?? "");
+    if (!PUBLIC_CATEGORIES.has(publicCategory)) {
+        throw new ApiError("INVALID_PUBLIC_CATEGORY", "请选择公开分类");
+    }
+    return { visibility, publicCategory };
+}
+
+function normalizeStoredPublicCategory(value) {
+    const category = String(value ?? "");
+    if (PUBLIC_CATEGORIES.has(category)) return category;
+    return PUBLIC_CATEGORY_ALIASES[category] || "other";
+}
+
+function normalizeVoteTarget(input = {}) {
+    const value = Number(input.minVotes ?? MIN_VOTES);
+    if (
+        !Number.isInteger(value) ||
+        (value !== 0 && value < 3) ||
+        value > 100
+    ) {
+        throw new ApiError("INVALID_VOTE_TARGET", "票数需为 3～100 或不限");
+    }
+    return value;
+}
+
 function normalizeVoteInput(input = {}) {
     const vote = String(input.vote ?? "");
     const reasonTag = input.reasonTag ? String(input.reasonTag) : "";
@@ -104,6 +175,14 @@ function normalizeVoteInput(input = {}) {
         throw new ApiError("INVALID_REASON_TAG", "投票理由无效");
     }
     return { vote, reasonTag };
+}
+
+function normalizeReportReason(input = {}) {
+    const reason = String(input.reason ?? "");
+    if (!PUBLIC_REPORT_REASONS.has(reason)) {
+        throw new ApiError("INVALID_REPORT_REASON", "请选择举报原因");
+    }
+    return reason;
 }
 
 function summarizeVoteTags(votes = []) {
@@ -141,6 +220,34 @@ function voteDocId(requestId, voterOpenid) {
     return hashValue(`vote:${requestId}:${voterOpenid}`).slice(0, 32);
 }
 
+function reportDocId(requestId, reporterOpenid) {
+    return hashValue(`report:${requestId}:${reporterOpenid}`).slice(0, 32);
+}
+
+function anonymousAlias(requestId) {
+    const digest = crypto
+        .createHash("sha256")
+        .update(`alias:${requestId}`)
+        .digest();
+    let alias = "";
+    for (let index = 0; index < 6; index += 1) {
+        alias += ANONYMOUS_ALPHABET[digest[index] % ANONYMOUS_ALPHABET.length];
+    }
+    return alias;
+}
+
+function isPubliclyVisible(doc) {
+    return (
+        doc?.visibility === "public" &&
+        doc?.moderationStatus === "approved" &&
+        doc?.status !== "revoked"
+    );
+}
+
+function shouldHidePublic(reportCount) {
+    return Number(reportCount || 0) >= REPORT_HIDE_THRESHOLD;
+}
+
 function startOfBeijingDay(now = Date.now()) {
     const beijing = new Date(now + 8 * 60 * 60 * 1000);
     const year = beijing.getUTCFullYear();
@@ -156,17 +263,27 @@ module.exports = {
     MAX_PRODUCT_NAME,
     MAX_REASON,
     MIN_VOTES,
+    PUBLIC_CATEGORIES,
+    REPORT_HIDE_THRESHOLD,
     REQUEST_TTL_MS,
+    anonymousAlias,
     charLength,
     createShareToken,
     deriveStatus,
     formatPrice,
     hashShareToken,
+    isPubliclyVisible,
     normalizeCreateInput,
+    normalizePublishOptions,
+    normalizeReportReason,
+    normalizeStoredPublicCategory,
     normalizeVoteInput,
+    normalizeVoteTarget,
     priceToCents,
+    reportDocId,
     requestDocId,
     settleAfterVote,
+    shouldHidePublic,
     startOfBeijingDay,
     summarizeVoteTags,
     toMillis,

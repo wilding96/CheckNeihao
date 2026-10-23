@@ -1,0 +1,284 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { dispatch } = require("../cloudfunctions/spendApi/handlers.js");
+
+function createCommand() {
+    return {
+        gt: (value) => ({ op: "gt", value }),
+        gte: (value) => ({ op: "gte", value }),
+        in: (value) => ({ op: "in", value }),
+    };
+}
+
+function matches(doc, condition) {
+    return Object.entries(condition).every(([key, expected]) => {
+        const value = doc[key];
+        if (!expected || typeof expected !== "object" || !expected.op) {
+            return value === expected;
+        }
+        const expectedMs =
+            expected.value instanceof Date
+                ? expected.value.getTime()
+                : expected.value;
+        const actualMs = value instanceof Date ? value.getTime() : value;
+        if (expected.op === "gt") return actualMs > expectedMs;
+        if (expected.op === "gte") return actualMs >= expectedMs;
+        if (expected.op === "in") return expected.value.includes(value);
+        return false;
+    });
+}
+
+function createFakeDb(seed = {}) {
+    const collections = new Map(
+        Object.entries(seed).map(([name, docs]) => [
+            name,
+            new Map(
+                docs.map((doc) => [
+                    doc._id,
+                    structuredClone(doc),
+                ]),
+            ),
+        ]),
+    );
+
+    const getCollectionMap = (name) => {
+        if (!collections.has(name)) collections.set(name, new Map());
+        return collections.get(name);
+    };
+
+    const makeCollection = (name, options = {}) => ({
+        where(condition) {
+            return makeCollection(name, { ...options, condition });
+        },
+        orderBy(field, direction) {
+            return makeCollection(name, {
+                ...options,
+                order: { field, direction },
+            });
+        },
+        limit(limit) {
+            return makeCollection(name, { ...options, limit });
+        },
+        async get() {
+            let docs = Array.from(getCollectionMap(name).values()).map(
+                (doc) => structuredClone(doc),
+            );
+            if (options.condition) {
+                docs = docs.filter((doc) =>
+                    matches(doc, options.condition),
+                );
+            }
+            if (options.order) {
+                const multiplier = options.order.direction === "desc" ? -1 : 1;
+                docs.sort((left, right) => {
+                    const a = left[options.order.field]?.getTime?.() ?? 0;
+                    const b = right[options.order.field]?.getTime?.() ?? 0;
+                    return (a - b) * multiplier;
+                });
+            }
+            return {
+                data: docs.slice(0, options.limit || docs.length),
+            };
+        },
+        async count() {
+            const result = await this.get();
+            return { total: result.data.length };
+        },
+        doc(id) {
+            return {
+                async get() {
+                    const doc = getCollectionMap(name).get(id);
+                    if (!doc) {
+                        throw Object.assign(new Error("DOCUMENT_NOT_EXIST"), {
+                            errCode: -1,
+                        });
+                    }
+                    return { data: structuredClone(doc) };
+                },
+                async set({ data }) {
+                    getCollectionMap(name).set(
+                        id,
+                        structuredClone({ _id: id, ...data }),
+                    );
+                },
+                async update({ data }) {
+                    const current = getCollectionMap(name).get(id);
+                    if (!current) {
+                        throw Object.assign(new Error("DOCUMENT_NOT_EXIST"), {
+                            errCode: -1,
+                        });
+                    }
+                    getCollectionMap(name).set(
+                        id,
+                        structuredClone({ ...current, ...data }),
+                    );
+                },
+                async remove() {
+                    getCollectionMap(name).delete(id);
+                },
+            };
+        },
+    });
+
+    const db = {
+        collection: (name) => makeCollection(name),
+        command: createCommand(),
+        async startTransaction() {
+            return {
+                collection: (name) => makeCollection(name),
+                async commit() {},
+                async rollback() {},
+            };
+        },
+    };
+    return { db, collections };
+}
+
+function requestDoc(overrides = {}) {
+    return {
+        _id: "a".repeat(32),
+        ownerOpenid: "owner-a",
+        clientRequestId: "req_12345678",
+        productName: "机械键盘",
+        priceCents: 49900,
+        reason: "旧键盘有点吵，想换一个安静的",
+        alternative: "先用键帽垫减少声音",
+        shareTokenHash: "token-hash",
+        visibility: "public",
+        publicCategory: "life",
+        minVotes: 10,
+        moderationStatus: "approved",
+        reportCount: 0,
+        publishedAt: new Date("2026-10-23T01:00:00Z"),
+        status: "pending",
+        yesCount: 0,
+        noCount: 0,
+        minVotes: 3,
+        expiresAt: new Date("2026-10-24T01:00:00Z"),
+        createdAt: new Date("2026-10-23T01:00:00Z"),
+        updatedAt: new Date("2026-10-23T01:00:00Z"),
+        ...overrides,
+    };
+}
+
+function context(db, openid = "viewer-a") {
+    return {
+        db,
+        _: db.command,
+        openid,
+        cloud: {},
+    };
+}
+
+test("公开列表只返回审核通过且未撤回的样本", async () => {
+    const visible = requestDoc();
+    const hidden = requestDoc({
+        _id: "b".repeat(32),
+        moderationStatus: "hidden",
+    });
+    const privateDoc = requestDoc({
+        _id: "c".repeat(32),
+        visibility: "private",
+    });
+    const revoked = requestDoc({
+        _id: "d".repeat(32),
+        status: "revoked",
+    });
+    const { db } = createFakeDb({
+        spend_requests: [visible, hidden, privateDoc, revoked],
+        spend_votes: [
+            {
+                _id: "vote-a",
+                requestId: visible._id,
+                voterOpenid: "viewer-a",
+                vote: "no",
+                reasonTag: "expensive",
+            },
+        ],
+    });
+
+    const result = await dispatch(context(db), "listPublic", {});
+    assert.equal(result.requests.length, 1);
+    assert.equal(result.requests[0].productName, "机械键盘");
+    assert.match(result.requests[0].anonymousAlias, /^[2-9A-HJ-NP-Z]{6}$/);
+    assert.equal(result.requests[0].myVote, "no");
+    assert.deepEqual(result.requests[0].tagSummary, [
+        { tag: "expensive", count: 1 },
+    ]);
+});
+
+test("公开发布会保存听劝大厅字段和匿名代号", async () => {
+    const { db, collections } = createFakeDb({
+        spend_requests: [],
+        spend_votes: [],
+    });
+    const ctx = context(db);
+    ctx.cloud = {
+        openapi: {
+            security: {
+                msgSecCheck: async () => ({
+                    result: { suggest: "pass" },
+                }),
+            },
+        },
+    };
+
+    const result = await dispatch(ctx, "create", {
+        productName: "机械键盘",
+        price: "499",
+        reason: "旧键盘有点吵，想换一个安静的",
+        alternative: "先用键帽垫减少声音",
+        clientRequestId: "req_public_123",
+        visibility: "public",
+        publicCategory: "life",
+        minVotes: 10,
+    });
+
+    assert.equal(result.request.visibility, "public");
+    assert.equal(result.request.publicCategory, "life");
+    assert.match(result.request.anonymousAlias, /^[2-9A-HJ-NP-Z]{6}$/);
+    const stored = Array.from(collections.get("spend_requests").values())[0];
+    assert.equal(stored.visibility, "public");
+    assert.equal(stored.moderationStatus, "approved");
+    assert.equal(stored.reportCount, 0);
+    assert.equal(stored.minVotes, 10);
+});
+
+test("匿名用户可以公开投票且发起人身份不会返回", async () => {
+    const { db, collections } = createFakeDb({
+        spend_requests: [requestDoc()],
+        spend_votes: [],
+    });
+
+    const result = await dispatch(context(db), "publicVote", {
+        requestId: "a".repeat(32),
+        vote: "yes",
+        reasonTag: "support",
+    });
+    assert.equal(result.request.yesCount, 1);
+    assert.equal(result.request.myVote, "yes");
+    assert.equal(result.request.isOwner, false);
+    assert.equal(collections.get("spend_votes").size, 1);
+});
+
+test("第三次公开举报会把样本自动隐藏", async () => {
+    const { db, collections } = createFakeDb({
+        spend_requests: [requestDoc({ reportCount: 2 })],
+        spend_reports: [],
+    });
+
+    const result = await dispatch(context(db, "reporter-c"), "reportPublic", {
+        requestId: "a".repeat(32),
+        reason: "spam",
+    });
+    assert.equal(result.reportCount, 3);
+    assert.equal(result.hidden, true);
+    assert.equal(
+        collections.get("spend_requests").get("a".repeat(32)).moderationStatus,
+        "hidden",
+    );
+    assert.equal(collections.get("spend_reports").size, 1);
+});

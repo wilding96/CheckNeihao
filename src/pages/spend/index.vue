@@ -2,72 +2,96 @@
     <view class="spend-page">
         <view class="masthead">
             <view class="masthead-top">
-                <text class="masthead-kicker">内耗实验室 · 冲动观察计划</text>
+                <text class="masthead-kicker">内耗实验室 · 听劝计划</text>
                 <text class="masthead-tag">FRIENDS ONLY</text>
             </view>
-            <text class="masthead-title">冲动观察舱</text>
+            <text class="masthead-title">听劝观察舱</text>
             <view class="masthead-rule"></view>
         </view>
 
         <view class="hero">
-            <text class="hero-copy">先别下单。</text>
-            <text class="hero-copy hero-copy-muted">让朋友看看。</text>
-            <text class="hero-note">放 24 小时 · 3 位朋友投票 · 自己不能投</text>
+            <text class="hero-copy">先别急着决定。</text>
+            <text class="hero-copy hero-copy-muted">听听大家怎么说。</text>
+            <text class="hero-note">24 小时 · 自选 3 票 / 10 票 / 不限 · 自己不能投</text>
         </view>
 
         <view class="create-button" @click="goCreate">
-            <text class="create-button-main">把这次冲动放进舱</text>
+            <text class="create-button-main">把这件事放进观察舱</text>
             <text class="create-button-arrow">→</text>
         </view>
 
-        <view class="section-head">
-            <text class="section-title">我放进舱里的</text>
-            <text class="section-count">{{ requests.length }}</text>
-        </view>
-
-        <view v-if="loading" class="state-card">
-            <text>正在打开观察舱……</text>
-        </view>
-
-        <view v-else-if="error" class="state-card state-card-error">
-            <text>{{ error }}</text>
-            <text class="retry-link" @click="load">重新加载</text>
-        </view>
-
-        <view v-else-if="requests.length === 0" class="empty-card">
-            <text class="empty-mark">?</text>
-            <text class="empty-title">观察舱还空着</text>
-            <text class="empty-copy">下次拿不准要不要买，先把这次冲动放进来。</text>
-        </view>
-
-        <view v-else class="request-list">
+        <view class="mode-switch">
             <view
-                v-for="item in requests"
-                :key="item.id"
-                class="request-card"
-                @click="openDetail(item)"
+                class="mode-item"
+                :class="{ active: mode === 'square' }"
+                @click="switchMode('square')"
             >
-                <view class="request-top">
-                    <text class="request-name">{{ item.productName }}</text>
-                    <text class="request-price">¥{{ item.priceLabel }}</text>
-                </view>
-                <view class="request-meta">
-                    <text class="status-pill" :class="statusClass(item.status)">
-                        {{ statusText(item.status) }}
-                    </text>
-                    <text class="request-votes">
-                        {{ item.yesCount }} 说可以下单 / {{ item.noCount }} 说再想想
-                    </text>
-                </view>
-                <view class="request-foot">
-                    <text>{{ remainingLabel(item.expiresAtMs) }}</text>
-                    <text class="request-arrow">→</text>
+                听劝大厅
+            </view>
+            <view
+                class="mode-item"
+                :class="{ active: mode === 'mine' }"
+                @click="switchMode('mine')"
+            >
+                我的
+            </view>
+        </view>
+
+        <SpendSquare v-if="mode === 'square'" ref="squareRef" />
+
+        <view v-else class="mine-panel">
+            <view class="section-head">
+                <text class="section-title">我放进舱里的</text>
+                <text class="section-count">{{ requests.length }}</text>
+            </view>
+
+            <view v-if="loading" class="state-card">
+                <text>正在打开观察舱……</text>
+            </view>
+
+            <view v-else-if="error" class="state-card state-card-error">
+                <text>{{ error }}</text>
+                <text class="retry-link" @click="load">重新加载</text>
+            </view>
+
+            <view v-else-if="requests.length === 0" class="empty-card">
+                <text class="empty-mark">?</text>
+                <text class="empty-title">观察舱还空着</text>
+                <text class="empty-copy">下次拿不准要不要做，先把这件事放进来。</text>
+            </view>
+
+            <view v-else class="request-list">
+                <view
+                    v-for="item in requests"
+                    :key="item.id"
+                    class="request-card"
+                    @click="openDetail(item)"
+                >
+                    <view class="request-top">
+                        <text class="request-name">{{ item.productName }}</text>
+                        <text v-if="item.priceCents > 0" class="request-price">
+                            ¥{{ item.priceLabel }}
+                        </text>
+                        <text v-else class="request-price no-cost">无金额</text>
+                    </view>
+                    <view class="request-meta">
+                        <text class="status-pill" :class="statusClass(item.status)">
+                            {{ statusText(item.status) }}
+                        </text>
+                        <text class="request-votes">
+                            {{ item.yesCount }} 说可以 / {{ item.noCount }} 说再想想
+                        </text>
+                    </view>
+                    <view class="request-foot">
+                        <text>{{ remainingLabel(item.expiresAtMs) }}</text>
+                        <text class="request-arrow">→</text>
+                    </view>
                 </view>
             </view>
         </view>
 
         <view class="footnote">
-            <text>娱乐性观察工具 · 不构成消费或金融建议</text>
+            <text>娱乐性听劝工具 · 不构成专业建议</text>
         </view>
     </view>
 </template>
@@ -86,10 +110,13 @@ import {
     type SpendStatus,
 } from "@/utils/spend-cloud";
 import { STATUS_LABELS, remainingLabel } from "@/utils/spend-format";
+import SpendSquare from "@/components/spend-square.vue";
 
 const requests = ref<SpendRequestView[]>([]);
 const loading = ref(false);
 const error = ref("");
+const mode = ref<"square" | "mine">("square");
+const squareRef = ref<{ refresh: () => Promise<void> } | null>(null);
 
 async function load() {
     loading.value = true;
@@ -122,16 +149,36 @@ function openDetail(item: SpendRequestView) {
     });
 }
 
-onShow(load);
-onPullDownRefresh(load);
+function switchMode(nextMode: "square" | "mine") {
+    mode.value = nextMode;
+    if (nextMode === "mine") void load();
+}
+
+async function refreshCurrent() {
+    if (mode.value === "square") {
+        await squareRef.value?.refresh();
+    } else {
+        await load();
+    }
+    uni.stopPullDownRefresh();
+}
+
+onShow(() => {
+    if (mode.value === "square") {
+        void squareRef.value?.refresh();
+    } else {
+        void load();
+    }
+});
+onPullDownRefresh(refreshCurrent);
 
 onShareAppMessage(() => ({
-    title: "想买但拿不准？来冲动观察舱，让朋友帮你看看",
+    title: "有件事拿不准？来听劝大厅，让大家帮你看看",
     path: "/pages/spend/index",
 }));
 
 onShareTimeline(() => ({
-    title: "想买但拿不准？先把这次冲动放进观察舱",
+    title: "有件事拿不准？先放进听劝观察舱",
 }));
 </script>
 
@@ -246,6 +293,33 @@ page {
     font-size: 36rpx;
 }
 
+.mode-switch {
+    display: flex;
+    margin-top: 28rpx;
+    padding: 5rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #f2eee9;
+}
+
+.mode-item {
+    flex: 1;
+    padding: 16rpx 0;
+    color: #817a72;
+    font-size: 23rpx;
+    font-weight: 800;
+    text-align: center;
+}
+
+.mode-item.active {
+    background: #1a1a1a;
+    box-shadow: 3rpx 3rpx 0 #cc4b37;
+    color: #fffaf3;
+}
+
+.mine-panel {
+    margin-top: 6rpx;
+}
+
 .section-head {
     margin: 48rpx 0 20rpx;
     padding-bottom: 12rpx;
@@ -338,6 +412,12 @@ page {
     margin-left: 20rpx;
     font-size: 28rpx;
     font-weight: 900;
+}
+
+.request-price.no-cost {
+    color: #817a72;
+    font-size: 18rpx;
+    font-weight: 700;
 }
 
 .request-meta {

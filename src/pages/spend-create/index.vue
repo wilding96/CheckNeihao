@@ -2,29 +2,29 @@
     <view class="form-page">
         <view class="form-head">
             <text class="form-kicker">IMPULSE CHECK-IN / 01</text>
-            <text class="form-title">这个冲动，</text>
-            <text class="form-title form-title-muted">现在就要兑现吗？</text>
-            <text class="form-sub">写清楚一点，朋友才知道怎么帮你看看。</text>
+            <text class="form-title">这件事，</text>
+            <text class="form-title form-title-muted">现在就要决定吗？</text>
+            <text class="form-sub">写清楚一点，大家才知道怎么帮你看看。</text>
         </view>
 
         <view class="form-card">
             <view class="field">
                 <view class="field-head">
-                    <text class="field-label">想买什么</text>
+                    <text class="field-label">想做什么</text>
                     <text class="field-count">{{ count(productName) }}/40</text>
                 </view>
                 <input
                     v-model="productName"
                     class="field-input"
                     maxlength="40"
-                    placeholder="例如：杨枝甘露"
+                    placeholder="例如：要不要换工作"
                 />
             </view>
 
             <view class="field">
                 <view class="field-head">
-                    <text class="field-label">多少钱</text>
-                    <text class="field-unit">人民币</text>
+                    <text class="field-label">需要投入多少（可选）</text>
+                    <text class="field-unit">元 · 可留空</text>
                 </view>
                 <view class="price-row">
                     <text class="price-symbol">¥</text>
@@ -33,14 +33,14 @@
                         class="field-input price-input"
                         type="digit"
                         maxlength="9"
-                        placeholder="15.00"
+                        placeholder="没有金钱投入可以不填"
                     />
                 </view>
             </view>
 
             <view class="field">
                 <view class="field-head">
-                    <text class="field-label">为什么现在想买</text>
+                    <text class="field-label">为什么现在想做</text>
                     <text class="field-count">{{ count(reason) }}/120</text>
                 </view>
                 <textarea
@@ -48,7 +48,7 @@
                     class="field-textarea"
                     maxlength="120"
                     auto-height
-                    placeholder="别只写“想要”，说说真实理由"
+                    placeholder="别只写“想”，说说真实理由"
                 />
             </view>
 
@@ -67,9 +67,65 @@
             </view>
         </view>
 
+        <view class="visibility-section">
+            <text class="visibility-title">发到哪里</text>
+            <view class="visibility-options">
+                <view
+                    class="visibility-option"
+                    :class="{ active: visibility === 'public' }"
+                    @click="visibility = 'public'"
+                >
+                    <text class="visibility-name">发到听劝大厅</text>
+                    <text class="visibility-copy">匿名展示，所有人可投票</text>
+                </view>
+                <view
+                    class="visibility-option"
+                    :class="{ active: visibility === 'private' }"
+                    @click="visibility = 'private'"
+                >
+                    <text class="visibility-name">只叫朋友</text>
+                    <text class="visibility-copy">通过链接邀请熟人投票</text>
+                </view>
+            </view>
+
+            <view v-if="visibility === 'public'" class="category-section">
+                <text class="category-title">选一个分类</text>
+                <view class="category-list">
+                    <view
+                        v-for="category in PUBLIC_CATEGORY_OPTIONS"
+                        :key="category.value"
+                        class="category-chip"
+                        :class="{ active: publicCategory === category.value }"
+                        @click="publicCategory = category.value"
+                    >
+                        {{ category.label }}
+                    </view>
+                </view>
+            </view>
+
+            <view class="vote-target-section">
+                <text class="category-title">需要几票</text>
+                <view class="vote-target-list">
+                    <view
+                        v-for="target in VOTE_TARGET_OPTIONS"
+                        :key="target.value"
+                        class="vote-target"
+                        :class="{ active: minVotes === target.value }"
+                        @click="minVotes = target.value"
+                    >
+                        <text class="vote-target-name">{{ target.label }}</text>
+                        <text class="vote-target-copy">{{ target.copy }}</text>
+                    </view>
+                </view>
+            </view>
+        </view>
+
         <view class="privacy-note">
             <text>不要填写手机号、地址、订单号等敏感信息。</text>
-            <text>分享标题不会展示你填写的商品和理由。</text>
+            <text v-if="visibility === 'public'">
+                公开发布后内容会展示在听劝大厅，昵称与头像使用匿名代号。
+            </text>
+            <text v-else>分享标题不会展示你填写的事项和理由。</text>
         </view>
 
         <view
@@ -77,7 +133,15 @@
             :class="{ 'submit-button-disabled': submitting }"
             @click="submit"
         >
-            <text>{{ submitting ? "正在放进去……" : "放进观察舱" }}</text>
+            <text>
+                {{
+                    submitting
+                        ? "正在放进去……"
+                        : visibility === "public"
+                          ? "放进听劝大厅"
+                          : "放进观察舱"
+                }}
+            </text>
             <text class="submit-arrow">→</text>
         </view>
     </view>
@@ -89,14 +153,26 @@ import { onShareAppMessage } from "@dcloudio/uni-app";
 import {
     createSpendRequest,
     makeClientRequestId,
+    type SpendPublicCategory,
+    type SpendVisibility,
 } from "@/utils/spend-cloud";
+import { PUBLIC_CATEGORY_OPTIONS } from "@/utils/spend-format";
 
 const productName = ref("");
 const price = ref("");
 const reason = ref("");
 const alternative = ref("");
 const submitting = ref(false);
+const visibility = ref<SpendVisibility>("public");
+const publicCategory = ref<SpendPublicCategory>("other");
+const minVotes = ref(3);
 const clientRequestId = makeClientRequestId();
+
+const VOTE_TARGET_OPTIONS = [
+    { value: 3, label: "3 票", copy: "默认" },
+    { value: 10, label: "10 票", copy: "多听一些" },
+    { value: 0, label: "不限", copy: "到期看多数" },
+] as const;
 
 function count(value: string) {
     return Array.from(value.trim()).length;
@@ -109,14 +185,16 @@ function toast(message: string) {
 function validate(): string {
     const productLength = count(productName.value);
     const reasonLength = count(reason.value);
-    if (productLength < 2 || productLength > 40) return "商品名称需为 2～40 个字符";
-    if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(price.value.trim())) {
-        return "价格需为 0.01～99999.99 元";
+    if (productLength < 2 || productLength > 40) return "事项名称需为 2～40 个字符";
+    if (price.value.trim()) {
+        if (!/^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(price.value.trim())) {
+            return "投入金额需为 0.01～99999.99 元";
+        }
+        if (Number(price.value) <= 0 || Number(price.value) > 99999.99) {
+            return "投入金额需为 0.01～99999.99 元";
+        }
     }
-    if (Number(price.value) <= 0 || Number(price.value) > 99999.99) {
-        return "价格需为 0.01～99999.99 元";
-    }
-    if (reasonLength < 5 || reasonLength > 120) return "购买理由需为 5～120 个字符";
+    if (reasonLength < 5 || reasonLength > 120) return "理由需为 5～120 个字符";
     if (count(alternative.value) > 80) return "替代方案不能超过 80 个字符";
     return "";
 }
@@ -137,6 +215,12 @@ async function submit() {
             reason: reason.value,
             alternative: alternative.value,
             clientRequestId,
+            visibility: visibility.value,
+            publicCategory:
+                visibility.value === "public"
+                    ? publicCategory.value
+                    : undefined,
+            minVotes: minVotes.value,
         });
         const tokenPart = result.shareToken
             ? `&token=${encodeURIComponent(result.shareToken)}`
@@ -154,7 +238,7 @@ async function submit() {
 }
 
 onShareAppMessage(() => ({
-    title: "想买但拿不准？来冲动观察舱，让朋友投个票",
+    title: "有件事拿不准？来听劝大厅，让大家帮你看看",
     path: "/pages/spend/index",
 }));
 </script>
@@ -275,6 +359,121 @@ page {
     flex: 1;
     font-size: 36rpx;
     font-weight: 900;
+}
+
+.visibility-section {
+    margin-top: 28rpx;
+    padding: 24rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fff;
+}
+
+.visibility-title,
+.category-title {
+    display: block;
+    font-size: 23rpx;
+    font-weight: 900;
+    letter-spacing: 1rpx;
+}
+
+.visibility-options {
+    display: flex;
+    gap: 14rpx;
+    margin-top: 16rpx;
+}
+
+.visibility-option {
+    flex: 1;
+    min-width: 0;
+    padding: 18rpx;
+    border: 2rpx solid #c8c1b8;
+    background: #f9f8f6;
+}
+
+.visibility-option.active {
+    border-color: #1a1a1a;
+    background: #fff2ed;
+    box-shadow: 3rpx 3rpx 0 #cc4b37;
+}
+
+.visibility-name {
+    display: block;
+    font-size: 24rpx;
+    font-weight: 900;
+}
+
+.visibility-copy {
+    display: block;
+    margin-top: 7rpx;
+    color: #817a72;
+    font-size: 18rpx;
+    line-height: 1.45;
+}
+
+.category-section {
+    margin-top: 24rpx;
+    padding-top: 20rpx;
+    border-top: 1rpx dashed #c8c1b8;
+}
+
+.category-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10rpx;
+    margin-top: 14rpx;
+}
+
+.category-chip {
+    padding: 9rpx 17rpx;
+    border: 1rpx solid #c8c1b8;
+    color: #746e68;
+    font-size: 19rpx;
+}
+
+.category-chip.active {
+    border-color: #1a1a1a;
+    background: #1a1a1a;
+    color: #fffaf3;
+}
+
+.vote-target-section {
+    margin-top: 24rpx;
+    padding-top: 20rpx;
+    border-top: 1rpx dashed #c8c1b8;
+}
+
+.vote-target-list {
+    display: flex;
+    gap: 12rpx;
+    margin-top: 14rpx;
+}
+
+.vote-target {
+    flex: 1;
+    min-width: 0;
+    padding: 14rpx 8rpx;
+    border: 2rpx solid #c8c1b8;
+    background: #f9f8f6;
+    text-align: center;
+}
+
+.vote-target.active {
+    border-color: #1a1a1a;
+    background: #fff2ed;
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+
+.vote-target-name {
+    display: block;
+    font-size: 22rpx;
+    font-weight: 900;
+}
+
+.vote-target-copy {
+    display: block;
+    margin-top: 4rpx;
+    color: #817a72;
+    font-size: 17rpx;
 }
 
 .privacy-note {

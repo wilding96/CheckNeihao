@@ -13,7 +13,7 @@
         <template v-else-if="request">
             <view class="masthead">
                 <view class="masthead-top">
-                    <text class="masthead-kicker">IMPULSE CHECK-IN</text>
+                    <text class="masthead-kicker">LISTENING CHECK-IN</text>
                     <text class="status-pill" :class="statusClass">
                         {{ statusText }}
                     </text>
@@ -22,10 +22,11 @@
                 <view class="masthead-rule"></view>
             </view>
 
-            <view class="price-line">
+            <view v-if="request.priceCents > 0" class="price-line">
                 <text class="price-symbol">¥</text>
                 <text class="price-value">{{ request.priceLabel }}</text>
             </view>
+            <view v-else class="no-cost-line">不需要金钱投入</view>
 
             <view class="verdict-strip" :class="statusClass">
                 <text class="verdict-main">{{ verdictTitle }}</text>
@@ -35,18 +36,16 @@
             <view class="vote-board">
                 <view class="vote-board-head">
                     <text>朋友怎么说</text>
-                    <text>{{ totalVotes }}/{{ request.minVotes }}</text>
+                    <text>{{ voteProgressText }}</text>
                 </view>
-                <view class="vote-dots">
+                <view v-if="request.minVotes > 0" class="vote-progress">
                     <view
-                        v-for="index in request.minVotes"
-                        :key="index"
-                        class="vote-dot"
-                        :class="{ 'vote-dot-filled': index <= totalVotes }"
+                        class="vote-progress-fill"
+                        :style="{ width: voteProgressPercent + '%' }"
                     ></view>
                 </view>
                 <view class="vote-counts">
-                    <text>可以下单 {{ request.yesCount }}</text>
+                    <text>可以 {{ request.yesCount }}</text>
                     <text>再想想 {{ request.noCount }}</text>
                     <text>{{ remainingText }}</text>
                 </view>
@@ -72,7 +71,7 @@
 
             <view class="statement-card">
                 <view class="statement-block">
-                    <text class="statement-label">购买理由</text>
+                    <text class="statement-label">当时的想法</text>
                     <text class="statement-copy">{{ request.reason }}</text>
                 </view>
                 <view class="statement-block">
@@ -85,7 +84,7 @@
             </view>
 
             <view v-if="request.myVote" class="already-voted">
-                <text>你的想法：{{ request.myVote === "yes" ? "可以下单" : "再想想" }}</text>
+                <text>你的想法：{{ request.myVote === "yes" ? "可以" : "再想想" }}</text>
             </view>
 
             <view v-else-if="request.canVote" class="vote-panel">
@@ -113,7 +112,7 @@
                         再想想
                     </view>
                     <view class="vote-button vote-approve" @click="submitVote('yes')">
-                        可以下单
+                        可以
                     </view>
                 </view>
             </view>
@@ -121,7 +120,7 @@
             <view class="next-sample-card">
                 <view class="next-sample-copy">
                     <text class="next-sample-title">
-                        {{ request.isOwner ? "还有别的冲动？" : "你也有拿不准的消费？" }}
+                        {{ request.isOwner ? "还有别的事？" : "你也有拿不准的事？" }}
                     </text>
                     <text class="next-sample-sub">
                         {{
@@ -143,36 +142,41 @@
                 </view>
 
                 <view class="owner-actions">
-                    <button
-                        class="owner-action owner-action-primary"
-                        open-type="share"
-                    >
-                        叫朋友来看看
-                    </button>
-                    <view
-                        class="owner-action owner-action-secondary"
-                        @click="generateShareLink"
-                    >
-                        换一个新链接
+                    <view class="owner-action-row">
+                        <button
+                            class="owner-action owner-action-primary"
+                            open-type="share"
+                        >
+                            叫朋友来看看
+                        </button>
+                        <view
+                            class="owner-action owner-action-secondary"
+                            @click="generateShareLink"
+                        >
+                            换一个新链接
+                        </view>
                     </view>
-                    <view
-                        v-if="request.status === 'pending'"
-                        class="owner-action owner-action-secondary"
-                        @click="revoke"
-                    >
-                        先拿回来
-                    </view>
-                    <view
-                        class="owner-action owner-action-danger"
-                        @click="remove"
-                    >
-                        删掉记录
+                    <view class="owner-action-row">
+                        <view
+                            v-if="request.status === 'pending'"
+                            class="owner-action owner-action-secondary"
+                            @click="revoke"
+                        >
+                            先拿回来
+                        </view>
+                        <view
+                            class="owner-action owner-action-danger"
+                            :class="{ 'owner-action-full': request.status !== 'pending' }"
+                            @click="remove"
+                        >
+                            删掉记录
+                        </view>
                     </view>
                 </view>
             </view>
 
             <view class="footnote">
-                <text>朋友的投票结果仅供娱乐，不构成消费或金融建议。</text>
+                <text>投票结果仅供娱乐，不构成专业建议。</text>
             </view>
         </template>
     </view>
@@ -222,6 +226,20 @@ const statusClass = computed(() =>
 const totalVotes = computed(() =>
     request.value ? request.value.yesCount + request.value.noCount : 0,
 );
+const voteProgressText = computed(() => {
+    if (!request.value) return "";
+    if (request.value.minVotes === 0) {
+        return `不限票 · 已投 ${totalVotes.value}`;
+    }
+    return `${totalVotes.value}/${request.value.minVotes}`;
+});
+const voteProgressPercent = computed(() => {
+    if (!request.value || request.value.minVotes === 0) return 0;
+    return Math.min(
+        100,
+        Math.round((totalVotes.value / request.value.minVotes) * 100),
+    );
+});
 const tagTotal = computed(() =>
     request.value
         ? request.value.tagSummary.reduce((sum, item) => sum + item.count, 0)
@@ -241,7 +259,7 @@ const verdictTitle = computed(() => {
     if (!request.value) return "";
     const map: Record<SpendStatus, string> = {
         pending: "等朋友来看看",
-        approved: "朋友们说，可以下单",
+        approved: "朋友们说，可以",
         rejected: "朋友们说，先再想想",
         undecided: "这次没等到结论",
         revoked: "你已经把它拿回来了",
@@ -251,9 +269,15 @@ const verdictTitle = computed(() => {
 const verdictSub = computed(() => {
     if (!request.value) return "";
     if (request.value.status === "pending") {
-        return "把链接发给 3 位朋友，听听他们怎么说";
+        if (request.value.minVotes === 0) {
+            return `已经收到 ${totalVotes.value} 票，到期后看多数意见`;
+        }
+        return `还差 ${Math.max(
+            0,
+            request.value.minVotes - totalVotes.value,
+        )} 票，听听大家怎么说`;
     }
-    return `最终票数：${request.value.yesCount} 说可以下单 / ${request.value.noCount} 说再想想`;
+    return `最终票数：${request.value.yesCount} 说可以 / ${request.value.noCount} 说再想想`;
 });
 
 function shareTokenCacheKey(requestId: string) {
@@ -510,8 +534,8 @@ onShareAppMessage(() => {
             ...(token
                 ? {
                       title: request.value?.isOwner
-                          ? "来帮我看看，这钱该不该花？"
-                          : "一起看看这笔冲动，投个票？",
+                          ? "来帮我听听劝，这件事该不该做？"
+                          : "一起看看这件事，投个票？",
                       path: `/pages/spend-detail/index?token=${encodeURIComponent(token)}`,
                   }
                 : fallback),
@@ -668,6 +692,14 @@ page {
     line-height: 1;
 }
 
+.no-cost-line {
+    padding: 28rpx 0 22rpx;
+    color: #817a72;
+    font-size: 23rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+}
+
 .verdict-strip {
     display: flex;
     flex-direction: column;
@@ -701,21 +733,18 @@ page {
     font-weight: 800;
 }
 
-.vote-dots {
-    display: flex;
-    gap: 10rpx;
+.vote-progress {
+    height: 12rpx;
     margin: 20rpx 0;
-}
-
-.vote-dot {
-    flex: 1;
-    height: 14rpx;
+    overflow: hidden;
     border: 1rpx solid #1a1a1a;
-    background: transparent;
+    background: #fff;
 }
 
-.vote-dot-filled {
+.vote-progress-fill {
+    height: 100%;
     background: #cc4b37;
+    transition: width 180ms ease;
 }
 
 .vote-counts {
@@ -967,16 +996,25 @@ page {
 
 .owner-actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 16rpx;
+    flex-direction: column;
     margin-top: 24rpx;
+}
+
+.owner-action-row {
+    display: flex;
+}
+
+.owner-action-row + .owner-action-row {
+    margin-top: 16rpx;
 }
 
 .owner-action {
     display: flex;
+    flex: 1 1 0;
     justify-content: center;
     align-items: center;
-    width: calc(50% - 8rpx);
+    min-width: 0;
+    margin-right: 16rpx;
     min-height: 84rpx;
     box-sizing: border-box;
     padding: 16rpx 12rpx;
@@ -985,6 +1023,14 @@ page {
     font-weight: 900;
     line-height: 1.35;
     text-align: center;
+}
+
+.owner-action:last-child {
+    margin-right: 0;
+}
+
+.owner-action-full {
+    flex-basis: 100%;
 }
 
 button.owner-action::after {
@@ -1006,10 +1052,6 @@ button.owner-action::after {
     border-color: #8f2f24;
     background: #cc4b37;
     color: #fff;
-}
-
-.owner-action-danger:last-child:nth-child(odd) {
-    width: 100%;
 }
 
 .owner-action:active {

@@ -5,12 +5,20 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const {
     ApiError,
+    anonymousAlias,
     deriveStatus,
     formatPrice,
+    isPubliclyVisible,
     normalizeCreateInput,
+    normalizePublishOptions,
+    normalizeReportReason,
+    normalizeStoredPublicCategory,
+    normalizeVoteTarget,
     normalizeVoteInput,
     priceToCents,
+    reportDocId,
     settleAfterVote,
+    shouldHidePublic,
     summarizeVoteTags,
     voteDocId,
 } = require("../cloudfunctions/spendApi/domain.js");
@@ -52,6 +60,17 @@ test("非法价格被拒绝", () => {
     assert.throws(() => priceToCents("0"), /价格/);
     assert.throws(() => priceToCents("12.345"), /价格/);
     assert.throws(() => priceToCents("100000"), /价格/);
+});
+
+test("不涉及金额的决定允许金额留空", () => {
+    const result = normalizeCreateInput({
+        productName: "要不要换工作",
+        price: "",
+        reason: "现在的工作长期消耗自己，想认真考虑离开",
+        alternative: "先请假休息一周再做决定",
+        clientRequestId: "req_no_price",
+    });
+    assert.equal(result.priceCents, 0);
 });
 
 test("创建参数会去除首尾空白并校验长度", () => {
@@ -132,5 +151,126 @@ test("数量相同时审批标签按预设顺序汇总", () => {
             { tag: "expensive", count: 1 },
             { tag: "support", count: 1 },
         ],
+    );
+});
+
+test("匿名代号稳定、可读且样本之间不共享", () => {
+    const first = anonymousAlias("a".repeat(32));
+    const second = anonymousAlias("b".repeat(32));
+
+    assert.match(first, /^[2-9A-HJ-NP-Z]{6}$/);
+    assert.equal(first, anonymousAlias("a".repeat(32)));
+    assert.notEqual(first, second);
+});
+
+test("发布默认仅朋友可见，公开时必须选择有效分类", () => {
+    assert.deepEqual(normalizePublishOptions({}), {
+        visibility: "private",
+        publicCategory: null,
+    });
+    assert.deepEqual(
+        normalizePublishOptions({
+            visibility: "public",
+            publicCategory: "life",
+        }),
+        {
+            visibility: "public",
+            publicCategory: "life",
+        },
+    );
+    assert.throws(
+        () =>
+            normalizePublishOptions({
+                visibility: "public",
+                publicCategory: "unknown",
+            }),
+        /分类/,
+    );
+});
+
+test("只有审核通过的公开样本进入听劝大厅", () => {
+    assert.equal(
+        isPubliclyVisible({
+            visibility: "public",
+            moderationStatus: "approved",
+            status: "pending",
+        }),
+        true,
+    );
+    assert.equal(
+        isPubliclyVisible({
+            visibility: "private",
+            moderationStatus: "approved",
+            status: "pending",
+        }),
+        false,
+    );
+    assert.equal(
+        isPubliclyVisible({
+            visibility: "public",
+            moderationStatus: "hidden",
+            status: "pending",
+        }),
+        false,
+    );
+});
+
+test("公开样本累计三次举报后自动隐藏", () => {
+    assert.equal(shouldHidePublic(2), false);
+    assert.equal(shouldHidePublic(3), true);
+});
+
+test("同一用户对同一样本只能产生一条举报记录", () => {
+    assert.equal(
+        reportDocId("request-a", "user-a"),
+        reportDocId("request-a", "user-a"),
+    );
+    assert.notEqual(
+        reportDocId("request-a", "user-a"),
+        reportDocId("request-a", "user-b"),
+    );
+});
+
+test("公开举报只接受预设原因", () => {
+    assert.equal(normalizeReportReason({ reason: "privacy" }), "privacy");
+    assert.equal(normalizeReportReason({ reason: "spam" }), "spam");
+    assert.throws(
+        () => normalizeReportReason({ reason: "custom text" }),
+        /举报原因/,
+    );
+});
+
+test("投票目标支持默认三票、十票和不限票数", () => {
+    assert.equal(normalizeVoteTarget({}), 3);
+    assert.equal(normalizeVoteTarget({ minVotes: 10 }), 10);
+    assert.equal(normalizeVoteTarget({ minVotes: 0 }), 0);
+    assert.throws(() => normalizeVoteTarget({ minVotes: 2 }), /票数/);
+});
+
+test("旧公开分类会映射到新的通用分类", () => {
+    assert.equal(normalizeStoredPublicCategory("digital"), "consumption");
+    assert.equal(normalizeStoredPublicCategory("fashion"), "consumption");
+    assert.equal(normalizeStoredPublicCategory("food"), "life");
+    assert.equal(normalizeStoredPublicCategory("unknown"), "other");
+});
+
+test("十票样本达到目标后才结算", () => {
+    assert.equal(settleAfterVote(9, 0, 10), "pending");
+    assert.equal(settleAfterVote(10, 0, 10), "approved");
+});
+
+test("不限票数样本到期后按多数意见结算", () => {
+    const now = Date.now();
+    assert.equal(
+        deriveStatus("pending", 4, 2, now - 1, now, 0),
+        "approved",
+    );
+    assert.equal(
+        deriveStatus("pending", 2, 4, now - 1, now, 0),
+        "rejected",
+    );
+    assert.equal(
+        deriveStatus("pending", 3, 3, now - 1, now, 0),
+        "undecided",
     );
 });

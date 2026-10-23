@@ -1,15 +1,24 @@
 const {
     ApiError,
     MIN_VOTES,
+    PUBLIC_CATEGORIES,
     REQUEST_TTL_MS,
+    anonymousAlias,
     createShareToken,
     deriveStatus,
     formatPrice,
     hashShareToken,
+    isPubliclyVisible,
     normalizeCreateInput,
+    normalizePublishOptions,
+    normalizeReportReason,
+    normalizeStoredPublicCategory,
     normalizeVoteInput,
+    normalizeVoteTarget,
+    reportDocId,
     requestDocId,
     settleAfterVote,
+    shouldHidePublic,
     startOfBeijingDay,
     summarizeVoteTags,
     toMillis,
@@ -19,6 +28,7 @@ const { assertSafeText } = require("./security");
 
 const REQUESTS = "spend_requests";
 const VOTES = "spend_votes";
+const REPORTS = "spend_reports";
 
 function isNotFound(error) {
     const text = `${error?.errCode ?? ""} ${error?.message ?? ""}`;
@@ -57,15 +67,28 @@ function assertShareToken(token) {
 
 function publicRequest(doc, ctx, options = {}) {
     const myVote = options.myVote || null;
+    const minVotes =
+        doc.minVotes === undefined || doc.minVotes === null
+            ? MIN_VOTES
+            : Number(doc.minVotes);
     const status = deriveStatus(
         doc.status,
         Number(doc.yesCount || 0),
         Number(doc.noCount || 0),
         doc.expiresAt,
+        Date.now(),
+        minVotes,
     );
     const isOwner = doc.ownerOpenid === ctx.openid;
+    const isPublic = doc.visibility === "public";
     return {
         id: doc._id,
+        visibility: isPublic ? "public" : "private",
+        anonymousAlias: isPublic ? anonymousAlias(doc._id) : "",
+        publicCategory: isPublic
+            ? normalizeStoredPublicCategory(doc.publicCategory)
+            : null,
+        reportCount: isPublic ? Number(doc.reportCount || 0) : 0,
         productName: doc.productName,
         priceCents: Number(doc.priceCents || 0),
         priceLabel: formatPrice(doc.priceCents),
@@ -74,7 +97,7 @@ function publicRequest(doc, ctx, options = {}) {
         status,
         yesCount: Number(doc.yesCount || 0),
         noCount: Number(doc.noCount || 0),
-        minVotes: Number(doc.minVotes || MIN_VOTES),
+        minVotes,
         expiresAtMs: toMillis(doc.expiresAt),
         createdAtMs: toMillis(doc.createdAt),
         isOwner,
@@ -92,6 +115,8 @@ async function findMyVote(ctx, requestId) {
 
 async function create(ctx, data) {
     const input = normalizeCreateInput(data);
+    const publish = normalizePublishOptions(data);
+    const minVotes = normalizeVoteTarget(data);
     const now = Date.now();
     const requests = ctx.db.collection(REQUESTS);
     const requestId = requestDocId(ctx.openid, input.clientRequestId);
@@ -103,7 +128,17 @@ async function create(ctx, data) {
         };
     }
 
-    const [activeResult, todayResult] = await Promise.all([
+    const publicTodayQuery =
+        publish.visibility === "public"
+            ? requests
+                  .where({
+                      ownerOpenid: ctx.openid,
+                      visibility: "public",
+                      createdAt: ctx._.gte(startOfBeijingDay(now)),
+                  })
+                  .count()
+            : Promise.resolve({ total: 0 });
+    const [activeResult, todayResult, publicTodayResult] = await Promise.all([
         requests
             .where({
                 ownerOpenid: ctx.openid,
@@ -117,13 +152,17 @@ async function create(ctx, data) {
                 createdAt: ctx._.gte(startOfBeijingDay(now)),
             })
             .count(),
+        publicTodayQuery,
     ]);
 
     if (activeResult.total >= 3) {
-        throw new ApiError("ACTIVE_LIMIT", "同时最多放 3 条冲动进观察舱");
+        throw new ApiError("ACTIVE_LIMIT", "同时最多放 3 条决定进观察舱");
     }
     if (todayResult.total >= 10) {
         throw new ApiError("DAILY_LIMIT", "今天放进观察舱的次数已经到上限");
+    }
+    if (publicTodayResult.total >= 2) {
+        throw new ApiError("PUBLIC_DAILY_LIMIT", "今天最多公开发布 2 条");
     }
 
     await assertSafeText(
@@ -143,10 +182,16 @@ async function create(ctx, data) {
         reason: input.reason,
         alternative: input.alternative,
         shareTokenHash: hashShareToken(shareToken),
+        visibility: publish.visibility,
+        publicCategory: publish.publicCategory,
+        moderationStatus:
+            publish.visibility === "public" ? "approved" : "private",
+        reportCount: 0,
+        publishedAt: publish.visibility === "public" ? new Date(now) : null,
         status: "pending",
         yesCount: 0,
         noCount: 0,
-        minVotes: MIN_VOTES,
+        minVotes,
         expiresAt: new Date(now + REQUEST_TTL_MS),
         createdAt: new Date(now),
         updatedAt: new Date(now),
@@ -183,6 +228,59 @@ async function listMine(ctx) {
 
     return {
         requests: result.data.map((doc) => publicRequest(doc, ctx)),
+    };
+}
+
+async function listPublic(ctx, data = {}) {
+    let category = "";
+    if (data.publicCategory) {
+        category = String(data.publicCategory);
+        if (!PUBLIC_CATEGORIES.has(category)) {
+            throw new ApiError("INVALID_PUBLIC_CATEGORY", "公开分类无效");
+        }
+    }
+
+    const result = await ctx.db
+        .collection(REQUESTS)
+        .where({ moderationStatus: "approved" })
+        .limit(100)
+        .get();
+    const docs = result.data
+        .filter(isPubliclyVisible)
+        .filter(
+            (doc) =>
+                !category ||
+                normalizeStoredPublicCategory(doc.publicCategory) === category,
+        )
+        .sort(
+            (left, right) =>
+                toMillis(right.createdAt) - toMillis(left.createdAt),
+        )
+        .slice(0, 30);
+    if (docs.length === 0) return { requests: [] };
+
+    const votesResult = await ctx.db
+        .collection(VOTES)
+        .where({ requestId: ctx._.in(docs.map((doc) => doc._id)) })
+        .limit(1000)
+        .get();
+    const votesByRequest = new Map();
+    for (const vote of votesResult.data) {
+        const votes = votesByRequest.get(vote.requestId) || [];
+        votes.push(vote);
+        votesByRequest.set(vote.requestId, votes);
+    }
+
+    return {
+        requests: docs.map((doc) => {
+            const votes = votesByRequest.get(doc._id) || [];
+            const myVote =
+                votes.find((vote) => vote.voterOpenid === ctx.openid) || null;
+            return publicRequest(doc, ctx, {
+                myVote,
+                tagSummary: summarizeVoteTags(votes),
+            });
+        }),
     };
 }
 
@@ -227,21 +325,38 @@ async function detail(ctx, data) {
     };
 }
 
-async function vote(ctx, data) {
-    const token = assertShareToken(data.token);
-    const voteInput = normalizeVoteInput(data);
-    const tokenHash = hashShareToken(token);
-    const lookup = await ctx.db
-        .collection(REQUESTS)
-        .where({ shareTokenHash: tokenHash })
-        .limit(1)
-        .get();
-    const found = lookup.data[0];
-    if (!found) {
-        throw new ApiError("INVALID_LINK", "链接无效或已失效");
+async function publicDetail(ctx, data) {
+    const requestId = String(data.requestId || "");
+    if (!/^[a-f0-9]{32}$/.test(requestId)) {
+        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
     }
 
-    const requestId = found._id;
+    const doc = await getOptional(ctx.db.collection(REQUESTS), requestId);
+    if (!doc || !isPubliclyVisible(doc)) {
+        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+    }
+
+    const [myVote, votesResult] = await Promise.all([
+        findMyVote(ctx, requestId),
+        ctx.db
+            .collection(VOTES)
+            .where({ requestId })
+            .limit(100)
+            .get(),
+    ]);
+    return {
+        request: publicRequest(
+            { ...doc, _id: requestId },
+            ctx,
+            {
+                myVote,
+                tagSummary: summarizeVoteTags(votesResult.data),
+            },
+        ),
+    };
+}
+
+async function settleVote(ctx, requestId, voteInput, validateCurrent) {
     const stableVoteId = voteDocId(requestId, ctx.openid);
     const transaction = await ctx.db.startTransaction();
 
@@ -251,12 +366,9 @@ async function vote(ctx, data) {
             .doc(requestId)
             .get();
         const current = requestResult.data;
-
-        if (!current || current.shareTokenHash !== tokenHash) {
-            throw new ApiError("INVALID_LINK", "链接无效或已失效");
-        }
+        validateCurrent(current);
         if (current.ownerOpenid === ctx.openid) {
-            throw new ApiError("OWNER_CANNOT_VOTE", "自己的这次冲动，不能自己投票");
+            throw new ApiError("OWNER_CANNOT_VOTE", "自己的这件事，不能自己投票");
         }
 
         const currentStatus = deriveStatus(
@@ -264,6 +376,8 @@ async function vote(ctx, data) {
             Number(current.yesCount || 0),
             Number(current.noCount || 0),
             current.expiresAt,
+            Date.now(),
+            Number(current.minVotes ?? MIN_VOTES),
         );
         if (currentStatus !== "pending") {
             throw new ApiError("VOTE_CLOSED", "这次观察已经结束");
@@ -281,7 +395,11 @@ async function vote(ctx, data) {
             Number(current.yesCount || 0) + (voteInput.vote === "yes" ? 1 : 0);
         const noCount =
             Number(current.noCount || 0) + (voteInput.vote === "no" ? 1 : 0);
-        const nextStatus = settleAfterVote(yesCount, noCount);
+        const nextStatus = settleAfterVote(
+            yesCount,
+            noCount,
+            Number(current.minVotes ?? MIN_VOTES),
+        );
         const now = new Date();
 
         await transaction.collection(VOTES).doc(stableVoteId).set({
@@ -312,6 +430,7 @@ async function vote(ctx, data) {
             request: publicRequest(
                 {
                     ...current,
+                    _id: requestId,
                     yesCount,
                     noCount,
                     status: nextStatus,
@@ -329,7 +448,101 @@ async function vote(ctx, data) {
     } catch (error) {
         await transaction.rollback();
         if (isTransactionConflict(error)) {
-            throw new ApiError("RETRYABLE", "朋友的投票刚好在变化，请再试一次");
+            throw new ApiError("RETRYABLE", "投票刚好在变化，请再试一次");
+        }
+        throw error;
+    }
+}
+
+async function vote(ctx, data) {
+    const token = assertShareToken(data.token);
+    const voteInput = normalizeVoteInput(data);
+    const tokenHash = hashShareToken(token);
+    const lookup = await ctx.db
+        .collection(REQUESTS)
+        .where({ shareTokenHash: tokenHash })
+        .limit(1)
+        .get();
+    const found = lookup.data[0];
+    if (!found) {
+        throw new ApiError("INVALID_LINK", "链接无效或已失效");
+    }
+
+    return settleVote(ctx, found._id, voteInput, (current) => {
+        if (!current || current.shareTokenHash !== tokenHash) {
+            throw new ApiError("INVALID_LINK", "链接无效或已失效");
+        }
+    });
+}
+
+async function publicVote(ctx, data) {
+    const requestId = String(data.requestId || "");
+    if (!/^[a-f0-9]{32}$/.test(requestId)) {
+        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+    }
+    const voteInput = normalizeVoteInput(data);
+    return settleVote(ctx, requestId, voteInput, (current) => {
+        if (!current || !isPubliclyVisible(current)) {
+            throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+        }
+    });
+}
+
+async function reportPublic(ctx, data) {
+    const requestId = String(data.requestId || "");
+    if (!/^[a-f0-9]{32}$/.test(requestId)) {
+        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+    }
+    const reason = normalizeReportReason(data);
+    const reportId = reportDocId(requestId, ctx.openid);
+    const transaction = await ctx.db.startTransaction();
+
+    try {
+        const requestResult = await transaction
+            .collection(REQUESTS)
+            .doc(requestId)
+            .get();
+        const current = requestResult.data;
+        if (!current || !isPubliclyVisible(current)) {
+            throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+        }
+
+        const existing = await getOptional(
+            transaction.collection(REPORTS),
+            reportId,
+        );
+        if (existing) {
+            throw new ApiError("ALREADY_REPORTED", "你已经举报过这条样本");
+        }
+
+        const reportCount = Number(current.reportCount || 0) + 1;
+        const now = new Date();
+        await transaction.collection(REPORTS).doc(reportId).set({
+            data: {
+                requestId,
+                reporterOpenid: ctx.openid,
+                reason,
+                createdAt: now,
+            },
+        });
+        await transaction.collection(REQUESTS).doc(requestId).update({
+            data: {
+                reportCount,
+                moderationStatus: shouldHidePublic(reportCount)
+                    ? "hidden"
+                    : "approved",
+                updatedAt: now,
+            },
+        });
+        await transaction.commit();
+        return {
+            reportCount,
+            hidden: shouldHidePublic(reportCount),
+        };
+    } catch (error) {
+        await transaction.rollback();
+        if (isTransactionConflict(error)) {
+            throw new ApiError("RETRYABLE", "举报状态刚好在变化，请再试一次");
         }
         throw error;
     }
@@ -371,6 +584,8 @@ async function manage(ctx, action, data) {
             Number(doc.yesCount || 0),
             Number(doc.noCount || 0),
             doc.expiresAt,
+            Date.now(),
+            Number(doc.minVotes ?? MIN_VOTES),
         );
         if (status !== "pending") {
             throw new ApiError("REQUEST_CLOSED", "这次观察已经结束");
@@ -398,8 +613,12 @@ async function manage(ctx, action, data) {
 async function dispatch(ctx, action, data) {
     if (action === "create") return create(ctx, data);
     if (action === "listMine") return listMine(ctx);
+    if (action === "listPublic") return listPublic(ctx, data);
     if (action === "detail") return detail(ctx, data);
+    if (action === "publicDetail") return publicDetail(ctx, data);
     if (action === "vote") return vote(ctx, data);
+    if (action === "publicVote") return publicVote(ctx, data);
+    if (action === "reportPublic") return reportPublic(ctx, data);
     if (action === "revoke" || action === "refreshToken" || action === "delete") {
         return manage(ctx, action, data);
     }

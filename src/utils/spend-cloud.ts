@@ -7,6 +7,15 @@ export type SpendStatus =
 
 export type SpendVote = "yes" | "no";
 export type SpendReasonTag = "needless" | "alternative" | "expensive" | "support";
+export type SpendVisibility = "private" | "public";
+export type SpendPublicCategory =
+    | "life"
+    | "relationship"
+    | "work"
+    | "study"
+    | "consumption"
+    | "other";
+export type SpendReportReason = "privacy" | "offensive" | "spam" | "other";
 
 export interface SpendTagSummary {
     tag: SpendReasonTag;
@@ -15,6 +24,10 @@ export interface SpendTagSummary {
 
 export interface SpendRequestView {
     id: string;
+    visibility: SpendVisibility;
+    anonymousAlias: string;
+    publicCategory: SpendPublicCategory | null;
+    reportCount: number;
     productName: string;
     priceCents: number;
     priceLabel: string;
@@ -93,6 +106,9 @@ export interface CreateSpendInput {
     reason: string;
     alternative: string;
     clientRequestId: string;
+    visibility?: SpendVisibility;
+    publicCategory?: SpendPublicCategory;
+    minVotes?: number;
 }
 
 export function createSpendRequest(input: CreateSpendInput) {
@@ -105,6 +121,16 @@ export function createSpendRequest(input: CreateSpendInput) {
 export async function listMySpendRequests(): Promise<SpendRequestView[]> {
     const result = await callSpendApi<{ requests: SpendRequestView[] }>(
         "listMine",
+    );
+    return result.requests;
+}
+
+export async function listPublicSpendRequests(
+    publicCategory?: SpendPublicCategory,
+): Promise<SpendRequestView[]> {
+    const result = await callSpendApi<{ requests: SpendRequestView[] }>(
+        "listPublic",
+        publicCategory ? { publicCategory } : {},
     );
     return result.requests;
 }
@@ -140,6 +166,53 @@ export async function voteSpendRequest(params: {
             params,
         );
         return result.request;
+    }
+}
+
+export async function getPublicSpendRequest(
+    requestId: string,
+): Promise<SpendRequestView> {
+    const result = await callSpendApi<{ request: SpendRequestView }>(
+        "publicDetail",
+        { requestId },
+    );
+    return result.request;
+}
+
+export async function votePublicSpendRequest(params: {
+    requestId: string;
+    vote: SpendVote;
+    reasonTag?: SpendReasonTag | "";
+}): Promise<SpendRequestView> {
+    try {
+        const result = await callSpendApi<{ request: SpendRequestView }>(
+            "publicVote",
+            params,
+        );
+        return result.request;
+    } catch (error) {
+        if (!(error instanceof SpendApiError) || error.code !== "RETRYABLE") {
+            throw error;
+        }
+        const result = await callSpendApi<{ request: SpendRequestView }>(
+            "publicVote",
+            params,
+        );
+        return result.request;
+    }
+}
+
+export async function reportPublicSpendRequest(params: {
+    requestId: string;
+    reason: SpendReportReason;
+}): Promise<{ reportCount: number; hidden: boolean }> {
+    try {
+        return await callSpendApi("reportPublic", params);
+    } catch (error) {
+        if (!(error instanceof SpendApiError) || error.code !== "RETRYABLE") {
+            throw error;
+        }
+        return callSpendApi("reportPublic", params);
     }
 }
 
