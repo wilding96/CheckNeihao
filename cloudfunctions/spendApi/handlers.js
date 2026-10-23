@@ -371,13 +371,14 @@ async function settleVote(ctx, requestId, voteInput, validateCurrent) {
             throw new ApiError("OWNER_CANNOT_VOTE", "自己的这件事，不能自己投票");
         }
 
+        const minVotes = Number(current.minVotes ?? MIN_VOTES);
         const currentStatus = deriveStatus(
             current.status,
             Number(current.yesCount || 0),
             Number(current.noCount || 0),
             current.expiresAt,
             Date.now(),
-            Number(current.minVotes ?? MIN_VOTES),
+            minVotes,
         );
         if (currentStatus !== "pending") {
             throw new ApiError("VOTE_CLOSED", "这次观察已经结束");
@@ -395,11 +396,10 @@ async function settleVote(ctx, requestId, voteInput, validateCurrent) {
             Number(current.yesCount || 0) + (voteInput.vote === "yes" ? 1 : 0);
         const noCount =
             Number(current.noCount || 0) + (voteInput.vote === "no" ? 1 : 0);
-        const nextStatus = settleAfterVote(
-            yesCount,
-            noCount,
-            Number(current.minVotes ?? MIN_VOTES),
-        );
+        const nextStatus =
+            minVotes === 0
+                ? "pending"
+                : settleAfterVote(yesCount, noCount, minVotes);
         const now = new Date();
 
         await transaction.collection(VOTES).doc(stableVoteId).set({

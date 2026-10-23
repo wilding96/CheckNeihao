@@ -209,26 +209,36 @@ async function submit() {
 
     submitting.value = true;
     try {
+        const selectedPublicCategory =
+            PUBLIC_CATEGORY_OPTIONS.find(
+                (option) => option.value === publicCategory.value,
+            )?.value || "other";
         const result = await createSpendRequest({
             productName: productName.value,
-            price: price.value,
+            price: price.value.trim(),
             reason: reason.value,
             alternative: alternative.value,
             clientRequestId,
             visibility: visibility.value,
             publicCategory:
                 visibility.value === "public"
-                    ? publicCategory.value
+                    ? selectedPublicCategory
                     : undefined,
             minVotes: minVotes.value,
         });
         const tokenPart = result.shareToken
             ? `&token=${encodeURIComponent(result.shareToken)}`
             : "";
+        const redirectUrl =
+            result.request.visibility === "public"
+                ? `/pages/spend-public/index?requestId=${encodeURIComponent(
+                      result.request.id,
+                  )}`
+                : `/pages/spend-detail/index?requestId=${encodeURIComponent(
+                      result.request.id,
+                  )}${tokenPart}`;
         uni.redirectTo({
-            url: `/pages/spend-detail/index?requestId=${encodeURIComponent(
-                result.request.id,
-            )}${tokenPart}`,
+            url: redirectUrl,
         });
     } catch (error) {
         toast(error instanceof Error ? error.message : "提交失败，请重试");

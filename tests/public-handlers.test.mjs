@@ -247,6 +247,46 @@ test("公开发布会保存听劝大厅字段和匿名代号", async () => {
     assert.equal(stored.minVotes, 10);
 });
 
+test("金额留空时各公开分类都能正常发布", async () => {
+    for (const publicCategory of [
+        "life",
+        "relationship",
+        "work",
+        "study",
+        "consumption",
+        "other",
+    ]) {
+        const { db } = createFakeDb({
+            spend_requests: [],
+            spend_votes: [],
+        });
+        const ctx = context(db);
+        ctx.cloud = {
+            openapi: {
+                security: {
+                    msgSecCheck: async () => ({
+                        result: { suggest: "pass" },
+                    }),
+                },
+            },
+        };
+
+        const result = await dispatch(ctx, "create", {
+            productName: "要不要换个方向",
+            price: "",
+            reason: "最近一直在想这件事，希望听听大家的意见",
+            alternative: "先找朋友聊聊再做决定",
+            clientRequestId: `req_blank_${publicCategory}`,
+            visibility: "public",
+            publicCategory,
+            minVotes: 3,
+        });
+
+        assert.equal(result.request.priceCents, 0);
+        assert.equal(result.request.publicCategory, publicCategory);
+    }
+});
+
 test("匿名用户可以公开投票且发起人身份不会返回", async () => {
     const { db, collections } = createFakeDb({
         spend_requests: [requestDoc()],
@@ -262,6 +302,25 @@ test("匿名用户可以公开投票且发起人身份不会返回", async () =>
     assert.equal(result.request.myVote, "yes");
     assert.equal(result.request.isOwner, false);
     assert.equal(collections.get("spend_votes").size, 1);
+});
+
+test("不限票数样本投票后仍保持待定直到到期", async () => {
+    const { db, collections } = createFakeDb({
+        spend_requests: [requestDoc({ minVotes: 0 })],
+        spend_votes: [],
+    });
+
+    const result = await dispatch(context(db), "publicVote", {
+        requestId: "a".repeat(32),
+        vote: "yes",
+        reasonTag: "support",
+    });
+
+    assert.equal(result.request.status, "pending");
+    assert.equal(
+        collections.get("spend_requests").get("a".repeat(32)).status,
+        "pending",
+    );
 });
 
 test("第三次公开举报会把样本自动隐藏", async () => {

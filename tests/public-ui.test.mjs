@@ -44,6 +44,12 @@ test("大厅投票汇总用 emoji 和高亮数字区分可以与否", () => {
     assert.match(source, /vote-count-number/);
 });
 
+test("公开发布成功后进入公开详情而不是私密邀请页", () => {
+    const source = read("src/pages/spend-create/index.vue");
+    assert.match(source, /result\.request\.visibility === "public"/);
+    assert.match(source, /\/pages\/spend-public\/index\?requestId=/);
+});
+
 test("我的操作使用固定两行布局避免安卓换行错乱", () => {
     const source = read("src/pages/spend-detail/index.vue");
     assert.match(source, /class="owner-action-row"/);
