@@ -116,6 +116,7 @@ export interface CreateSpendInput {
     publicCategory?: SpendPublicCategory;
     minVotes?: number;
     images?: string[];
+    agreementAccepted?: boolean;
 }
 
 export function createSpendRequest(input: CreateSpendInput) {

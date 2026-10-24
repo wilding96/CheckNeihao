@@ -154,6 +154,25 @@
             </view>
         </view>
 
+        <view
+            v-if="visibility === 'public'"
+            class="agreement-card"
+            @click="agreementAccepted = !agreementAccepted"
+        >
+            <view
+                class="agreement-check"
+                :class="{ active: agreementAccepted }"
+            >
+                ✓
+            </view>
+            <view class="agreement-copy">
+                <text class="agreement-title">我已了解公开规则</text>
+                <text class="agreement-desc">
+                    公开发布后所有人可见，图片可能被转发；投票结果仅供娱乐。
+                </text>
+            </view>
+        </view>
+
         <view class="privacy-note">
             <text>不要填写手机号、地址、订单号等敏感信息。</text>
             <text v-if="visibility === 'public'">
@@ -164,7 +183,11 @@
 
         <view
             class="submit-button"
-            :class="{ 'submit-button-disabled': submitting }"
+            :class="{
+                'submit-button-disabled':
+                    submitting ||
+                    (visibility === 'public' && !agreementAccepted),
+            }"
             @click="submit"
         >
             <text>
@@ -212,6 +235,7 @@ const publicCategory = ref<SpendPublicCategory>("other");
 const minVotes = ref(3);
 const images = ref<PickedImage[]>([]);
 const uploadLabel = ref("");
+const agreementAccepted = ref(false);
 const clientRequestId = makeClientRequestId();
 
 const VOTE_TARGET_OPTIONS = [
@@ -287,6 +311,9 @@ function validate(): string {
     }
     if (reasonLength < 5 || reasonLength > 120) return "理由需为 5～120 个字符";
     if (count(alternative.value) > 80) return "替代方案不能超过 80 个字符";
+    if (visibility.value === "public" && !agreementAccepted.value) {
+        return "请先确认公开规则";
+    }
     return "";
 }
 
@@ -328,6 +355,10 @@ async function submit() {
                     : undefined,
             minVotes: minVotes.value,
             images: uploadedFileIds,
+            agreementAccepted:
+                visibility.value === "public"
+                    ? agreementAccepted.value
+                    : undefined,
         });
         uploadedFileIds = [];
         const tokenPart = result.shareToken
@@ -686,6 +717,56 @@ page {
     margin-top: 4rpx;
     color: #817a72;
     font-size: 17rpx;
+}
+
+.agreement-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 16rpx;
+    margin-top: 24rpx;
+    padding: 20rpx 22rpx;
+    border: 2rpx solid #cc4b37;
+    background: #fff2ed;
+}
+
+.agreement-check {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 38rpx;
+    height: 38rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fff;
+    color: transparent;
+    font-size: 24rpx;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.agreement-check.active {
+    background: #1a1a1a;
+    color: #fff;
+}
+
+.agreement-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.agreement-title {
+    display: block;
+    color: #1a1a1a;
+    font-size: 21rpx;
+    font-weight: 900;
+}
+
+.agreement-desc {
+    display: block;
+    margin-top: 6rpx;
+    color: #817a72;
+    font-size: 18rpx;
+    line-height: 1.5;
 }
 
 .privacy-note {

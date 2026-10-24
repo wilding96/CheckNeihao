@@ -12,6 +12,7 @@ const {
     normalizeCreateInput,
     normalizeImageFileIds,
     normalizePublishOptions,
+    normalizePublicAgreement,
     normalizeReportReason,
     normalizeStoredPublicCategory,
     normalizeVoteInput,
@@ -122,6 +123,7 @@ async function create(ctx, data) {
         input.clientRequestId,
     );
     const publish = normalizePublishOptions(data);
+    const agreementVersion = normalizePublicAgreement(data);
     const minVotes = normalizeVoteTarget(data);
     const now = Date.now();
     const requests = ctx.db.collection(REQUESTS);
@@ -205,6 +207,9 @@ async function create(ctx, data) {
         moderationStatus:
             publish.visibility === "public" ? "approved" : "private",
         reportCount: 0,
+        agreementVersion,
+        agreementAcceptedAt:
+            publish.visibility === "public" ? new Date(now) : null,
         images: imageFileIds.map((fileId, order) => ({ fileId, order })),
         imageReviewStatus: imageFileIds.length > 0 ? "approved" : "none",
         publishedAt: publish.visibility === "public" ? new Date(now) : null,
@@ -267,6 +272,9 @@ async function listPublic(ctx, data = {}) {
         .get();
     const docs = result.data
         .filter(isPubliclyVisible)
+        .filter(
+            (doc) => toMillis(doc.createdAt) > Date.now() - REQUEST_TTL_MS,
+        )
         .filter(
             (doc) =>
                 !category ||

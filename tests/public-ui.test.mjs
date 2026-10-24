@@ -54,3 +54,10 @@ test("我的操作使用固定两行布局避免安卓换行错乱", () => {
     const source = read("src/pages/spend-detail/index.vue");
     assert.match(source, /class="owner-action-row"/);
 });
+
+test("公开发布使用一个勾选完成规则确认", () => {
+    const source = read("src/pages/spend-create/index.vue");
+    assert.match(source, /agreementAccepted/);
+    assert.match(source, /我已了解公开规则/);
+    assert.match(source, /投票结果仅供娱乐/);
+});

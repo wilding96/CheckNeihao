@@ -188,8 +188,13 @@ test("公开列表只返回审核通过且未撤回的样本", async () => {
         _id: "d".repeat(32),
         status: "revoked",
     });
+    const expired = requestDoc({
+        _id: "e".repeat(32),
+        createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+    });
     const { db } = createFakeDb({
-        spend_requests: [visible, hidden, privateDoc, revoked],
+        spend_requests: [visible, hidden, privateDoc, revoked, expired],
         spend_votes: [
             {
                 _id: "vote-a",
@@ -236,6 +241,7 @@ test("公开发布会保存听劝大厅字段和匿名代号", async () => {
         visibility: "public",
         publicCategory: "life",
         minVotes: 10,
+        agreementAccepted: true,
     });
 
     assert.equal(result.request.visibility, "public");
@@ -282,6 +288,7 @@ test("带图发布在图片检测通过后保存图片", async () => {
         visibility: "public",
         publicCategory: "life",
         minVotes: 3,
+        agreementAccepted: true,
         images,
     });
     assert.equal(checked, 2);
@@ -292,6 +299,35 @@ test("带图发布在图片检测通过后保存图片", async () => {
     const stored = Array.from(collections.get("spend_requests").values())[0];
     assert.equal(stored.imageReviewStatus, "approved");
     assert.equal(stored.images.length, 2);
+});
+
+test("未确认公开规则时禁止公开发布", async () => {
+    const { db } = createFakeDb({
+        spend_requests: [],
+        spend_votes: [],
+    });
+    const ctx = context(db);
+    ctx.cloud = {
+        openapi: {
+            security: {
+                msgSecCheck: async () => ({
+                    result: { suggest: "pass" },
+                }),
+            },
+        },
+    };
+    await assert.rejects(
+        dispatch(ctx, "create", {
+            productName: "要不要换工作",
+            price: "",
+            reason: "现在的工作长期消耗自己",
+            alternative: "先请假休息一周",
+            clientRequestId: "req_no_agreement",
+            visibility: "public",
+            publicCategory: "work",
+        }),
+        /公开规则/,
+    );
 });
 
 test("发起人可以删除单张图片", async () => {
@@ -352,6 +388,7 @@ test("金额留空时各公开分类都能正常发布", async () => {
             clientRequestId: `req_blank_${publicCategory}`,
             visibility: "public",
             publicCategory,
+            agreementAccepted: true,
             minVotes: 3,
         });
 
