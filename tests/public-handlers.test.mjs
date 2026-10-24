@@ -138,6 +138,7 @@ function createFakeDb(seed = {}) {
 }
 
 function requestDoc(overrides = {}) {
+    const now = Date.now();
     return {
         _id: "a".repeat(32),
         ownerOpenid: "owner-a",
@@ -152,14 +153,14 @@ function requestDoc(overrides = {}) {
         minVotes: 10,
         moderationStatus: "approved",
         reportCount: 0,
-        publishedAt: new Date("2026-10-23T01:00:00Z"),
+        publishedAt: new Date(now - 60 * 60 * 1000),
         status: "pending",
         yesCount: 0,
         noCount: 0,
         minVotes: 3,
-        expiresAt: new Date("2026-10-24T01:00:00Z"),
-        createdAt: new Date("2026-10-23T01:00:00Z"),
-        updatedAt: new Date("2026-10-23T01:00:00Z"),
+        expiresAt: new Date(now + 24 * 60 * 60 * 1000),
+        createdAt: new Date(now - 60 * 60 * 1000),
+        updatedAt: new Date(now - 60 * 60 * 1000),
         ...overrides,
     };
 }
@@ -245,6 +246,78 @@ test("公开发布会保存听劝大厅字段和匿名代号", async () => {
     assert.equal(stored.moderationStatus, "approved");
     assert.equal(stored.reportCount, 0);
     assert.equal(stored.minVotes, 10);
+});
+
+test("带图发布在图片检测通过后保存图片", async () => {
+    const { db, collections } = createFakeDb({
+        spend_requests: [],
+        spend_votes: [],
+    });
+    const ctx = context(db);
+    let checked = 0;
+    ctx.cloud = {
+        downloadFile: async () => ({ fileContent: Buffer.from("image") }),
+        deleteFile: async () => ({}),
+        openapi: {
+            security: {
+                msgSecCheck: async () => ({ result: { suggest: "pass" } }),
+                imgSecCheck: async () => {
+                    checked += 1;
+                    return { errCode: 0 };
+                },
+            },
+        },
+    };
+    const clientRequestId = "req_public_images";
+    const images = [
+        `cloud://env.1/spend-images/${clientRequestId}/1.jpg`,
+        `cloud://env.1/spend-images/${clientRequestId}/2.jpg`,
+    ];
+    const result = await dispatch(ctx, "create", {
+        productName: "要不要去旅行",
+        price: "",
+        reason: "想放松一下，但担心工作和预算",
+        alternative: "先安排一个周末短途",
+        clientRequestId,
+        visibility: "public",
+        publicCategory: "life",
+        minVotes: 3,
+        images,
+    });
+    assert.equal(checked, 2);
+    assert.deepEqual(
+        result.request.images.map((image) => image.fileId),
+        images,
+    );
+    const stored = Array.from(collections.get("spend_requests").values())[0];
+    assert.equal(stored.imageReviewStatus, "approved");
+    assert.equal(stored.images.length, 2);
+});
+
+test("发起人可以删除单张图片", async () => {
+    const image = {
+        fileId: "cloud://env.1/spend-images/req_old/1.jpg",
+        order: 0,
+    };
+    const { db, collections } = createFakeDb({
+        spend_requests: [requestDoc({ images: [image] })],
+    });
+    const ctx = context(db, "owner-a");
+    ctx.cloud = {
+        deleteFile: async ({ fileList }) => {
+            assert.deepEqual(fileList, [image.fileId]);
+        },
+    };
+
+    const result = await dispatch(ctx, "removeImage", {
+        requestId: "a".repeat(32),
+        fileId: image.fileId,
+    });
+    assert.equal(result.request.images.length, 0);
+    assert.equal(
+        collections.get("spend_requests").get("a".repeat(32)).images.length,
+        0,
+    );
 });
 
 test("金额留空时各公开分类都能正常发布", async () => {

@@ -28,6 +28,14 @@
             </view>
             <view v-else class="no-cost-line">不需要金钱投入</view>
 
+            <SpendImageGallery
+                v-if="request.images.length > 0"
+                :images="request.images"
+                :can-remove="request.isOwner"
+                @preview="previewImage"
+                @remove="removeImage"
+            />
+
             <view class="verdict-strip" :class="statusClass">
                 <text class="verdict-main">{{ verdictTitle }}</text>
                 <text class="verdict-sub">{{ verdictSub }}</text>
@@ -184,12 +192,13 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { onLoad, onShareAppMessage, onShow, onUnload } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage, onUnload } from "@dcloudio/uni-app";
 import {
     deleteSpendRequest,
     getSpendRequest,
     refreshSpendToken,
     revokeSpendRequest,
+    removeSpendImage,
     voteSpendRequest,
     type SpendReasonTag,
     type SpendRequestView,
@@ -201,6 +210,7 @@ import {
     reasonTagLabel,
     remainingLabel,
 } from "@/utils/spend-format";
+import SpendImageGallery from "@/components/spend-image-gallery.vue";
 
 // 私密观察详情不开放朋友圈分享，避免邀请 token 进入公开传播链路。
 const requestId = ref("");
@@ -214,7 +224,6 @@ const voting = ref(false);
 const now = ref(Date.now());
 const showTags = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
-let firstShow = true;
 let shareTokenPromise: Promise<string> | null = null;
 
 const statusText = computed(() =>
@@ -482,6 +491,40 @@ function backToSpend() {
     uni.switchTab({ url: "/pages/spend/index" });
 }
 
+function previewImage(index: number) {
+    if (!request.value) return;
+    const urls = request.value.images.map((image) => image.fileId);
+    uni.previewImage({
+        current: urls[index],
+        urls,
+    });
+}
+
+function removeImage(fileId: string) {
+    if (!request.value) return;
+    uni.showModal({
+        title: "删除这张图片？",
+        content: "删除后无法恢复。",
+        confirmColor: "#CC4B37",
+        success: async (result) => {
+            if (!result.confirm || !request.value) return;
+            try {
+                request.value = await removeSpendImage({
+                    requestId: request.value.id,
+                    fileId,
+                });
+                uni.showToast({ title: "图片已删除", icon: "success" });
+            } catch (error) {
+                uni.showToast({
+                    title:
+                        error instanceof Error ? error.message : "删除失败",
+                    icon: "none",
+                });
+            }
+        },
+    });
+}
+
 function goCreate() {
     uni.navigateTo({ url: "/pages/spend-create/index" });
 }
@@ -505,14 +548,6 @@ onLoad((query) => {
     timer = setInterval(() => {
         now.value = Date.now();
     }, 30000);
-});
-
-onShow(() => {
-    if (firstShow) {
-        firstShow = false;
-        return;
-    }
-    if (requestId.value || inviteToken.value) load();
 });
 
 onUnload(() => {

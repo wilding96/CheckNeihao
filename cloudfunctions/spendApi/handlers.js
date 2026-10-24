@@ -10,6 +10,7 @@ const {
     hashShareToken,
     isPubliclyVisible,
     normalizeCreateInput,
+    normalizeImageFileIds,
     normalizePublishOptions,
     normalizeReportReason,
     normalizeStoredPublicCategory,
@@ -24,7 +25,7 @@ const {
     toMillis,
     voteDocId,
 } = require("./domain");
-const { assertSafeText } = require("./security");
+const { assertSafeImages, assertSafeText } = require("./security");
 
 const REQUESTS = "spend_requests";
 const VOTES = "spend_votes";
@@ -89,6 +90,7 @@ function publicRequest(doc, ctx, options = {}) {
             ? normalizeStoredPublicCategory(doc.publicCategory)
             : null,
         reportCount: isPublic ? Number(doc.reportCount || 0) : 0,
+        images: Array.isArray(doc.images) ? doc.images : [],
         productName: doc.productName,
         priceCents: Number(doc.priceCents || 0),
         priceLabel: formatPrice(doc.priceCents),
@@ -115,6 +117,10 @@ async function findMyVote(ctx, requestId) {
 
 async function create(ctx, data) {
     const input = normalizeCreateInput(data);
+    const imageFileIds = normalizeImageFileIds(
+        data.images,
+        input.clientRequestId,
+    );
     const publish = normalizePublishOptions(data);
     const minVotes = normalizeVoteTarget(data);
     const now = Date.now();
@@ -165,13 +171,25 @@ async function create(ctx, data) {
         throw new ApiError("PUBLIC_DAILY_LIMIT", "今天最多公开发布 2 条");
     }
 
-    await assertSafeText(
-        ctx.cloud,
-        ctx.openid,
-        [input.productName, input.reason, input.alternative]
-            .filter(Boolean)
-            .join("\n"),
-    );
+    try {
+        await assertSafeText(
+            ctx.cloud,
+            ctx.openid,
+            [input.productName, input.reason, input.alternative]
+                .filter(Boolean)
+                .join("\n"),
+        );
+        await assertSafeImages(ctx.cloud, imageFileIds);
+    } catch (error) {
+        if (imageFileIds.length > 0) {
+            try {
+                await ctx.cloud.deleteFile({ fileList: imageFileIds });
+            } catch {
+                // 清理失败不覆盖原始的内容检测错误
+            }
+        }
+        throw error;
+    }
 
     const shareToken = createShareToken();
     const doc = {
@@ -187,6 +205,8 @@ async function create(ctx, data) {
         moderationStatus:
             publish.visibility === "public" ? "approved" : "private",
         reportCount: 0,
+        images: imageFileIds.map((fileId, order) => ({ fileId, order })),
+        imageReviewStatus: imageFileIds.length > 0 ? "approved" : "none",
         publishedAt: publish.visibility === "public" ? new Date(now) : null,
         status: "pending",
         yesCount: 0,
@@ -560,6 +580,36 @@ async function ownedRequest(ctx, requestId) {
     return { collection, doc };
 }
 
+async function removeImage(ctx, data) {
+    const requestId = String(data.requestId || "");
+    const fileId = String(data.fileId || "");
+    const { collection, doc } = await ownedRequest(ctx, requestId);
+    const images = Array.isArray(doc.images) ? doc.images : [];
+    const remaining = images.filter((image) => image.fileId !== fileId);
+    if (remaining.length === images.length) {
+        throw new ApiError("IMAGE_NOT_FOUND", "这张图片不存在");
+    }
+
+    await collection.doc(requestId).update({
+        data: {
+            images: remaining,
+            imageReviewStatus: remaining.length > 0 ? "approved" : "none",
+            updatedAt: new Date(),
+        },
+    });
+    try {
+        await ctx.cloud.deleteFile({ fileList: [fileId] });
+    } catch {
+        // 数据库先移除引用，避免已删除图片继续展示
+    }
+    return {
+        request: publicRequest(
+            { ...doc, images: remaining },
+            ctx,
+        ),
+    };
+}
+
 async function manage(ctx, action, data) {
     const requestId = String(data.requestId || "");
     const { collection, doc } = await ownedRequest(ctx, requestId);
@@ -619,6 +669,7 @@ async function dispatch(ctx, action, data) {
     if (action === "vote") return vote(ctx, data);
     if (action === "publicVote") return publicVote(ctx, data);
     if (action === "reportPublic") return reportPublic(ctx, data);
+    if (action === "removeImage") return removeImage(ctx, data);
     if (action === "revoke" || action === "refreshToken" || action === "delete") {
         return manage(ctx, action, data);
     }

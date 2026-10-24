@@ -22,12 +22,18 @@ export interface SpendTagSummary {
     count: number;
 }
 
+export interface SpendImage {
+    fileId: string;
+    order: number;
+}
+
 export interface SpendRequestView {
     id: string;
     visibility: SpendVisibility;
     anonymousAlias: string;
     publicCategory: SpendPublicCategory | null;
     reportCount: number;
+    images: SpendImage[];
     productName: string;
     priceCents: number;
     priceLabel: string;
@@ -109,6 +115,7 @@ export interface CreateSpendInput {
     visibility?: SpendVisibility;
     publicCategory?: SpendPublicCategory;
     minVotes?: number;
+    images?: string[];
 }
 
 export function createSpendRequest(input: CreateSpendInput) {
@@ -229,4 +236,15 @@ export async function revokeSpendRequest(requestId: string): Promise<void> {
 
 export async function deleteSpendRequest(requestId: string): Promise<void> {
     await callSpendApi<{ requestId: string }>("delete", { requestId });
+}
+
+export async function removeSpendImage(params: {
+    requestId: string;
+    fileId: string;
+}): Promise<SpendRequestView> {
+    const result = await callSpendApi<{ request: SpendRequestView }>(
+        "removeImage",
+        params,
+    );
+    return result.request;
 }

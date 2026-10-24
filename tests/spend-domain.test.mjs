@@ -10,6 +10,7 @@ const {
     formatPrice,
     isPubliclyVisible,
     normalizeCreateInput,
+    normalizeImageFileIds,
     normalizePublishOptions,
     normalizeReportReason,
     normalizeStoredPublicCategory,
@@ -71,6 +72,36 @@ test("不涉及金额的决定允许金额留空", () => {
         clientRequestId: "req_no_price",
     });
     assert.equal(result.priceCents, 0);
+});
+
+test("图片最多三张且必须属于当前提交", () => {
+    const clientRequestId = "req_images_123";
+    const valid = [
+        `cloud://env.1/spend-images/${clientRequestId}/1.jpg`,
+        `cloud://env.1/spend-images/${clientRequestId}/2.jpg`,
+        `cloud://env.1/spend-images/${clientRequestId}/3.jpg`,
+    ];
+    assert.deepEqual(normalizeImageFileIds(valid, clientRequestId), valid);
+    assert.throws(
+        () =>
+            normalizeImageFileIds(
+                [...valid, `cloud://env.1/spend-images/${clientRequestId}/4.jpg`],
+                clientRequestId,
+            ),
+        /3 张/,
+    );
+    assert.throws(
+        () =>
+            normalizeImageFileIds(
+                ["cloud://env.1/spend-images/other/1.jpg"],
+                clientRequestId,
+            ),
+        /图片/,
+    );
+    assert.throws(
+        () => normalizeImageFileIds([valid[0], valid[0]], clientRequestId),
+        /重复/,
+    );
 });
 
 test("创建参数会去除首尾空白并校验长度", () => {

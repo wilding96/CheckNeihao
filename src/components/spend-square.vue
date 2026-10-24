@@ -81,6 +81,16 @@
                     </text>
                 </view>
 
+                <view v-if="item.images.length > 0" class="card-image">
+                    <image
+                        :src="item.images[0].fileId"
+                        mode="aspectFill"
+                    />
+                    <text v-if="item.images.length > 1" class="image-more">
+                        ...
+                    </text>
+                </view>
+
                 <view class="card-main">
                     <text class="product-name">{{ item.productName }}</text>
                     <text v-if="item.priceCents > 0" class="product-price">
@@ -428,6 +438,35 @@ defineExpose({ refresh: load });
 .card-main {
     align-items: baseline;
     margin-top: 22rpx;
+}
+
+.card-image {
+    position: relative;
+    width: 100%;
+    height: 280rpx;
+    margin-top: 18rpx;
+    overflow: hidden;
+    border: 1rpx solid #c8c1b8;
+    background: #f2eee9;
+}
+
+.card-image image {
+    width: 100%;
+    height: 100%;
+}
+
+.image-more {
+    position: absolute;
+    right: 12rpx;
+    bottom: 12rpx;
+    min-width: 58rpx;
+    padding: 6rpx 10rpx;
+    background: rgba(26, 26, 26, 0.82);
+    color: #fff;
+    font-size: 20rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    text-align: center;
 }
 
 .product-name {

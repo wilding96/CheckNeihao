@@ -67,6 +67,40 @@
             </view>
         </view>
 
+        <view class="image-section">
+            <view class="image-section-head">
+                <text class="image-section-title">图片（可选）</text>
+                <text class="image-section-count">{{ images.length }}/3</text>
+            </view>
+            <view class="image-grid">
+                <view
+                    v-for="(image, index) in images"
+                    :key="image.path"
+                    class="image-item"
+                    @click="previewPickedImage(index)"
+                >
+                    <image :src="image.path" mode="aspectFill" />
+                    <view
+                        class="image-remove"
+                        @click.stop="removePickedImage(index)"
+                    >
+                        ×
+                    </view>
+                </view>
+                <view
+                    v-if="images.length < 3"
+                    class="image-add"
+                    @click="chooseImages"
+                >
+                    <text class="image-add-plus">+</text>
+                    <text>添加图片</text>
+                </view>
+            </view>
+            <text class="image-note">
+                支持相册或拍照，最多 3 张；公开图片会与文字一起审核。
+            </text>
+        </view>
+
         <view class="visibility-section">
             <text class="visibility-title">发到哪里</text>
             <view class="visibility-options">
@@ -136,7 +170,7 @@
             <text>
                 {{
                     submitting
-                        ? "正在放进去……"
+                        ? uploadLabel || "正在放进去……"
                         : visibility === "public"
                           ? "放进听劝大厅"
                           : "放进观察舱"
@@ -157,6 +191,16 @@ import {
     type SpendVisibility,
 } from "@/utils/spend-cloud";
 import { PUBLIC_CATEGORY_OPTIONS } from "@/utils/spend-format";
+import {
+    compressSpendImage,
+    deleteSpendImages,
+    uploadSpendImages,
+} from "@/utils/spend-images";
+
+interface PickedImage {
+    path: string;
+    size: number;
+}
 
 const productName = ref("");
 const price = ref("");
@@ -166,6 +210,8 @@ const submitting = ref(false);
 const visibility = ref<SpendVisibility>("public");
 const publicCategory = ref<SpendPublicCategory>("other");
 const minVotes = ref(3);
+const images = ref<PickedImage[]>([]);
+const uploadLabel = ref("");
 const clientRequestId = makeClientRequestId();
 
 const VOTE_TARGET_OPTIONS = [
@@ -180,6 +226,51 @@ function count(value: string) {
 
 function toast(message: string) {
     uni.showToast({ title: message, icon: "none" });
+}
+
+function chooseImages() {
+    const remaining = 3 - images.value.length;
+    if (remaining <= 0) return;
+    uni.chooseImage({
+        count: remaining,
+        sizeType: ["compressed"],
+        sourceType: ["album", "camera"],
+        success: async (result) => {
+            const rawPaths = result.tempFilePaths;
+            const paths = (
+                Array.isArray(rawPaths) ? rawPaths : [rawPaths]
+            ).slice(0, remaining);
+            const sizes = (
+                result.tempFiles
+                    ? Array.isArray(result.tempFiles)
+                        ? result.tempFiles
+                        : [result.tempFiles]
+                    : []
+            ) as Array<{ size?: number }>;
+            const compressed = await Promise.all(
+                paths.map((path, index) =>
+                    compressSpendImage(path, Number(sizes[index]?.size || 0)),
+                ),
+            );
+            images.value.push(
+                ...compressed.map((path, index) => ({
+                    path,
+                    size: Number(sizes[index]?.size || 0),
+                })),
+            );
+        },
+    });
+}
+
+function removePickedImage(index: number) {
+    images.value.splice(index, 1);
+}
+
+function previewPickedImage(index: number) {
+    uni.previewImage({
+        current: images.value[index]?.path,
+        urls: images.value.map((image) => image.path),
+    });
 }
 
 function validate(): string {
@@ -208,7 +299,18 @@ async function submit() {
     }
 
     submitting.value = true;
+    let uploadedFileIds: string[] = [];
     try {
+        if (images.value.length > 0) {
+            uploadLabel.value = `正在上传图片 0/${images.value.length}`;
+            uploadedFileIds = await uploadSpendImages(
+                clientRequestId,
+                images.value.map((image) => image.path),
+                (completed, total) => {
+                    uploadLabel.value = `正在上传图片 ${completed}/${total}`;
+                },
+            );
+        }
         const selectedPublicCategory =
             PUBLIC_CATEGORY_OPTIONS.find(
                 (option) => option.value === publicCategory.value,
@@ -225,7 +327,9 @@ async function submit() {
                     ? selectedPublicCategory
                     : undefined,
             minVotes: minVotes.value,
+            images: uploadedFileIds,
         });
+        uploadedFileIds = [];
         const tokenPart = result.shareToken
             ? `&token=${encodeURIComponent(result.shareToken)}`
             : "";
@@ -241,9 +345,13 @@ async function submit() {
             url: redirectUrl,
         });
     } catch (error) {
+        if (uploadedFileIds.length > 0) {
+            await deleteSpendImages(uploadedFileIds);
+        }
         toast(error instanceof Error ? error.message : "提交失败，请重试");
     } finally {
         submitting.value = false;
+        uploadLabel.value = "";
     }
 }
 
@@ -369,6 +477,100 @@ page {
     flex: 1;
     font-size: 36rpx;
     font-weight: 900;
+}
+
+.image-section {
+    margin-top: 28rpx;
+    padding: 24rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fff;
+}
+
+.image-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.image-section-title {
+    font-size: 23rpx;
+    font-weight: 900;
+}
+
+.image-section-count {
+    color: #817a72;
+    font-size: 18rpx;
+}
+
+.image-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-top: 16rpx;
+}
+
+.image-item,
+.image-add {
+    position: relative;
+    width: 31.5%;
+    height: 184rpx;
+    margin-bottom: 12rpx;
+    margin-right: 12rpx;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 2rpx solid #1a1a1a;
+    background: #f2eee9;
+}
+
+.image-item image {
+    width: 100%;
+    height: 100%;
+}
+
+.image-item:nth-child(3n),
+.image-add:nth-child(3n) {
+    margin-right: 0;
+}
+
+.image-remove {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38rpx;
+    height: 38rpx;
+    background: rgba(26, 26, 26, 0.82);
+    color: #fff;
+    font-size: 27rpx;
+    line-height: 1;
+}
+
+.image-add {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6rpx;
+    border-style: dashed;
+    color: #817a72;
+    font-size: 18rpx;
+}
+
+.image-add-plus {
+    color: #cc4b37;
+    font-size: 44rpx;
+    font-weight: 400;
+    line-height: 1;
+}
+
+.image-note {
+    display: block;
+    margin-top: 14rpx;
+    color: #817a72;
+    font-size: 18rpx;
+    line-height: 1.5;
 }
 
 .visibility-section {

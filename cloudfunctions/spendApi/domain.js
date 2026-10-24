@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const MIN_VOTES = 3;
 const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
 const REPORT_HIDE_THRESHOLD = 3;
+const MAX_IMAGES = 3;
 const MAX_PRODUCT_NAME = 40;
 const MAX_REASON = 120;
 const MAX_ALTERNATIVE = 80;
@@ -129,6 +130,29 @@ function normalizeCreateInput(input = {}) {
         alternative,
         clientRequestId,
     };
+}
+
+function normalizeImageFileIds(value, clientRequestId) {
+    const images = Array.isArray(value) ? value.map(String) : [];
+    if (images.length > MAX_IMAGES) {
+        throw new ApiError("TOO_MANY_IMAGES", "每条最多上传 3 张图片");
+    }
+    if (new Set(images).size !== images.length) {
+        throw new ApiError("DUPLICATE_IMAGE", "不能重复上传同一张图片");
+    }
+
+    const prefix = `cloud://`;
+    const path = `/spend-images/${clientRequestId}/`;
+    for (const fileId of images) {
+        if (
+            !fileId.startsWith(prefix) ||
+            !fileId.includes(path) ||
+            !/\.(?:jpe?g|png|webp)$/i.test(fileId)
+        ) {
+            throw new ApiError("INVALID_IMAGE", "图片上传信息无效，请重新选择");
+        }
+    }
+    return images;
 }
 
 function normalizePublishOptions(input = {}) {
@@ -260,6 +284,7 @@ module.exports = {
     ALLOWED_REASON_TAGS,
     ApiError,
     MAX_ALTERNATIVE,
+    MAX_IMAGES,
     MAX_PRODUCT_NAME,
     MAX_REASON,
     MIN_VOTES,
@@ -274,6 +299,7 @@ module.exports = {
     hashShareToken,
     isPubliclyVisible,
     normalizeCreateInput,
+    normalizeImageFileIds,
     normalizePublishOptions,
     normalizeReportReason,
     normalizeStoredPublicCategory,

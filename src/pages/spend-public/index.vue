@@ -48,6 +48,14 @@
             </view>
             <view v-else class="no-cost-line">不需要金钱投入</view>
 
+            <SpendImageGallery
+                v-if="request.images.length > 0"
+                :images="request.images"
+                :can-remove="request.isOwner"
+                @preview="previewImage"
+                @remove="removeImage"
+            />
+
             <view class="verdict-strip" :class="statusClass">
                 <text class="verdict-main">{{ verdictTitle }}</text>
                 <text class="verdict-sub">{{ verdictSub }}</text>
@@ -166,12 +174,12 @@ import {
     onLoad,
     onShareAppMessage,
     onShareTimeline,
-    onShow,
     onUnload,
 } from "@dcloudio/uni-app";
 import {
     getPublicSpendRequest,
     reportPublicSpendRequest,
+    removeSpendImage,
     votePublicSpendRequest,
     type SpendReasonTag,
     type SpendReportReason,
@@ -186,6 +194,7 @@ import {
     reasonTagLabel,
     remainingLabel,
 } from "@/utils/spend-format";
+import SpendImageGallery from "@/components/spend-image-gallery.vue";
 
 const REPORT_OPTIONS: Array<{
     label: string;
@@ -206,7 +215,6 @@ const voting = ref(false);
 const now = ref(Date.now());
 const showTags = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
-let firstShow = true;
 
 const statusClass = computed(() =>
     request.value ? `status-${request.value.status}` : "",
@@ -341,6 +349,40 @@ function goCreate() {
     uni.navigateTo({ url: "/pages/spend-create/index" });
 }
 
+function previewImage(index: number) {
+    if (!request.value) return;
+    const urls = request.value.images.map((image) => image.fileId);
+    uni.previewImage({
+        current: urls[index],
+        urls,
+    });
+}
+
+function removeImage(fileId: string) {
+    if (!request.value) return;
+    uni.showModal({
+        title: "删除这张图片？",
+        content: "删除后无法恢复。",
+        confirmColor: "#CC4B37",
+        success: async (result) => {
+            if (!result.confirm || !request.value) return;
+            try {
+                request.value = await removeSpendImage({
+                    requestId: request.value.id,
+                    fileId,
+                });
+                uni.showToast({ title: "图片已删除", icon: "success" });
+            } catch (error) {
+                uni.showToast({
+                    title:
+                        error instanceof Error ? error.message : "删除失败",
+                    icon: "none",
+                });
+            }
+        },
+    });
+}
+
 function backToSquare() {
     uni.switchTab({ url: "/pages/spend/index" });
 }
@@ -361,14 +403,6 @@ onLoad((query) => {
     timer = setInterval(() => {
         now.value = Date.now();
     }, 30000);
-});
-
-onShow(() => {
-    if (firstShow) {
-        firstShow = false;
-        return;
-    }
-    if (requestId.value) void load();
 });
 
 onUnload(() => {
