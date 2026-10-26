@@ -11,17 +11,19 @@ function read(path) {
 
 test("客户端使用申请结果通知模板", () => {
     const source = read("src/utils/subscribe-message.ts");
-    assert.match(source, /6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI/);
+    assert.match(source, /pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU/);
     assert.match(source, /requestSpendResultReminder/);
+    assert.match(source, /wx\.requestSubscribeMessage/);
 });
 
-test("好友详情提供结果提醒入口", () => {
+test("发布和投票提交时直接触发结果订阅", () => {
     const privateDetail = read("src/pages/spend-detail/index.vue");
-    const reminder = read("src/components/spend-result-reminder.vue");
-    assert.match(privateDetail, /SpendResultReminder/);
-    assert.match(reminder, /enableResultReminder/);
-    assert.match(reminder, /有结果时提醒我/);
-    assert.match(reminder, /registerSpendResultSubscription/);
+    const createPage = read("src/pages/spend-create/index.vue");
+    assert.match(privateDetail, /requestSpendResultReminder/);
+    assert.match(privateDetail, /registerSpendResultSubscription/);
+    assert.doesNotMatch(privateDetail, /<SpendResultReminder/);
+    assert.match(createPage, /requestSpendResultReminder/);
+    assert.match(createPage, /registerSpendResultSubscription/);
 });
 
 test("云端提供订阅登记和定时补发函数", () => {

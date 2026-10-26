@@ -4,6 +4,10 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { dispatch } = require("../cloudfunctions/spendApi/handlers.js");
+const {
+    hashShareToken,
+    voteDocId,
+} = require("../cloudfunctions/spendApi/domain.js");
 
 function createCommand() {
     return {
@@ -463,15 +467,164 @@ test("订阅结果后达到目标票数会发送一次结果通知", async () =>
     assert.equal(messages.length, 1);
     assert.equal(
         messages[0].templateId,
-        "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI",
+        "pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU",
     );
-    assert.equal(messages[0].data.number1.value, "3人");
     assert.equal(messages[0].data.thing1.value, "机械键盘");
-    assert.equal(messages[0].data.phrase1.value, "成功");
+    assert.equal(messages[0].data.thing3.value, "成功");
+    assert.match(messages[0].data.thing4.value, /3人/);
     assert.equal(collections.get("spend_result_subscriptions").size, 1);
     assert.ok(
         Array.from(collections.get("spend_result_subscriptions").values())[0]
             .sentAt,
+    );
+});
+
+test("投票者完成投票后也可以订阅结果", async () => {
+    const token = "a".repeat(48);
+    const { db, collections } = createFakeDb({
+        spend_requests: [
+            requestDoc({ shareTokenHash: hashShareToken(token) }),
+        ],
+        spend_votes: [
+            {
+                _id: voteDocId("a".repeat(32), "viewer-a"),
+                requestId: "a".repeat(32),
+                voterOpenid: "viewer-a",
+                vote: "no",
+                reasonTag: "support",
+            },
+        ],
+        spend_result_subscriptions: [],
+    });
+
+    await dispatch(context(db, "viewer-a"), "registerResultSubscription", {
+        requestId: "a".repeat(32),
+        token,
+    });
+    const subscription = Array.from(
+        collections.get("spend_result_subscriptions").values(),
+    )[0];
+    assert.equal(subscription.ownerOpenid, "viewer-a");
+    assert.match(subscription.entrancePage, /token=/);
+});
+
+test("最后一票完成后投票者仍能订阅并收到结果", async () => {
+    const token = "b".repeat(48);
+    const requestId = "a".repeat(32);
+    const { db } = createFakeDb({
+        spend_requests: [
+            requestDoc({
+                yesCount: 3,
+                noCount: 0,
+                status: "approved",
+                shareTokenHash: hashShareToken(token),
+            }),
+        ],
+        spend_votes: [
+            {
+                _id: voteDocId(requestId, "voter-final"),
+                requestId,
+                voterOpenid: "voter-final",
+                vote: "yes",
+                reasonTag: "support",
+            },
+        ],
+        spend_result_subscriptions: [],
+    });
+    const messages = [];
+    const ctx = context(db, "voter-final");
+    ctx.cloud = {
+        openapi: {
+            subscribeMessage: {
+                send: async (payload) => {
+                    messages.push(payload);
+                },
+            },
+        },
+    };
+
+    await dispatch(ctx, "registerResultSubscription", {
+        requestId,
+        token,
+    });
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].touser, "voter-final");
+});
+
+test("同一样本结算时发起人和投票者都收到通知", async () => {
+    const token = "c".repeat(48);
+    const requestId = "a".repeat(32);
+    const { db } = createFakeDb({
+        spend_requests: [
+            requestDoc({
+                yesCount: 1,
+                noCount: 0,
+                minVotes: 2,
+                shareTokenHash: hashShareToken(token),
+            }),
+        ],
+        spend_votes: [
+            {
+                _id: voteDocId(requestId, "voter-a"),
+                requestId,
+                voterOpenid: "voter-a",
+                vote: "yes",
+                reasonTag: "support",
+            },
+        ],
+        spend_result_subscriptions: [],
+    });
+    await dispatch(context(db, "owner-a"), "registerResultSubscription", {
+        requestId,
+    });
+    await dispatch(context(db, "voter-a"), "registerResultSubscription", {
+        requestId,
+        token,
+    });
+
+    const messages = [];
+    const finalVoter = context(db, "voter-b");
+    finalVoter.cloud = {
+        openapi: {
+            subscribeMessage: {
+                send: async (payload) => {
+                    messages.push(payload);
+                },
+            },
+        },
+    };
+    await dispatch(finalVoter, "publicVote", {
+        requestId,
+        vote: "yes",
+        reasonTag: "support",
+    });
+
+    assert.deepEqual(
+        messages.map((message) => message.touser).sort(),
+        ["owner-a", "voter-a"],
+    );
+});
+
+test("发起人可以提前结束并保留结果链接", async () => {
+    const token = "b".repeat(48);
+    const { db, collections } = createFakeDb({
+        spend_requests: [
+            requestDoc({
+                yesCount: 1,
+                noCount: 1,
+                shareTokenHash: hashShareToken(token),
+            }),
+        ],
+        spend_votes: [],
+        spend_result_subscriptions: [],
+    });
+    const result = await dispatch(context(db, "owner-a"), "endEarly", {
+        requestId: "a".repeat(32),
+    });
+    assert.equal(result.request.status, "undecided");
+    assert.equal(
+        collections.get("spend_requests").get("a".repeat(32)).endedReason,
+        "manual",
     );
 });
 

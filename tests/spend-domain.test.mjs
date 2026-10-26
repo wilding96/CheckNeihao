@@ -129,14 +129,14 @@ test("公开发布必须确认规则，私密发布不要求", () => {
 test("订阅结果文案和订阅记录稳定", () => {
     assert.equal(notificationResultLabel("approved"), "成功");
     assert.equal(notificationResultLabel("rejected"), "未通过");
-    assert.equal(notificationResultLabel("undecided"), "未决");
+    assert.equal(notificationResultLabel("undecided"), "持平");
     assert.equal(
-        resultSubscriptionDocId("request-a"),
-        resultSubscriptionDocId("request-a"),
+        resultSubscriptionDocId("request-a", "user-a"),
+        resultSubscriptionDocId("request-a", "user-a"),
     );
     assert.notEqual(
-        resultSubscriptionDocId("request-a"),
-        resultSubscriptionDocId("request-b"),
+        resultSubscriptionDocId("request-a", "user-a"),
+        resultSubscriptionDocId("request-a", "user-b"),
     );
 });
 

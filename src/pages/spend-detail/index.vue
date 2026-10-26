@@ -41,11 +41,6 @@
                 <text class="verdict-sub">{{ verdictSub }}</text>
             </view>
 
-            <SpendResultReminder
-                v-if="request.isOwner && request.status === 'pending'"
-                :request-id="request.id"
-            />
-
             <view class="vote-board">
                 <view class="vote-board-head">
                     <text>朋友怎么说</text>
@@ -62,22 +57,17 @@
                     <text>再想想 {{ request.noCount }}</text>
                     <text>{{ remainingText }}</text>
                 </view>
-                <view
-                    v-if="tagTotal > 0"
-                    class="tag-summary-toggle"
-                    @click="showTags = !showTags"
-                >
-                    <text>{{ showTags ? "收起理由" : "看看理由" }}</text>
-                    <text class="tag-summary-badge">{{ tagTotal }}</text>
-                </view>
-                <view v-if="showTags && tagTotal > 0" class="tag-summary-panel">
-                    <view
-                        v-for="item in request.tagSummary"
-                        :key="item.tag"
-                        class="tag-summary-row"
-                    >
-                        <text>{{ reasonTagLabel(item.tag) }}</text>
-                        <text class="tag-summary-count">× {{ item.count }}</text>
+                <view v-if="tagTotal > 0" class="tag-summary">
+                    <text class="tag-summary-title">朋友的理由</text>
+                    <view class="tag-summary-list">
+                        <view
+                            v-for="item in request.tagSummary"
+                            :key="item.tag"
+                            class="tag-summary-chip"
+                        >
+                            <text>{{ reasonTagLabel(item.tag) }}</text>
+                            <text class="tag-summary-count">× {{ item.count }}</text>
+                        </view>
                     </view>
                 </view>
             </view>
@@ -156,33 +146,34 @@
 
                 <view class="owner-actions">
                     <view class="owner-action-row">
-                        <button
-                            class="owner-action owner-action-primary"
-                            open-type="share"
-                        >
-                            叫朋友来看看
-                        </button>
+                        <view class="owner-action-cell">
+                            <button
+                                class="owner-action owner-action-primary"
+                                open-type="share"
+                            >
+                                叫朋友来看看
+                            </button>
+                        </view>
                         <view
-                            class="owner-action owner-action-secondary"
-                            @click="generateShareLink"
+                            v-if="request.status === 'pending'"
+                            class="owner-action-cell"
                         >
-                            换一个新链接
+                            <view
+                                class="owner-action owner-action-secondary"
+                                @click="endEarly"
+                            >
+                                提前结束
+                            </view>
                         </view>
                     </view>
                     <view class="owner-action-row">
-                        <view
-                            v-if="request.status === 'pending'"
-                            class="owner-action owner-action-secondary"
-                            @click="revoke"
-                        >
-                            先拿回来
-                        </view>
-                        <view
-                            class="owner-action owner-action-danger"
-                            :class="{ 'owner-action-full': request.status !== 'pending' }"
-                            @click="remove"
-                        >
-                            删掉记录
+                        <view class="owner-action-cell">
+                            <view
+                                class="owner-action owner-action-danger"
+                                @click="remove"
+                            >
+                                删掉记录
+                            </view>
                         </view>
                     </view>
                 </view>
@@ -200,9 +191,10 @@ import { computed, ref } from "vue";
 import { onLoad, onShareAppMessage, onUnload } from "@dcloudio/uni-app";
 import {
     deleteSpendRequest,
+    endSpendRequest,
     getSpendRequest,
     refreshSpendToken,
-    revokeSpendRequest,
+    registerSpendResultSubscription,
     removeSpendImage,
     voteSpendRequest,
     type SpendReasonTag,
@@ -216,7 +208,7 @@ import {
     remainingLabel,
 } from "@/utils/spend-format";
 import SpendImageGallery from "@/components/spend-image-gallery.vue";
-import SpendResultReminder from "@/components/spend-result-reminder.vue";
+import { requestSpendResultReminder } from "@/utils/subscribe-message";
 
 // 私密观察详情不开放朋友圈分享，避免邀请 token 进入公开传播链路。
 const requestId = ref("");
@@ -228,7 +220,6 @@ const error = ref("");
 const reasonTag = ref<SpendReasonTag | "">("");
 const voting = ref(false);
 const now = ref(Date.now());
-const showTags = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 let shareTokenPromise: Promise<string> | null = null;
 
@@ -276,7 +267,7 @@ const verdictTitle = computed(() => {
         pending: "等朋友来看看",
         approved: "朋友们说，可以",
         rejected: "朋友们说，先再想想",
-        undecided: "这次没等到结论",
+        undecided: "双方持平",
         revoked: "你已经把它拿回来了",
     };
     return map[request.value.status];
@@ -410,11 +401,28 @@ async function submitVote(vote: "yes" | "no") {
     if (voting.value || !inviteToken.value) return;
     voting.value = true;
     try {
+        let resultSubscriptionAccepted = false;
+        try {
+            resultSubscriptionAccepted =
+                (await requestSpendResultReminder()) === "accepted";
+        } catch {
+            // 订阅失败不影响投票
+        }
         request.value = await voteSpendRequest({
             token: inviteToken.value,
             vote,
             reasonTag: reasonTag.value,
         });
+        if (resultSubscriptionAccepted) {
+            try {
+                await registerSpendResultSubscription(
+                    request.value.id,
+                    inviteToken.value,
+                );
+            } catch {
+                // 投票已经生效，订阅登记失败不覆盖结果
+            }
+        }
         if (!Array.isArray(request.value.tagSummary)) {
             request.value.tagSummary = [];
         }
@@ -430,39 +438,19 @@ async function submitVote(vote: "yes" | "no") {
     }
 }
 
-async function generateShareLink() {
-    if (!request.value) return;
-    try {
-        shareToken.value = await refreshSpendToken(request.value.id);
-        cacheShareToken(
-            request.value.id,
-            shareToken.value,
-            request.value.expiresAtMs,
-        );
-        uni.showToast({ title: "已生成新链接，旧链接已失效", icon: "none" });
-    } catch (err) {
-        uni.showToast({
-            title: err instanceof Error ? err.message : "生成失败，请重试",
-            icon: "none",
-        });
-    }
-}
-
-function revoke() {
+function endEarly() {
     if (!request.value) return;
     uni.showModal({
-        title: "先拿回来？",
-        content: "拿回来以后，朋友打开旧链接也不能再投票。",
+        title: "提前结束？",
+        content: "结束后不能继续投票，已投票的人仍可打开链接查看结果。",
         success: async (result) => {
             if (!result.confirm || !request.value) return;
             try {
-                await revokeSpendRequest(request.value.id);
-                clearCachedShareToken(request.value.id);
-                shareToken.value = "";
-                await load();
+                request.value = await endSpendRequest(request.value.id);
+                uni.showToast({ title: "已提前结束", icon: "success" });
             } catch (err) {
                 uni.showToast({
-                    title: err instanceof Error ? err.message : "撤回失败",
+                    title: err instanceof Error ? err.message : "结束失败",
                     icon: "none",
                 });
             }
@@ -793,46 +781,40 @@ page {
     font-size: 19rpx;
 }
 
-.tag-summary-toggle {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.tag-summary {
     margin-top: 18rpx;
     padding-top: 14rpx;
     border-top: 1rpx dashed #bbb;
+}
+
+.tag-summary-title {
+    display: block;
     color: #1a1a1a;
-    font-size: 19rpx;
+    font-size: 18rpx;
     font-weight: 800;
 }
 
-.tag-summary-badge {
-    min-width: 32rpx;
-    padding: 3rpx 9rpx;
-    background: #cc4b37;
-    color: #fff;
-    font-size: 17rpx;
-    text-align: center;
+.tag-summary-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10rpx 12rpx;
+    margin-top: 12rpx;
 }
 
-.tag-summary-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 10rpx;
-    margin-top: 14rpx;
-    padding: 16rpx 18rpx;
+.tag-summary-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8rpx;
+    padding: 8rpx 12rpx;
     border: 1rpx solid #1a1a1a;
     background: #fff;
-}
-
-.tag-summary-row {
-    display: flex;
-    justify-content: space-between;
     color: #555;
     font-size: 19rpx;
+    line-height: 1;
 }
 
 .tag-summary-count {
-    color: #1a1a1a;
+    color: #cc4b37;
     font-weight: 900;
 }
 
@@ -1043,19 +1025,32 @@ page {
 
 .owner-action-row {
     display: flex;
+    align-items: stretch;
 }
 
 .owner-action-row + .owner-action-row {
     margin-top: 16rpx;
 }
 
-.owner-action {
+.owner-action-cell {
     display: flex;
     flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+}
+
+.owner-action-cell + .owner-action-cell {
+    margin-left: 16rpx;
+}
+
+.owner-action {
+    display: flex;
+    flex: 1 1 auto;
     justify-content: center;
     align-items: center;
+    width: 100%;
     min-width: 0;
-    margin-right: 16rpx;
+    margin: 0;
     min-height: 84rpx;
     box-sizing: border-box;
     padding: 16rpx 12rpx;
@@ -1066,12 +1061,11 @@ page {
     text-align: center;
 }
 
-.owner-action:last-child {
-    margin-right: 0;
-}
-
-.owner-action-full {
-    flex-basis: 100%;
+button.owner-action {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    line-height: 1.35;
 }
 
 button.owner-action::after {

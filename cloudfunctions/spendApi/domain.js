@@ -261,14 +261,14 @@ function reportDocId(requestId, reporterOpenid) {
     return hashValue(`report:${requestId}:${reporterOpenid}`).slice(0, 32);
 }
 
-function resultSubscriptionDocId(requestId) {
-    return hashValue(`result-subscription:${requestId}`).slice(0, 32);
+function resultSubscriptionDocId(requestId, openid) {
+    return hashValue(`result-subscription:${requestId}:${openid}`).slice(0, 32);
 }
 
 function notificationResultLabel(status) {
     if (status === "approved") return "成功";
     if (status === "rejected") return "未通过";
-    if (status === "undecided") return "未决";
+    if (status === "undecided") return "持平";
     if (status === "revoked") return "已撤回";
     return "处理中";
 }

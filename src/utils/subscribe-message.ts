@@ -17,8 +17,8 @@
 const SUBSCRIBE_TEMPLATES = {
     /** 微信「签到提醒」模板 ID（编号 513） */
     dailyReminder: "nYTN9ulBnKmUxEjBgJNHYfEqtgAWUJyhcrKRgvQ3JAY",
-    /** 微信「申请结果通知」模板 */
-    spendResult: "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI",
+    /** 临时「活动参与结果通知」模板，用于验证订阅授权弹窗 */
+    spendResult: "pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU",
 } as const;
 
 export const SPEND_RESULT_TEMPLATE_ID = SUBSCRIBE_TEMPLATES.spendResult;
@@ -54,18 +54,37 @@ function requestTemplateSubscription(
     return new Promise<SubscribeResult>((resolve) => {
         try {
             const ua = uni as any;
-            if (typeof ua.requestSubscribeMessage !== "function") {
+            const wxRequester =
+                typeof wx !== "undefined" &&
+                typeof wx.requestSubscribeMessage === "function"
+                    ? wx.requestSubscribeMessage.bind(wx)
+                    : null;
+            const requester =
+                wxRequester ||
+                (typeof ua.requestSubscribeMessage === "function"
+                    ? ua.requestSubscribeMessage.bind(ua)
+                    : null);
+            if (!requester) {
                 resolve("unsupported");
                 return;
             }
-            ua.requestSubscribeMessage({
+            requester({
                 tmplIds: [templateId],
                 success: (res: any) => {
+                    console.info(
+                        "[subscribe-message] result",
+                        templateId,
+                        res[templateId],
+                    );
                     resolve(res[templateId] === "accept" ? "accepted" : "rejected");
                 },
-                fail: () => resolve("unsupported"),
+                fail: (error: any) => {
+                    console.warn("[subscribe-message]", templateId, error);
+                    resolve("unsupported");
+                },
             });
-        } catch {
+        } catch (error) {
+            console.warn("[subscribe-message] request failed", error);
             resolve("unsupported");
         }
     });

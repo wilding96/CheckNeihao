@@ -5,7 +5,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const REQUESTS = "spend_requests";
 const SUBSCRIPTIONS = "spend_result_subscriptions";
-const TEMPLATE_ID = "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI";
+const TEMPLATE_ID = "pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU";
 
 function toMillis(value) {
     if (value instanceof Date) return value.getTime();
@@ -36,7 +36,7 @@ function resultStatus(doc, now) {
 function resultLabel(status) {
     if (status === "approved") return "成功";
     if (status === "rejected") return "未通过";
-    return "未决";
+    return "持平";
 }
 
 function truncateThing(value, maxLength = 20) {
@@ -68,20 +68,20 @@ exports.main = async () => {
         const noCount = Number(doc.noCount || 0);
         const totalVotes = yesCount + noCount;
         const page =
-            doc.visibility === "public"
-                ? `/pages/spend-public/index?requestId=${subscription.requestId}`
-                : `/pages/spend-detail/index?requestId=${subscription.requestId}`;
+            subscription.entrancePage ||
+            `/pages/spend-detail/index?requestId=${subscription.requestId}`;
 
         try {
             await cloud.openapi.subscribeMessage.send({
-                touser: subscription.ownerOpenid,
+                touser:
+                    subscription.subscriberOpenid ||
+                    subscription.ownerOpenid,
                 templateId: TEMPLATE_ID,
                 page,
                 data: {
-                    number1: { value: `${totalVotes}人` },
                     thing1: { value: truncateThing(doc.productName) },
-                    phrase1: { value: resultLabel(status) },
-                    thing2: {
+                    thing3: { value: resultLabel(status) },
+                    thing4: {
                         value: truncateThing(
                             `共${totalVotes}人投票，点击查看结果`,
                         ),

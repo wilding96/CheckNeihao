@@ -145,12 +145,14 @@ import { onShareAppMessage } from "@dcloudio/uni-app";
 import {
     createSpendRequest,
     makeClientRequestId,
+    registerSpendResultSubscription,
 } from "@/utils/spend-cloud";
 import {
     compressSpendImage,
     deleteSpendImages,
     uploadSpendImages,
 } from "@/utils/spend-images";
+import { requestSpendResultReminder } from "@/utils/subscribe-message";
 
 interface PickedImage {
     path: string;
@@ -254,6 +256,13 @@ async function submit() {
     submitting.value = true;
     let uploadedFileIds: string[] = [];
     try {
+        let resultSubscriptionAccepted = false;
+        try {
+            resultSubscriptionAccepted =
+                (await requestSpendResultReminder()) === "accepted";
+        } catch {
+            // 订阅失败不影响发布
+        }
         if (images.value.length > 0) {
             uploadLabel.value = `正在上传图片 0/${images.value.length}`;
             uploadedFileIds = await uploadSpendImages(
@@ -274,6 +283,13 @@ async function submit() {
             minVotes: minVotes.value,
             images: uploadedFileIds,
         });
+        if (resultSubscriptionAccepted) {
+            try {
+                await registerSpendResultSubscription(result.request.id);
+            } catch {
+                // 发布已经成功，订阅登记失败不覆盖结果
+            }
+        }
         uploadedFileIds = [];
         const tokenPart = result.shareToken
             ? `&token=${encodeURIComponent(result.shareToken)}`

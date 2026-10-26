@@ -8,7 +8,7 @@ export const STATUS_LABELS: Record<SpendStatus, string> = {
     pending: "等朋友中",
     approved: "可以",
     rejected: "再想想",
-    undecided: "没结论",
+    undecided: "持平",
     revoked: "已收回",
 };
 

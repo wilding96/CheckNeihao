@@ -235,6 +235,16 @@ export async function revokeSpendRequest(requestId: string): Promise<void> {
     await callSpendApi<{ requestId: string }>("revoke", { requestId });
 }
 
+export async function endSpendRequest(
+    requestId: string,
+): Promise<SpendRequestView> {
+    const result = await callSpendApi<{ request: SpendRequestView }>(
+        "endEarly",
+        { requestId },
+    );
+    return result.request;
+}
+
 export async function deleteSpendRequest(requestId: string): Promise<void> {
     await callSpendApi<{ requestId: string }>("delete", { requestId });
 }
@@ -252,8 +262,10 @@ export async function removeSpendImage(params: {
 
 export async function registerSpendResultSubscription(
     requestId: string,
+    token?: string,
 ): Promise<void> {
     await callSpendApi<{ enabled: boolean }>("registerResultSubscription", {
         requestId,
+        ...(token ? { token } : {}),
     });
 }

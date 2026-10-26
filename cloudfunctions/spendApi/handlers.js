@@ -34,7 +34,7 @@ const REQUESTS = "spend_requests";
 const VOTES = "spend_votes";
 const REPORTS = "spend_reports";
 const RESULT_SUBSCRIPTIONS = "spend_result_subscriptions";
-const RESULT_TEMPLATE_ID = "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI";
+const RESULT_TEMPLATE_ID = "pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU";
 
 function isNotFound(error) {
     const text = `${error?.errCode ?? ""} ${error?.message ?? ""}`;
@@ -82,52 +82,56 @@ async function sendResultNotificationIfReady(
     status,
 ) {
     if (status === "pending" || status === "revoked") return;
-    const subscriptionId = resultSubscriptionDocId(requestId);
-    const subscription = await getOptional(
-        ctx.db.collection(RESULT_SUBSCRIPTIONS),
-        subscriptionId,
-    );
-    if (!subscription || subscription.sentAt) return;
-
+    const result = await ctx.db
+        .collection(RESULT_SUBSCRIPTIONS)
+        .where({ requestId })
+        .limit(100)
+        .get();
+    const subscriptions = result.data.filter((item) => !item.sentAt);
+    if (subscriptions.length === 0) return;
     const totalVotes =
         Number(doc.yesCount || 0) + Number(doc.noCount || 0);
-    const page =
-        doc.visibility === "public"
-            ? `/pages/spend-public/index?requestId=${requestId}`
-            : `/pages/spend-detail/index?requestId=${requestId}`;
-    try {
-        await ctx.cloud.openapi.subscribeMessage.send({
-            touser: subscription.ownerOpenid,
-            templateId: RESULT_TEMPLATE_ID,
-            page,
-            data: {
-                number1: { value: `${totalVotes}人` },
-                thing1: { value: truncateThing(doc.productName) },
-                phrase1: { value: notificationResultLabel(status) },
-                thing2: {
-                    value: truncateThing(
-                        `共${totalVotes}人投票，点击查看结果`,
-                    ),
-                },
-            },
-            miniprogramState: "formal",
-            lang: "zh_CN",
-        });
-        await ctx.db
-            .collection(RESULT_SUBSCRIPTIONS)
-            .doc(subscriptionId)
-            .update({
+    for (const subscription of subscriptions) {
+        const page =
+            subscription.entrancePage ||
+            (doc.visibility === "public"
+                ? `/pages/spend-public/index?requestId=${requestId}`
+                : `/pages/spend-detail/index?requestId=${requestId}`);
+        try {
+            await ctx.cloud.openapi.subscribeMessage.send({
+                touser:
+                    subscription.subscriberOpenid ||
+                    subscription.ownerOpenid,
+                templateId: RESULT_TEMPLATE_ID,
+                page,
                 data: {
-                    sentAt: new Date(),
-                    resultStatus: status,
+                    thing1: { value: truncateThing(doc.productName) },
+                thing3: { value: notificationResultLabel(status) },
+                thing4: {
+                        value: truncateThing(
+                            `共${totalVotes}人投票，点击查看结果`,
+                        ),
+                    },
                 },
+                miniprogramState: "formal",
+                lang: "zh_CN",
             });
-    } catch (error) {
-        console.error(
-            "[spendApi] send result notification",
-            requestId,
-            error?.errCode || "UNKNOWN",
-        );
+            await ctx.db
+                .collection(RESULT_SUBSCRIPTIONS)
+                .doc(subscription._id)
+                .update({
+                    data: {
+                        sentAt: new Date(),
+                        resultStatus: status,
+                    },
+                });
+        } catch (error) {
+            console.error(
+                "[spendApi] send result notification",
+                requestId,
+                error?.errCode || "UNKNOWN",
+            );
+        }
     }
 }
 
@@ -660,8 +664,78 @@ async function ownedRequest(ctx, requestId) {
 }
 
 async function registerResultSubscription(ctx, data) {
+    let requestId = String(data.requestId || "");
+    let doc;
+    let audience;
+    let entrancePage;
+
+    if (data.token) {
+        const token = assertShareToken(data.token);
+        const lookup = await ctx.db
+            .collection(REQUESTS)
+            .where({ shareTokenHash: hashShareToken(token) })
+            .limit(1)
+            .get();
+        doc = lookup.data[0];
+        if (!doc || doc.status === "revoked") {
+            throw new ApiError("INVALID_LINK", "链接无效或已失效");
+        }
+        requestId = doc._id;
+        const myVote = await findMyVote(ctx, requestId);
+        if (!myVote) {
+            throw new ApiError(
+                "VOTE_REQUIRED",
+                "投票后才能订阅结果",
+            );
+        }
+        audience = "voter";
+        entrancePage = `/pages/spend-detail/index?requestId=${requestId}&token=${token}`;
+    } else {
+        const owned = await ownedRequest(ctx, requestId);
+        doc = owned.doc;
+        audience = "owner";
+        entrancePage = `/pages/spend-detail/index?requestId=${requestId}`;
+    }
+
+    const status = deriveStatus(
+        doc.status,
+        Number(doc.yesCount || 0),
+        Number(doc.noCount || 0),
+        doc.expiresAt,
+        Date.now(),
+        Number(doc.minVotes ?? MIN_VOTES),
+    );
+    const now = new Date();
+    await ctx.db
+        .collection(RESULT_SUBSCRIPTIONS)
+        .doc(resultSubscriptionDocId(requestId, ctx.openid))
+        .set({
+            data: {
+                requestId,
+                ownerOpenid: ctx.openid,
+                subscriberOpenid: ctx.openid,
+                audience,
+                entrancePage,
+                templateId: RESULT_TEMPLATE_ID,
+                acceptedAt: now,
+                sentAt: null,
+                createdAt: now,
+            },
+        });
+    if (status !== "pending") {
+        await sendResultNotificationIfReady(
+            ctx,
+            requestId,
+            doc,
+            status,
+        );
+    }
+    return { enabled: true };
+}
+
+async function endEarly(ctx, data) {
     const requestId = String(data.requestId || "");
-    const { doc } = await ownedRequest(ctx, requestId);
+    const { collection, doc } = await ownedRequest(ctx, requestId);
     const status = deriveStatus(
         doc.status,
         Number(doc.yesCount || 0),
@@ -671,24 +745,40 @@ async function registerResultSubscription(ctx, data) {
         Number(doc.minVotes ?? MIN_VOTES),
     );
     if (status !== "pending") {
-        throw new ApiError("VOTE_CLOSED", "这次观察已经有结果了");
+        throw new ApiError("VOTE_CLOSED", "这次观察已经结束");
     }
 
+    const yesCount = Number(doc.yesCount || 0);
+    const noCount = Number(doc.noCount || 0);
+    const nextStatus =
+        yesCount === noCount
+            ? "undecided"
+            : yesCount > noCount
+              ? "approved"
+              : "rejected";
     const now = new Date();
-    await ctx.db
-        .collection(RESULT_SUBSCRIPTIONS)
-        .doc(resultSubscriptionDocId(requestId))
-        .set({
-            data: {
-                requestId,
-                ownerOpenid: ctx.openid,
-                templateId: RESULT_TEMPLATE_ID,
-                acceptedAt: now,
-                sentAt: null,
-                createdAt: now,
-            },
-        });
-    return { enabled: true };
+    const updatedDoc = {
+        ...doc,
+        status: nextStatus,
+        endedReason: "manual",
+        endedAt: now,
+        updatedAt: now,
+    };
+    await collection.doc(requestId).update({
+        data: {
+            status: nextStatus,
+            endedReason: "manual",
+            endedAt: now,
+            updatedAt: now,
+        },
+    });
+    await sendResultNotificationIfReady(
+        ctx,
+        requestId,
+        updatedDoc,
+        nextStatus,
+    );
+    return { request: publicRequest(updatedDoc, ctx) };
 }
 
 async function removeImage(ctx, data) {
@@ -783,6 +873,7 @@ async function dispatch(ctx, action, data) {
     if (action === "registerResultSubscription") {
         return registerResultSubscription(ctx, data);
     }
+    if (action === "endEarly") return endEarly(ctx, data);
     if (action === "removeImage") return removeImage(ctx, data);
     if (action === "revoke" || action === "refreshToken" || action === "delete") {
         return manage(ctx, action, data);
