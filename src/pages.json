@@ -26,12 +26,6 @@
       }
     },
     {
-      "path": "pages/spend-public/index",
-      "style": {
-        "navigationBarTitleText": "听劝大厅"
-      }
-    },
-    {
       "path": "pages/daily/index",
       "style": {
         "navigationBarTitleText": "今日一题"

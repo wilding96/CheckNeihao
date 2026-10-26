@@ -101,102 +101,37 @@
             </text>
         </view>
 
-        <view class="visibility-section">
-            <text class="visibility-title">发到哪里</text>
-            <view class="visibility-options">
+        <view class="vote-target-section">
+            <text class="category-title">需要几票</text>
+            <view class="vote-target-list">
                 <view
-                    class="visibility-option"
-                    :class="{ active: visibility === 'public' }"
-                    @click="visibility = 'public'"
+                    v-for="target in VOTE_TARGET_OPTIONS"
+                    :key="target.value"
+                    class="vote-target"
+                    :class="{ active: minVotes === target.value }"
+                    @click="minVotes = target.value"
                 >
-                    <text class="visibility-name">发到听劝大厅</text>
-                    <text class="visibility-copy">匿名展示，所有人可投票</text>
+                    <text class="vote-target-name">{{ target.label }}</text>
+                    <text class="vote-target-copy">{{ target.copy }}</text>
                 </view>
-                <view
-                    class="visibility-option"
-                    :class="{ active: visibility === 'private' }"
-                    @click="visibility = 'private'"
-                >
-                    <text class="visibility-name">只叫朋友</text>
-                    <text class="visibility-copy">通过链接邀请熟人投票</text>
-                </view>
-            </view>
-
-            <view v-if="visibility === 'public'" class="category-section">
-                <text class="category-title">选一个分类</text>
-                <view class="category-list">
-                    <view
-                        v-for="category in PUBLIC_CATEGORY_OPTIONS"
-                        :key="category.value"
-                        class="category-chip"
-                        :class="{ active: publicCategory === category.value }"
-                        @click="publicCategory = category.value"
-                    >
-                        {{ category.label }}
-                    </view>
-                </view>
-            </view>
-
-            <view class="vote-target-section">
-                <text class="category-title">需要几票</text>
-                <view class="vote-target-list">
-                    <view
-                        v-for="target in VOTE_TARGET_OPTIONS"
-                        :key="target.value"
-                        class="vote-target"
-                        :class="{ active: minVotes === target.value }"
-                        @click="minVotes = target.value"
-                    >
-                        <text class="vote-target-name">{{ target.label }}</text>
-                        <text class="vote-target-copy">{{ target.copy }}</text>
-                    </view>
-                </view>
-            </view>
-        </view>
-
-        <view
-            v-if="visibility === 'public'"
-            class="agreement-card"
-            @click="agreementAccepted = !agreementAccepted"
-        >
-            <view
-                class="agreement-check"
-                :class="{ active: agreementAccepted }"
-            >
-                ✓
-            </view>
-            <view class="agreement-copy">
-                <text class="agreement-title">我已了解公开规则</text>
-                <text class="agreement-desc">
-                    公开发布后所有人可见，图片可能被转发；投票结果仅供娱乐。
-                </text>
             </view>
         </view>
 
         <view class="privacy-note">
             <text>不要填写手机号、地址、订单号等敏感信息。</text>
-            <text v-if="visibility === 'public'">
-                公开发布后内容会展示在听劝大厅，昵称与头像使用匿名代号。
-            </text>
-            <text v-else>分享标题不会展示你填写的事项和理由。</text>
+            <text>发布后只会通过分享链接给朋友查看，标题不会展示事项和理由。</text>
         </view>
 
         <view
             class="submit-button"
-            :class="{
-                'submit-button-disabled':
-                    submitting ||
-                    (visibility === 'public' && !agreementAccepted),
-            }"
+            :class="{ 'submit-button-disabled': submitting }"
             @click="submit"
         >
             <text>
                 {{
                     submitting
                         ? uploadLabel || "正在放进去……"
-                        : visibility === "public"
-                          ? "放进听劝大厅"
-                          : "放进观察舱"
+                        : "放进观察舱"
                 }}
             </text>
             <text class="submit-arrow">→</text>
@@ -210,10 +145,7 @@ import { onShareAppMessage } from "@dcloudio/uni-app";
 import {
     createSpendRequest,
     makeClientRequestId,
-    type SpendPublicCategory,
-    type SpendVisibility,
 } from "@/utils/spend-cloud";
-import { PUBLIC_CATEGORY_OPTIONS } from "@/utils/spend-format";
 import {
     compressSpendImage,
     deleteSpendImages,
@@ -230,12 +162,9 @@ const price = ref("");
 const reason = ref("");
 const alternative = ref("");
 const submitting = ref(false);
-const visibility = ref<SpendVisibility>("public");
-const publicCategory = ref<SpendPublicCategory>("other");
 const minVotes = ref(3);
 const images = ref<PickedImage[]>([]);
 const uploadLabel = ref("");
-const agreementAccepted = ref(false);
 const clientRequestId = makeClientRequestId();
 
 const VOTE_TARGET_OPTIONS = [
@@ -311,9 +240,6 @@ function validate(): string {
     }
     if (reasonLength < 5 || reasonLength > 120) return "理由需为 5～120 个字符";
     if (count(alternative.value) > 80) return "替代方案不能超过 80 个字符";
-    if (visibility.value === "public" && !agreementAccepted.value) {
-        return "请先确认公开规则";
-    }
     return "";
 }
 
@@ -338,40 +264,23 @@ async function submit() {
                 },
             );
         }
-        const selectedPublicCategory =
-            PUBLIC_CATEGORY_OPTIONS.find(
-                (option) => option.value === publicCategory.value,
-            )?.value || "other";
         const result = await createSpendRequest({
             productName: productName.value,
             price: price.value.trim(),
             reason: reason.value,
             alternative: alternative.value,
             clientRequestId,
-            visibility: visibility.value,
-            publicCategory:
-                visibility.value === "public"
-                    ? selectedPublicCategory
-                    : undefined,
+            visibility: "private",
             minVotes: minVotes.value,
             images: uploadedFileIds,
-            agreementAccepted:
-                visibility.value === "public"
-                    ? agreementAccepted.value
-                    : undefined,
         });
         uploadedFileIds = [];
         const tokenPart = result.shareToken
             ? `&token=${encodeURIComponent(result.shareToken)}`
             : "";
-        const redirectUrl =
-            result.request.visibility === "public"
-                ? `/pages/spend-public/index?requestId=${encodeURIComponent(
-                      result.request.id,
-                  )}`
-                : `/pages/spend-detail/index?requestId=${encodeURIComponent(
-                      result.request.id,
-                  )}${tokenPart}`;
+        const redirectUrl = `/pages/spend-detail/index?requestId=${encodeURIComponent(
+            result.request.id,
+        )}${tokenPart}`;
         uni.redirectTo({
             url: redirectUrl,
         });
@@ -387,7 +296,7 @@ async function submit() {
 }
 
 onShareAppMessage(() => ({
-    title: "有件事拿不准？来听劝大厅，让大家帮你看看",
+    title: "有件事拿不准？来听劝观察舱，让朋友帮你看看",
     path: "/pages/spend/index",
 }));
 </script>
@@ -680,9 +589,11 @@ page {
 }
 
 .vote-target-section {
-    margin-top: 24rpx;
-    padding-top: 20rpx;
-    border-top: 1rpx dashed #c8c1b8;
+    margin-top: 28rpx;
+    padding: 24rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fff;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
 }
 
 .vote-target-list {

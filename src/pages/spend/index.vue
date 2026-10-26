@@ -5,7 +5,7 @@
                 <text class="masthead-kicker">内耗实验室 · 听劝计划</text>
                 <text class="masthead-tag">FRIENDS ONLY</text>
             </view>
-            <text class="masthead-title">听劝观察舱</text>
+            <text class="masthead-title">冲动观察舱</text>
             <view class="masthead-rule"></view>
         </view>
 
@@ -20,26 +20,7 @@
             <text class="create-button-arrow">→</text>
         </view>
 
-        <view class="mode-switch">
-            <view
-                class="mode-item"
-                :class="{ active: mode === 'square' }"
-                @click="switchMode('square')"
-            >
-                听劝大厅
-            </view>
-            <view
-                class="mode-item"
-                :class="{ active: mode === 'mine' }"
-                @click="switchMode('mine')"
-            >
-                我的
-            </view>
-        </view>
-
-        <SpendSquare v-if="mode === 'square'" ref="squareRef" />
-
-        <view v-else class="mine-panel">
+        <view class="mine-panel">
             <view class="section-head">
                 <text class="section-title">我放进舱里的</text>
                 <text class="section-count">{{ requests.length }}</text>
@@ -67,6 +48,12 @@
                     class="request-card"
                     @click="openDetail(item)"
                 >
+                    <view v-if="item.images.length > 0" class="request-image">
+                        <image :src="item.images[0].fileId" mode="aspectFill" />
+                        <text v-if="item.images.length > 1" class="image-more">
+                            ...
+                        </text>
+                    </view>
                     <view class="request-top">
                         <text class="request-name">{{ item.productName }}</text>
                         <text v-if="item.priceCents > 0" class="request-price">
@@ -110,13 +97,10 @@ import {
     type SpendStatus,
 } from "@/utils/spend-cloud";
 import { STATUS_LABELS, remainingLabel } from "@/utils/spend-format";
-import SpendSquare from "@/components/spend-square.vue";
 
 const requests = ref<SpendRequestView[]>([]);
 const loading = ref(false);
 const error = ref("");
-const mode = ref<"square" | "mine">("square");
-const squareRef = ref<{ refresh: () => Promise<void> } | null>(null);
 
 async function load() {
     loading.value = true;
@@ -149,31 +133,11 @@ function openDetail(item: SpendRequestView) {
     });
 }
 
-function switchMode(nextMode: "square" | "mine") {
-    mode.value = nextMode;
-    if (nextMode === "mine") void load();
-}
-
-async function refreshCurrent() {
-    if (mode.value === "square") {
-        await squareRef.value?.refresh();
-    } else {
-        await load();
-    }
-    uni.stopPullDownRefresh();
-}
-
-onShow(() => {
-    if (mode.value === "square") {
-        void squareRef.value?.refresh();
-    } else {
-        void load();
-    }
-});
-onPullDownRefresh(refreshCurrent);
+onShow(load);
+onPullDownRefresh(load);
 
 onShareAppMessage(() => ({
-    title: "有件事拿不准？来听劝大厅，让大家帮你看看",
+    title: "有件事拿不准？来听劝观察舱，让朋友帮你看看",
     path: "/pages/spend/index",
 }));
 
@@ -293,29 +257,6 @@ page {
     font-size: 36rpx;
 }
 
-.mode-switch {
-    display: flex;
-    margin-top: 28rpx;
-    padding: 5rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #f2eee9;
-}
-
-.mode-item {
-    flex: 1;
-    padding: 16rpx 0;
-    color: #817a72;
-    font-size: 23rpx;
-    font-weight: 800;
-    text-align: center;
-}
-
-.mode-item.active {
-    background: #1a1a1a;
-    box-shadow: 3rpx 3rpx 0 #cc4b37;
-    color: #fffaf3;
-}
-
 .mine-panel {
     margin-top: 6rpx;
 }
@@ -396,6 +337,33 @@ page {
 .request-card:active {
     transform: translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+
+.request-image {
+    position: relative;
+    width: 100%;
+    height: 220rpx;
+    margin-bottom: 20rpx;
+    overflow: hidden;
+    border: 1rpx solid #c8c1b8;
+    background: #f2eee9;
+}
+
+.request-image image {
+    width: 100%;
+    height: 100%;
+}
+
+.image-more {
+    position: absolute;
+    right: 10rpx;
+    bottom: 10rpx;
+    padding: 4rpx 9rpx;
+    background: rgba(26, 26, 26, 0.82);
+    color: #fff;
+    font-size: 18rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
 }
 
 .request-name {

@@ -15,13 +15,10 @@ test("客户端使用申请结果通知模板", () => {
     assert.match(source, /requestSpendResultReminder/);
 });
 
-test("好友详情和公开详情都提供结果提醒入口", () => {
+test("好友详情提供结果提醒入口", () => {
     const privateDetail = read("src/pages/spend-detail/index.vue");
-    const publicDetail = read("src/pages/spend-public/index.vue");
     const reminder = read("src/components/spend-result-reminder.vue");
-    for (const source of [privateDetail, publicDetail]) {
-        assert.match(source, /SpendResultReminder/);
-    }
+    assert.match(privateDetail, /SpendResultReminder/);
     assert.match(reminder, /enableResultReminder/);
     assert.match(reminder, /有结果时提醒我/);
     assert.match(reminder, /registerSpendResultSubscription/);

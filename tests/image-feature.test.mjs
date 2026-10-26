@@ -16,8 +16,8 @@ test("提交页支持选择最多三张图片并展示上传过程", () => {
     assert.match(source, /正在上传图片/);
 });
 
-test("听劝大厅卡片展示第一张图片和多图省略号", () => {
-    const source = read("src/components/spend-square.vue");
+test("分享版列表展示第一张图片和多图省略号", () => {
+    const source = read("src/pages/spend/index.vue");
     assert.match(source, /item\.images\[0\]/);
     assert.match(source, /image-more/);
     assert.match(source, />\s*\.\.\.\s*</);
@@ -38,11 +38,8 @@ test("提交页图片从左侧连续排列，不会被 space-between 撑开", ()
 
 test("详情页支持图片预览与发起人单图删除", () => {
     const privateDetail = read("src/pages/spend-detail/index.vue");
-    const publicDetail = read("src/pages/spend-public/index.vue");
     assert.match(privateDetail, /previewImage/);
     assert.match(privateDetail, /removeImage/);
-    assert.match(publicDetail, /previewImage/);
-    assert.match(publicDetail, /removeImage/);
 });
 
 test("相关图片支持微信图片分享菜单", () => {
@@ -55,7 +52,5 @@ test("相关图片支持微信图片分享菜单", () => {
 
 test("图片预览关闭后详情页不会因 onShow 自动刷新", () => {
     const privateDetail = read("src/pages/spend-detail/index.vue");
-    const publicDetail = read("src/pages/spend-public/index.vue");
     assert.doesNotMatch(privateDetail, /onShow\s*\(/);
-    assert.doesNotMatch(publicDetail, /onShow\s*\(/);
 });
