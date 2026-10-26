@@ -17,8 +17,10 @@ const {
     normalizeStoredPublicCategory,
     normalizeVoteTarget,
     normalizeVoteInput,
+    notificationResultLabel,
     priceToCents,
     reportDocId,
+    resultSubscriptionDocId,
     settleAfterVote,
     shouldHidePublic,
     summarizeVoteTags,
@@ -121,6 +123,20 @@ test("公开发布必须确认规则，私密发布不要求", () => {
             agreementAccepted: true,
         }),
         /^2026-10-24/,
+    );
+});
+
+test("订阅结果文案和订阅记录稳定", () => {
+    assert.equal(notificationResultLabel("approved"), "成功");
+    assert.equal(notificationResultLabel("rejected"), "未通过");
+    assert.equal(notificationResultLabel("undecided"), "未决");
+    assert.equal(
+        resultSubscriptionDocId("request-a"),
+        resultSubscriptionDocId("request-a"),
+    );
+    assert.notEqual(
+        resultSubscriptionDocId("request-a"),
+        resultSubscriptionDocId("request-b"),
     );
 });
 

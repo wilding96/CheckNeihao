@@ -261,6 +261,18 @@ function reportDocId(requestId, reporterOpenid) {
     return hashValue(`report:${requestId}:${reporterOpenid}`).slice(0, 32);
 }
 
+function resultSubscriptionDocId(requestId) {
+    return hashValue(`result-subscription:${requestId}`).slice(0, 32);
+}
+
+function notificationResultLabel(status) {
+    if (status === "approved") return "成功";
+    if (status === "rejected") return "未通过";
+    if (status === "undecided") return "未决";
+    if (status === "revoked") return "已撤回";
+    return "处理中";
+}
+
 function anonymousAlias(requestId) {
     const digest = crypto
         .createHash("sha256")
@@ -319,10 +331,12 @@ module.exports = {
     normalizeReportReason,
     normalizeStoredPublicCategory,
     normalizeVoteInput,
+    notificationResultLabel,
     normalizeVoteTarget,
     priceToCents,
     reportDocId,
     requestDocId,
+    resultSubscriptionDocId,
     settleAfterVote,
     shouldHidePublic,
     startOfBeijingDay,

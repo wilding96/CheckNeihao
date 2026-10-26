@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "openapi": [
+      "subscribeMessage.send"
+    ]
+  },
+  "triggers": [
+    {
+      "name": "spend-result-reminder-trigger",
+      "type": "timer",
+      "config": "0 */5 * * * * *"
+    }
+  ]
+}

@@ -17,8 +17,10 @@ const {
     normalizeStoredPublicCategory,
     normalizeVoteInput,
     normalizeVoteTarget,
+    notificationResultLabel,
     reportDocId,
     requestDocId,
+    resultSubscriptionDocId,
     settleAfterVote,
     shouldHidePublic,
     startOfBeijingDay,
@@ -31,6 +33,8 @@ const { assertSafeImages, assertSafeText } = require("./security");
 const REQUESTS = "spend_requests";
 const VOTES = "spend_votes";
 const REPORTS = "spend_reports";
+const RESULT_SUBSCRIPTIONS = "spend_result_subscriptions";
+const RESULT_TEMPLATE_ID = "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI";
 
 function isNotFound(error) {
     const text = `${error?.errCode ?? ""} ${error?.message ?? ""}`;
@@ -65,6 +69,66 @@ function assertShareToken(token) {
         throw new ApiError("INVALID_LINK", "链接无效或已失效");
     }
     return value;
+}
+
+function truncateThing(value, maxLength = 20) {
+    return Array.from(String(value || "")).slice(0, maxLength).join("");
+}
+
+async function sendResultNotificationIfReady(
+    ctx,
+    requestId,
+    doc,
+    status,
+) {
+    if (status === "pending" || status === "revoked") return;
+    const subscriptionId = resultSubscriptionDocId(requestId);
+    const subscription = await getOptional(
+        ctx.db.collection(RESULT_SUBSCRIPTIONS),
+        subscriptionId,
+    );
+    if (!subscription || subscription.sentAt) return;
+
+    const totalVotes =
+        Number(doc.yesCount || 0) + Number(doc.noCount || 0);
+    const page =
+        doc.visibility === "public"
+            ? `/pages/spend-public/index?requestId=${requestId}`
+            : `/pages/spend-detail/index?requestId=${requestId}`;
+    try {
+        await ctx.cloud.openapi.subscribeMessage.send({
+            touser: subscription.ownerOpenid,
+            templateId: RESULT_TEMPLATE_ID,
+            page,
+            data: {
+                number1: { value: `${totalVotes}人` },
+                thing1: { value: truncateThing(doc.productName) },
+                phrase1: { value: notificationResultLabel(status) },
+                thing2: {
+                    value: truncateThing(
+                        `共${totalVotes}人投票，点击查看结果`,
+                    ),
+                },
+            },
+            miniprogramState: "formal",
+            lang: "zh_CN",
+        });
+        await ctx.db
+            .collection(RESULT_SUBSCRIPTIONS)
+            .doc(subscriptionId)
+            .update({
+                data: {
+                    sentAt: new Date(),
+                    resultStatus: status,
+                },
+            });
+    } catch (error) {
+        console.error(
+            "[spendApi] send result notification",
+            requestId,
+            error?.errCode || "UNKNOWN",
+        );
+    }
 }
 
 function publicRequest(doc, ctx, options = {}) {
@@ -429,6 +493,14 @@ async function settleVote(ctx, requestId, voteInput, validateCurrent) {
                 ? "pending"
                 : settleAfterVote(yesCount, noCount, minVotes);
         const now = new Date();
+        const updatedDoc = {
+            ...current,
+            _id: requestId,
+            yesCount,
+            noCount,
+            status: nextStatus,
+            updatedAt: now,
+        };
 
         await transaction.collection(VOTES).doc(stableVoteId).set({
             data: {
@@ -448,6 +520,12 @@ async function settleVote(ctx, requestId, voteInput, validateCurrent) {
             },
         });
         await transaction.commit();
+        await sendResultNotificationIfReady(
+            ctx,
+            requestId,
+            updatedDoc,
+            nextStatus,
+        );
 
         const votesResult = await ctx.db
             .collection(VOTES)
@@ -456,14 +534,7 @@ async function settleVote(ctx, requestId, voteInput, validateCurrent) {
             .get();
         return {
             request: publicRequest(
-                {
-                    ...current,
-                    _id: requestId,
-                    yesCount,
-                    noCount,
-                    status: nextStatus,
-                    updatedAt: now,
-                },
+                updatedDoc,
                 ctx,
                 {
                     myVote: {
@@ -588,6 +659,38 @@ async function ownedRequest(ctx, requestId) {
     return { collection, doc };
 }
 
+async function registerResultSubscription(ctx, data) {
+    const requestId = String(data.requestId || "");
+    const { doc } = await ownedRequest(ctx, requestId);
+    const status = deriveStatus(
+        doc.status,
+        Number(doc.yesCount || 0),
+        Number(doc.noCount || 0),
+        doc.expiresAt,
+        Date.now(),
+        Number(doc.minVotes ?? MIN_VOTES),
+    );
+    if (status !== "pending") {
+        throw new ApiError("VOTE_CLOSED", "这次观察已经有结果了");
+    }
+
+    const now = new Date();
+    await ctx.db
+        .collection(RESULT_SUBSCRIPTIONS)
+        .doc(resultSubscriptionDocId(requestId))
+        .set({
+            data: {
+                requestId,
+                ownerOpenid: ctx.openid,
+                templateId: RESULT_TEMPLATE_ID,
+                acceptedAt: now,
+                sentAt: null,
+                createdAt: now,
+            },
+        });
+    return { enabled: true };
+}
+
 async function removeImage(ctx, data) {
     const requestId = String(data.requestId || "");
     const fileId = String(data.fileId || "");
@@ -677,6 +780,9 @@ async function dispatch(ctx, action, data) {
     if (action === "vote") return vote(ctx, data);
     if (action === "publicVote") return publicVote(ctx, data);
     if (action === "reportPublic") return reportPublic(ctx, data);
+    if (action === "registerResultSubscription") {
+        return registerResultSubscription(ctx, data);
+    }
     if (action === "removeImage") return removeImage(ctx, data);
     if (action === "revoke" || action === "refreshToken" || action === "delete") {
         return manage(ctx, action, data);

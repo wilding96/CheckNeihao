@@ -249,3 +249,11 @@ export async function removeSpendImage(params: {
     );
     return result.request;
 }
+
+export async function registerSpendResultSubscription(
+    requestId: string,
+): Promise<void> {
+    await callSpendApi<{ enabled: boolean }>("registerResultSubscription", {
+        requestId,
+    });
+}

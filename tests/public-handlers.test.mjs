@@ -433,6 +433,48 @@ test("不限票数样本投票后仍保持待定直到到期", async () => {
     );
 });
 
+test("订阅结果后达到目标票数会发送一次结果通知", async () => {
+    const { db, collections } = createFakeDb({
+        spend_requests: [requestDoc({ yesCount: 2 })],
+        spend_votes: [],
+        spend_result_subscriptions: [],
+    });
+    await dispatch(context(db, "owner-a"), "registerResultSubscription", {
+        requestId: "a".repeat(32),
+    });
+
+    const messages = [];
+    const voterCtx = context(db, "voter-final");
+    voterCtx.cloud = {
+        openapi: {
+            subscribeMessage: {
+                send: async (payload) => {
+                    messages.push(payload);
+                },
+            },
+        },
+    };
+    await dispatch(voterCtx, "publicVote", {
+        requestId: "a".repeat(32),
+        vote: "yes",
+        reasonTag: "support",
+    });
+
+    assert.equal(messages.length, 1);
+    assert.equal(
+        messages[0].templateId,
+        "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI",
+    );
+    assert.equal(messages[0].data.number1.value, "3人");
+    assert.equal(messages[0].data.thing1.value, "机械键盘");
+    assert.equal(messages[0].data.phrase1.value, "成功");
+    assert.equal(collections.get("spend_result_subscriptions").size, 1);
+    assert.ok(
+        Array.from(collections.get("spend_result_subscriptions").values())[0]
+            .sentAt,
+    );
+});
+
 test("第三次公开举报会把样本自动隐藏", async () => {
     const { db, collections } = createFakeDb({
         spend_requests: [requestDoc({ reportCount: 2 })],

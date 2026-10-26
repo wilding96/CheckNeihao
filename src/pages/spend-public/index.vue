@@ -61,6 +61,11 @@
                 <text class="verdict-sub">{{ verdictSub }}</text>
             </view>
 
+            <SpendResultReminder
+                v-if="request.isOwner && request.status === 'pending'"
+                :request-id="request.id"
+            />
+
             <view class="vote-board">
                 <view class="vote-board-head">
                     <text>大家怎么说</text>
@@ -195,6 +200,7 @@ import {
     remainingLabel,
 } from "@/utils/spend-format";
 import SpendImageGallery from "@/components/spend-image-gallery.vue";
+import SpendResultReminder from "@/components/spend-result-reminder.vue";
 
 const REPORT_OPTIONS: Array<{
     label: string;

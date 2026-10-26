@@ -41,6 +41,11 @@
                 <text class="verdict-sub">{{ verdictSub }}</text>
             </view>
 
+            <SpendResultReminder
+                v-if="request.isOwner && request.status === 'pending'"
+                :request-id="request.id"
+            />
+
             <view class="vote-board">
                 <view class="vote-board-head">
                     <text>朋友怎么说</text>
@@ -211,6 +216,7 @@ import {
     remainingLabel,
 } from "@/utils/spend-format";
 import SpendImageGallery from "@/components/spend-image-gallery.vue";
+import SpendResultReminder from "@/components/spend-result-reminder.vue";
 
 // 私密观察详情不开放朋友圈分享，避免邀请 token 进入公开传播链路。
 const requestId = ref("");
