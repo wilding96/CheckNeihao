@@ -35,6 +35,7 @@ const VOTES = "spend_votes";
 const REPORTS = "spend_reports";
 const RESULT_SUBSCRIPTIONS = "spend_result_subscriptions";
 const RESULT_TEMPLATE_ID = "pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU";
+const TEMP_URL_BATCH_SIZE = 50;
 
 function isNotFound(error) {
     const text = `${error?.errCode ?? ""} ${error?.message ?? ""}`;
@@ -133,6 +134,88 @@ async function sendResultNotificationIfReady(
             );
         }
     }
+}
+
+function imageFileId(image) {
+    return typeof image === "string"
+        ? image
+        : String(image?.fileId || "");
+}
+
+async function imageUrlsByFileId(ctx, images) {
+    const urls = new Map();
+    if (
+        images.length === 0 ||
+        typeof ctx.cloud?.getTempFileURL !== "function"
+    ) {
+        return urls;
+    }
+
+    const fileIds = [
+        ...new Set(images.map(imageFileId).filter(Boolean)),
+    ];
+    for (let index = 0; index < fileIds.length; index += TEMP_URL_BATCH_SIZE) {
+        const fileList = fileIds.slice(
+            index,
+            index + TEMP_URL_BATCH_SIZE,
+        );
+        try {
+            const result = await ctx.cloud.getTempFileURL({ fileList });
+            for (const item of result?.fileList || []) {
+                if (item?.fileID && item?.tempFileURL) {
+                    urls.set(item.fileID, item.tempFileURL);
+                }
+            }
+        } catch (error) {
+            console.warn(
+                "[spendApi] getTempFileURL",
+                error?.errCode || "UNKNOWN",
+            );
+        }
+    }
+    return urls;
+}
+
+async function withTemporaryImageUrls(ctx, result) {
+    const requestImages = Array.isArray(result?.request?.images)
+        ? result.request.images
+        : [];
+    const listedImages = Array.isArray(result?.requests)
+        ? result.requests.flatMap((request) =>
+              Array.isArray(request?.images) ? request.images : [],
+          )
+        : [];
+    const allImages = [...requestImages, ...listedImages];
+    const urls = await imageUrlsByFileId(ctx, allImages);
+    if (urls.size === 0) return result;
+
+    const withUrls = (images) =>
+        Array.isArray(images)
+            ? images.map((image) => {
+                  const url = urls.get(imageFileId(image));
+                  return url ? { ...image, url } : image;
+              })
+            : [];
+
+    if (result?.request) {
+        return {
+            ...result,
+            request: {
+                ...result.request,
+                images: withUrls(result.request.images),
+            },
+        };
+    }
+    if (result?.requests) {
+        return {
+            ...result,
+            requests: result.requests.map((request) => ({
+                ...request,
+                images: withUrls(request.images),
+            })),
+        };
+    }
+    return result;
 }
 
 function publicRequest(doc, ctx, options = {}) {
@@ -862,23 +945,27 @@ async function manage(ctx, action, data) {
 }
 
 async function dispatch(ctx, action, data) {
-    if (action === "create") return create(ctx, data);
-    if (action === "listMine") return listMine(ctx);
-    if (action === "listPublic") return listPublic(ctx, data);
-    if (action === "detail") return detail(ctx, data);
-    if (action === "publicDetail") return publicDetail(ctx, data);
-    if (action === "vote") return vote(ctx, data);
-    if (action === "publicVote") return publicVote(ctx, data);
-    if (action === "reportPublic") return reportPublic(ctx, data);
+    let result;
+    if (action === "create") result = await create(ctx, data);
+    else if (action === "listMine") result = await listMine(ctx);
+    else if (action === "listPublic") result = await listPublic(ctx, data);
+    else if (action === "detail") result = await detail(ctx, data);
+    else if (action === "publicDetail") result = await publicDetail(ctx, data);
+    else if (action === "vote") result = await vote(ctx, data);
+    else if (action === "publicVote") result = await publicVote(ctx, data);
+    else if (action === "reportPublic") result = await reportPublic(ctx, data);
     if (action === "registerResultSubscription") {
-        return registerResultSubscription(ctx, data);
+        result = await registerResultSubscription(ctx, data);
     }
-    if (action === "endEarly") return endEarly(ctx, data);
-    if (action === "removeImage") return removeImage(ctx, data);
+    if (action === "endEarly") result = await endEarly(ctx, data);
+    if (action === "removeImage") result = await removeImage(ctx, data);
     if (action === "revoke" || action === "refreshToken" || action === "delete") {
-        return manage(ctx, action, data);
+        result = await manage(ctx, action, data);
     }
-    throw new ApiError("INVALID_ACTION", "不支持的操作");
+    if (result === undefined) {
+        throw new ApiError("INVALID_ACTION", "不支持的操作");
+    }
+    return withTemporaryImageUrls(ctx, result);
 }
 
 module.exports = { dispatch };

@@ -19,6 +19,7 @@ test("提交页支持选择最多三张图片并展示上传过程", () => {
 test("分享版列表展示第一张图片和多图省略号", () => {
     const source = read("src/pages/spend/index.vue");
     assert.match(source, /item\.images\[0\]/);
+    assert.match(source, /item\.images\[0\]\.url/);
     assert.match(source, /image-more/);
     assert.match(source, />\s*\.\.\.\s*</);
 });
@@ -46,8 +47,16 @@ test("相关图片支持微信图片分享菜单", () => {
     const uploads = read("src/utils/spend-images.ts");
     const gallery = read("src/components/spend-image-gallery.vue");
     assert.match(uploads, /showShareImageMenu/);
-    assert.match(uploads, /downloadFile/);
+    assert.match(uploads, /wx\.downloadFile/);
+    assert.match(gallery, /image\.url \|\| image\.fileId/);
     assert.match(gallery, /gallery-share/);
+});
+
+test("云函数将图片转换为临时访问地址", () => {
+    const handlers = read("cloudfunctions/spendApi/handlers.js");
+    assert.match(handlers, /getTempFileURL/);
+    assert.match(handlers, /tempFileURL/);
+    assert.match(handlers, /withTemporaryImageUrls/);
 });
 
 test("图片预览关闭后详情页不会因 onShow 自动刷新", () => {

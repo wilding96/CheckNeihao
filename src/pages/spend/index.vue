@@ -49,7 +49,10 @@
                     @click="openDetail(item)"
                 >
                     <view v-if="item.images.length > 0" class="request-image">
-                        <image :src="item.images[0].fileId" mode="aspectFill" />
+                        <image
+                            :src="item.images[0].url || item.images[0].fileId"
+                            mode="aspectFill"
+                        />
                         <text v-if="item.images.length > 1" class="image-more">
                             ...
                         </text>

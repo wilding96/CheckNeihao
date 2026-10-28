@@ -305,6 +305,67 @@ test("带图发布在图片检测通过后保存图片", async () => {
     assert.equal(stored.images.length, 2);
 });
 
+test("分享详情返回图片临时访问地址", async () => {
+    const image = {
+        fileId: "cloud://env.1/spend-images/req_shared/1.jpg",
+        order: 0,
+    };
+    const tempFileURL = "https://example.com/spend-images/req_shared/1.jpg";
+    const { db } = createFakeDb({
+        spend_requests: [requestDoc({ images: [image] })],
+        spend_votes: [],
+    });
+    const ctx = context(db);
+    let requestedFileIds = [];
+    ctx.cloud = {
+        getTempFileURL: async ({ fileList }) => {
+            requestedFileIds = fileList;
+            return {
+                fileList: [
+                    {
+                        fileID: image.fileId,
+                        tempFileURL,
+                        status: 0,
+                    },
+                ],
+            };
+        },
+    };
+
+    const result = await dispatch(ctx, "publicDetail", {
+        requestId: "a".repeat(32),
+    });
+
+    assert.deepEqual(requestedFileIds, [image.fileId]);
+    assert.equal(result.request.images[0].fileId, image.fileId);
+    assert.equal(result.request.images[0].url, tempFileURL);
+});
+
+test("临时地址生成失败时保留图片原始标识", async () => {
+    const image = {
+        fileId: "cloud://env.1/spend-images/req_fallback/1.jpg",
+        order: 0,
+    };
+    const { db } = createFakeDb({
+        spend_requests: [requestDoc({ images: [image] })],
+        spend_votes: [],
+    });
+    const ctx = context(db);
+    ctx.cloud = {
+        getTempFileURL: async () => {
+            throw Object.assign(new Error("temporary unavailable"), {
+                errCode: -1,
+            });
+        },
+    };
+
+    const result = await dispatch(ctx, "publicDetail", {
+        requestId: "a".repeat(32),
+    });
+
+    assert.deepEqual(result.request.images, [image]);
+});
+
 test("未确认公开规则时禁止公开发布", async () => {
     const { db } = createFakeDb({
         spend_requests: [],

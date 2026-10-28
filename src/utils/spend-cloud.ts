@@ -25,6 +25,7 @@ export interface SpendTagSummary {
 export interface SpendImage {
     fileId: string;
     order: number;
+    url?: string;
 }
 
 export interface SpendRequestView {

@@ -60,17 +60,35 @@ export async function deleteSpendImages(fileIds: string[]) {
     }
 }
 
-export async function shareSpendImage(fileId: string) {
-    if (typeof wx === "undefined" || !wx.cloud) {
+export async function shareSpendImage(source: string) {
+    if (typeof wx === "undefined") {
         throw new Error("请在微信小程序中分享图片");
     }
-    const downloaded = await wx.cloud.downloadFile({ fileID: fileId });
+    const tempFilePath = source.startsWith("cloud://")
+        ? (await wx.cloud.downloadFile({ fileID: source })).tempFilePath
+        : await new Promise<string>((resolve, reject) => {
+              wx.downloadFile({
+                  url: source,
+                  success: (result: {
+                      statusCode: number;
+                      tempFilePath: string;
+                  }) => {
+                      if (result.statusCode >= 200 && result.statusCode < 300) {
+                          resolve(result.tempFilePath);
+                          return;
+                      }
+                      reject(new Error("图片下载失败，请稍后重试"));
+                  },
+                  fail: () =>
+                      reject(new Error("图片下载失败，请稍后重试")),
+              });
+          });
     if (typeof wx.showShareImageMenu !== "function") {
         throw new Error("当前微信版本暂不支持图片分享");
     }
     await new Promise<void>((resolve, reject) => {
         wx.showShareImageMenu({
-            path: downloaded.tempFilePath,
+            path: tempFilePath,
             success: () => resolve(),
             fail: (error: unknown) => reject(error),
         });
