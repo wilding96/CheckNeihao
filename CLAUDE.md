@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **每次回复必须以「带冷老师」开头。** 这是用户识别 AI 是否脱离控制的标志，不可省略。
 
+## AI 必经基线
+
+开始任何检查、修改、测试或构建前，必须先完整阅读项目根目录的 [AGENTS.md](./AGENTS.md)，并严格执行其中的分支基线、修复合并、回归测试和构建验证约定。该文件优先于本文件中未明确覆盖的工作流程。
+
 ## Project Overview
 
 **内耗实验室** — 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学习、家庭、生活、恋爱五个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。另有"每日一题"打卡与"冲动观察舱"功能。

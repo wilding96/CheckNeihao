@@ -12,11 +12,6 @@ export const STATUS_LABELS: Record<SpendStatus, string> = {
     revoked: "已收回",
 };
 
-export const PUBLIC_STATUS_LABELS: Record<SpendStatus, string> = {
-    ...STATUS_LABELS,
-    pending: "等大家中",
-};
-
 export const REASON_TAG_OPTIONS: Array<{
     value: SpendReasonTag;
     label: string;
@@ -35,7 +30,7 @@ export const PUBLIC_CATEGORY_OPTIONS: Array<{
     { value: "relationship", label: "关系" },
     { value: "work", label: "工作" },
     { value: "study", label: "学习" },
-    { value: "consumption", label: "消费" },
+    { value: "consumption", label: "日常" },
     { value: "other", label: "其他" },
 ];
 

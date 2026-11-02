@@ -12,7 +12,6 @@ const {
     normalizeCreateInput,
     normalizeImageFileIds,
     normalizePublishOptions,
-    normalizePublicAgreement,
     normalizeReportReason,
     normalizeStoredPublicCategory,
     normalizeVoteInput,
@@ -35,6 +34,7 @@ const VOTES = "spend_votes";
 const REPORTS = "spend_reports";
 const RESULT_SUBSCRIPTIONS = "spend_result_subscriptions";
 const RESULT_TEMPLATE_ID = "6kMjhJx_ecHw2IA7KUZ9G9xvIrebUnCzHcSd2f8x0XI";
+const TEMP_URL_BATCH_SIZE = 50;
 
 function isNotFound(error) {
     const text = `${error?.errCode ?? ""} ${error?.message ?? ""}`;
@@ -131,6 +131,90 @@ async function sendResultNotificationIfReady(
     }
 }
 
+function imageFileId(image) {
+    return typeof image === "string"
+        ? image
+        : String(image?.fileId || "");
+}
+
+async function imageUrlsByFileId(ctx, images) {
+    const urls = new Map();
+    if (
+        images.length === 0 ||
+        typeof ctx.cloud?.getTempFileURL !== "function"
+    ) {
+        return urls;
+    }
+
+    const fileIds = [
+        ...new Set(images.map(imageFileId).filter(Boolean)),
+    ];
+    for (let index = 0; index < fileIds.length; index += TEMP_URL_BATCH_SIZE) {
+        const fileList = fileIds.slice(
+            index,
+            index + TEMP_URL_BATCH_SIZE,
+        );
+        try {
+            const result = await ctx.cloud.getTempFileURL({ fileList });
+            for (const item of result?.fileList || []) {
+                if (item?.fileID && item?.tempFileURL) {
+                    urls.set(item.fileID, item.tempFileURL);
+                }
+            }
+        } catch (error) {
+            console.warn(
+                "[spendApi] getTempFileURL",
+                error?.errCode || "UNKNOWN",
+            );
+        }
+    }
+    return urls;
+}
+
+async function withTemporaryImageUrls(ctx, result) {
+    const requestImages = Array.isArray(result?.request?.images)
+        ? result.request.images
+        : [];
+    const listedImages = Array.isArray(result?.requests)
+        ? result.requests.flatMap((request) =>
+              Array.isArray(request?.images) ? request.images : [],
+          )
+        : [];
+    const urls = await imageUrlsByFileId(ctx, [
+        ...requestImages,
+        ...listedImages,
+    ]);
+    if (urls.size === 0) return result;
+
+    const withUrls = (images) =>
+        Array.isArray(images)
+            ? images.map((image) => {
+                  const url = urls.get(imageFileId(image));
+                  return url ? { ...image, url } : image;
+              })
+            : [];
+
+    if (result?.request) {
+        return {
+            ...result,
+            request: {
+                ...result.request,
+                images: withUrls(result.request.images),
+            },
+        };
+    }
+    if (result?.requests) {
+        return {
+            ...result,
+            requests: result.requests.map((request) => ({
+                ...request,
+                images: withUrls(request.images),
+            })),
+        };
+    }
+    return result;
+}
+
 function publicRequest(doc, ctx, options = {}) {
     const myVote = options.myVote || null;
     const minVotes =
@@ -187,7 +271,6 @@ async function create(ctx, data) {
         input.clientRequestId,
     );
     const publish = normalizePublishOptions(data);
-    const agreementVersion = normalizePublicAgreement(data);
     const minVotes = normalizeVoteTarget(data);
     const now = Date.now();
     const requests = ctx.db.collection(REQUESTS);
@@ -234,7 +317,7 @@ async function create(ctx, data) {
         throw new ApiError("DAILY_LIMIT", "今天放进观察舱的次数已经到上限");
     }
     if (publicTodayResult.total >= 2) {
-        throw new ApiError("PUBLIC_DAILY_LIMIT", "今天最多公开发布 2 条");
+        throw new ApiError("PUBLIC_DAILY_LIMIT", "今天最多发布 2 条");
     }
 
     try {
@@ -271,9 +354,6 @@ async function create(ctx, data) {
         moderationStatus:
             publish.visibility === "public" ? "approved" : "private",
         reportCount: 0,
-        agreementVersion,
-        agreementAcceptedAt:
-            publish.visibility === "public" ? new Date(now) : null,
         images: imageFileIds.map((fileId, order) => ({ fileId, order })),
         imageReviewStatus: imageFileIds.length > 0 ? "approved" : "none",
         publishedAt: publish.visibility === "public" ? new Date(now) : null,
@@ -325,7 +405,7 @@ async function listPublic(ctx, data = {}) {
     if (data.publicCategory) {
         category = String(data.publicCategory);
         if (!PUBLIC_CATEGORIES.has(category)) {
-            throw new ApiError("INVALID_PUBLIC_CATEGORY", "公开分类无效");
+        throw new ApiError("INVALID_PUBLIC_CATEGORY", "话题无效");
         }
     }
 
@@ -420,12 +500,12 @@ async function detail(ctx, data) {
 async function publicDetail(ctx, data) {
     const requestId = String(data.requestId || "");
     if (!/^[a-f0-9]{32}$/.test(requestId)) {
-        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+        throw new ApiError("NOT_FOUND", "这条内容不存在");
     }
 
     const doc = await getOptional(ctx.db.collection(REQUESTS), requestId);
     if (!doc || !isPubliclyVisible(doc)) {
-        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+        throw new ApiError("NOT_FOUND", "这条内容不存在");
     }
 
     const [myVote, votesResult] = await Promise.all([
@@ -577,12 +657,12 @@ async function vote(ctx, data) {
 async function publicVote(ctx, data) {
     const requestId = String(data.requestId || "");
     if (!/^[a-f0-9]{32}$/.test(requestId)) {
-        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+        throw new ApiError("NOT_FOUND", "这条内容不存在");
     }
     const voteInput = normalizeVoteInput(data);
     return settleVote(ctx, requestId, voteInput, (current) => {
         if (!current || !isPubliclyVisible(current)) {
-            throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+            throw new ApiError("NOT_FOUND", "这条内容不存在");
         }
     });
 }
@@ -590,7 +670,7 @@ async function publicVote(ctx, data) {
 async function reportPublic(ctx, data) {
     const requestId = String(data.requestId || "");
     if (!/^[a-f0-9]{32}$/.test(requestId)) {
-        throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+        throw new ApiError("NOT_FOUND", "这条内容不存在");
     }
     const reason = normalizeReportReason(data);
     const reportId = reportDocId(requestId, ctx.openid);
@@ -603,7 +683,7 @@ async function reportPublic(ctx, data) {
             .get();
         const current = requestResult.data;
         if (!current || !isPubliclyVisible(current)) {
-            throw new ApiError("NOT_FOUND", "这条公开样本不存在");
+            throw new ApiError("NOT_FOUND", "这条内容不存在");
         }
 
         const existing = await getOptional(
@@ -611,7 +691,7 @@ async function reportPublic(ctx, data) {
             reportId,
         );
         if (existing) {
-            throw new ApiError("ALREADY_REPORTED", "你已经举报过这条样本");
+            throw new ApiError("ALREADY_REPORTED", "你已经举报过这条内容");
         }
 
         const reportCount = Number(current.reportCount || 0) + 1;
@@ -772,22 +852,26 @@ async function manage(ctx, action, data) {
 }
 
 async function dispatch(ctx, action, data) {
-    if (action === "create") return create(ctx, data);
-    if (action === "listMine") return listMine(ctx);
-    if (action === "listPublic") return listPublic(ctx, data);
-    if (action === "detail") return detail(ctx, data);
-    if (action === "publicDetail") return publicDetail(ctx, data);
-    if (action === "vote") return vote(ctx, data);
-    if (action === "publicVote") return publicVote(ctx, data);
-    if (action === "reportPublic") return reportPublic(ctx, data);
+    let result;
+    if (action === "create") result = await create(ctx, data);
+    else if (action === "listMine") result = await listMine(ctx);
+    else if (action === "listPublic") result = await listPublic(ctx, data);
+    else if (action === "detail") result = await detail(ctx, data);
+    else if (action === "publicDetail") result = await publicDetail(ctx, data);
+    else if (action === "vote") result = await vote(ctx, data);
+    else if (action === "publicVote") result = await publicVote(ctx, data);
+    else if (action === "reportPublic") result = await reportPublic(ctx, data);
     if (action === "registerResultSubscription") {
-        return registerResultSubscription(ctx, data);
+        result = await registerResultSubscription(ctx, data);
     }
-    if (action === "removeImage") return removeImage(ctx, data);
+    if (action === "removeImage") result = await removeImage(ctx, data);
     if (action === "revoke" || action === "refreshToken" || action === "delete") {
-        return manage(ctx, action, data);
+        result = await manage(ctx, action, data);
     }
-    throw new ApiError("INVALID_ACTION", "不支持的操作");
+    if (result === undefined) {
+        throw new ApiError("INVALID_ACTION", "不支持的操作");
+    }
+    return withTemporaryImageUrls(ctx, result);
 }
 
 module.exports = { dispatch };

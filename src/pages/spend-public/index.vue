@@ -1,22 +1,19 @@
 <template>
     <view class="public-page">
         <view v-if="loading" class="state-card">
-            <text>正在打开这条公开样本……</text>
+            <text>加载中</text>
         </view>
 
         <view v-else-if="error" class="state-card error-card">
-            <text class="error-code">NOT AVAILABLE</text>
+            <text class="error-code">暂不可见</text>
             <text>{{ error }}</text>
-            <view class="back-button" @click="backToSquare">回到听劝大厅</view>
+            <view class="back-button" @click="backToSquare">返回大家怎么选</view>
         </view>
 
         <template v-else-if="request">
             <view class="masthead">
                 <view class="masthead-top">
-                    <text class="masthead-kicker">PUBLIC HALL</text>
-                    <text class="status-pill" :class="statusClass">
-                        {{ PUBLIC_STATUS_LABELS[request.status] }}
-                    </text>
+                    <text class="masthead-kicker">听人劝</text>
                 </view>
                 <view class="author-line">
                     <view
@@ -30,7 +27,7 @@
                     </view>
                     <view class="author-copy">
                         <text class="author-name">
-                            匿名 {{ request.anonymousAlias }}
+                            匿名参与者 {{ request.anonymousAlias }}
                         </text>
                         <text class="author-meta">
                             {{ publicCategoryLabel(request.publicCategory) }}
@@ -46,7 +43,7 @@
                 <text class="price-symbol">¥</text>
                 <text class="price-value">{{ request.priceLabel }}</text>
             </view>
-            <view v-else class="no-cost-line">不需要金钱投入</view>
+            <view v-else class="no-cost-line">发起人未填写预算</view>
 
             <SpendImageGallery
                 v-if="request.images.length > 0"
@@ -68,7 +65,7 @@
 
             <view class="vote-board">
                 <view class="vote-board-head">
-                    <text>大家怎么说</text>
+                    <text>当前选择</text>
                     <text>{{ voteProgressText }}</text>
                 </view>
                 <view v-if="request.minVotes > 0" class="vote-progress">
@@ -87,7 +84,7 @@
                     class="tag-summary-toggle"
                     @click="showTags = !showTags"
                 >
-                    <text>{{ showTags ? "收起理由" : "看看理由" }}</text>
+                    <text>{{ showTags ? "收起已选原因" : "查看已选原因" }}</text>
                     <text class="tag-summary-badge">{{ tagTotal }}</text>
                 </view>
                 <view v-if="showTags && tagTotal > 0" class="tag-summary-panel">
@@ -104,13 +101,13 @@
 
             <view class="statement-card">
                 <view class="statement-block">
-                    <text class="statement-label">当时的想法</text>
+                    <text class="statement-label">发起人怎么说</text>
                     <text class="statement-copy">{{ request.reason }}</text>
                 </view>
                 <view class="statement-block">
-                    <text class="statement-label">替代方案</text>
+                    <text class="statement-label">另一个选项</text>
                     <text class="statement-copy">
-                        {{ request.alternative || "没有写替代方案" }}
+                        {{ request.alternative || "发起人未补充另一个选项" }}
                     </text>
                 </view>
             </view>
@@ -123,9 +120,9 @@
             </view>
 
             <view v-else-if="request.canVote" class="vote-panel">
-                <text class="vote-panel-title">轮到你了，怎么劝？</text>
+                <text class="vote-panel-title">你会怎么选？</text>
                 <text class="vote-panel-sub">
-                    看看这些信息，说说你的真实想法。
+                    请根据发起人提供的信息，选择你更倾向的一项。
                 </text>
                 <view class="tag-list">
                     <view
@@ -157,17 +154,17 @@
             <view class="next-sample-card">
                 <view>
                     <text class="next-title">你也有拿不准的事？</text>
-                    <text class="next-copy">也放一条，让大厅里的朋友看看。</text>
+                    <text class="next-copy">也可以发布一条，和其他人一起看看不同选择。</text>
                 </view>
-                <view class="next-action" @click="goCreate">我也放一条</view>
+                <view class="next-action" @click="goCreate">我也发布</view>
             </view>
 
             <view v-if="!request.isOwner" class="report-row">
-                <text @click="reportSample">举报这条内容</text>
+                <text @click="reportSample">内容不合适？举报</text>
             </view>
 
             <view class="footnote">
-                <text>公开投票仅供娱乐，不构成专业建议。</text>
+                <text>选择结果仅供娱乐参考。</text>
             </view>
         </template>
     </view>
@@ -193,7 +190,6 @@ import {
 } from "@/utils/spend-cloud";
 import {
     REASON_TAG_OPTIONS,
-    PUBLIC_STATUS_LABELS,
     anonymousAliasTone,
     publicCategoryLabel,
     reasonTagLabel,
@@ -206,10 +202,10 @@ const REPORT_OPTIONS: Array<{
     label: string;
     reason: SpendReportReason;
 }> = [
-    { label: "包含隐私信息", reason: "privacy" },
-    { label: "内容令人不适", reason: "offensive" },
-    { label: "广告或引流", reason: "spam" },
-    { label: "其他问题", reason: "other" },
+    { label: "涉及个人隐私", reason: "privacy" },
+    { label: "含不友善内容", reason: "offensive" },
+    { label: "广告或导流", reason: "spam" },
+    { label: "其他不适宜内容", reason: "other" },
 ];
 
 const requestId = ref("");
@@ -260,11 +256,11 @@ const reasonTagRows = computed(() => {
 const verdictTitle = computed(() => {
     if (!request.value) return "";
     const map: Record<SpendStatus, string> = {
-        pending: "大厅正在等结论",
-        approved: "大家说，可以",
-        rejected: "大家说，先再想想",
-        undecided: "这次没等到结论",
-        revoked: "这条样本已收回",
+        pending: "等待更多人参与",
+        approved: "多数选择：可以",
+        rejected: "多数选择：再想想",
+        undecided: "双方持平",
+        revoked: "发起人已隐藏这条内容",
     };
     return map[request.value.status];
 });
@@ -277,7 +273,7 @@ const verdictSub = computed(() => {
         return `还差 ${Math.max(
             0,
             request.value.minVotes - totalVotes.value,
-        )} 票，听听大家怎么说`;
+        )} 票，等待更多人参与`;
     }
     return `最终票数：可以 ${request.value.yesCount} / 再想想 ${request.value.noCount}`;
 });
@@ -305,7 +301,7 @@ async function submitVote(vote: "yes" | "no") {
             vote,
             reasonTag: reasonTag.value,
         });
-        uni.showToast({ title: "你的想法已记录", icon: "success" });
+        uni.showToast({ title: "选择已记录", icon: "success" });
     } catch (err) {
         uni.showToast({
             title: err instanceof Error ? err.message : "投票失败，请重试",
@@ -333,8 +329,8 @@ function reportSample() {
                 });
                 uni.showToast({
                     title: outcome.hidden
-                        ? "已收到举报，内容已隐藏"
-                        : "举报已收到",
+                        ? "举报已提交，内容已隐藏"
+                        : "举报已提交，我们会进行核验",
                     icon: "none",
                 });
                 if (outcome.hidden) {
@@ -357,7 +353,9 @@ function goCreate() {
 
 function previewImage(index: number) {
     if (!request.value) return;
-    const urls = request.value.images.map((image) => image.fileId);
+    const urls = request.value.images.map(
+        (image) => image.url || image.fileId,
+    );
     uni.previewImage({
         current: urls[index],
         urls,
@@ -402,7 +400,7 @@ onLoad((query) => {
     requestId.value = String(query?.requestId || "");
     if (!/^[a-f0-9]{32}$/.test(requestId.value)) {
         loading.value = false;
-        error.value = "公开样本不存在或已隐藏";
+        error.value = "这条内容不存在或已不可见";
         return;
     }
     void load();
@@ -416,14 +414,14 @@ onUnload(() => {
 });
 
 onShareAppMessage(() => ({
-    title: "来听劝大厅，看看这件事该不该做？",
+    title: "这道选择题，你会怎么选？",
     path: request.value
         ? `/pages/spend-public/index?requestId=${encodeURIComponent(request.value.id)}`
         : "/pages/spend/index",
 }));
 
 onShareTimeline(() => ({
-    title: "来听劝大厅，看看这件事该不该做？",
+    title: "这道选择题，你会怎么选？",
     query: request.value
         ? `requestId=${encodeURIComponent(request.value.id)}`
         : "",

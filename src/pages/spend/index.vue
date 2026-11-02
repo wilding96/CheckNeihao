@@ -26,7 +26,7 @@
                 :class="{ active: mode === 'square' }"
                 @click="switchMode('square')"
             >
-                听劝大厅
+                大家怎么选
             </view>
             <view
                 class="mode-item"
@@ -173,7 +173,7 @@ onShow(() => {
 onPullDownRefresh(refreshCurrent);
 
 onShareAppMessage(() => ({
-    title: "有件事拿不准？来听劝大厅，让大家帮你看看",
+    title: "有件小事拿不准？一起看看不同选择",
     path: "/pages/spend/index",
 }));
 

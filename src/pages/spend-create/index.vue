@@ -1,46 +1,22 @@
 <template>
     <view class="form-page">
-        <view class="form-head">
-            <text class="form-kicker">IMPULSE CHECK-IN / 01</text>
-            <text class="form-title">这件事，</text>
-            <text class="form-title form-title-muted">现在就要决定吗？</text>
-            <text class="form-sub">写清楚一点，大家才知道怎么帮你看看。</text>
-        </view>
-
         <view class="form-card">
             <view class="field">
                 <view class="field-head">
-                    <text class="field-label">想做什么</text>
+                    <text class="field-label">事项</text>
                     <text class="field-count">{{ count(productName) }}/40</text>
                 </view>
                 <input
                     v-model="productName"
                     class="field-input"
                     maxlength="40"
-                    placeholder="例如：要不要换工作"
+                    placeholder="例如：换不换工作"
                 />
             </view>
 
             <view class="field">
                 <view class="field-head">
-                    <text class="field-label">需要投入多少（可选）</text>
-                    <text class="field-unit">元 · 可留空</text>
-                </view>
-                <view class="price-row">
-                    <text class="price-symbol">¥</text>
-                    <input
-                        v-model="price"
-                        class="field-input price-input"
-                        type="digit"
-                        maxlength="9"
-                        placeholder="没有金钱投入可以不填"
-                    />
-                </view>
-            </view>
-
-            <view class="field">
-                <view class="field-head">
-                    <text class="field-label">为什么现在想做</text>
+                    <text class="field-label">为什么拿不准</text>
                     <text class="field-count">{{ count(reason) }}/120</text>
                 </view>
                 <textarea
@@ -48,154 +24,170 @@
                     class="field-textarea"
                     maxlength="120"
                     auto-height
-                    placeholder="别只写“想”，说说真实理由"
+                    placeholder="写下最纠结的地方"
                 />
             </view>
 
-            <view class="field">
-                <view class="field-head">
-                    <text class="field-label">有没有替代方案</text>
-                    <text class="field-count">{{ count(alternative) }}/80</text>
-                </view>
-                <textarea
-                    v-model="alternative"
-                    class="field-textarea"
-                    maxlength="80"
-                    auto-height
-                    placeholder="例如：回家泡茶、用已有的旧款"
-                />
+            <view class="fold-row" @click="showExtras = !showExtras">
+                <text class="fold-title">补充信息</text>
+                <text class="fold-action">
+                    {{ showExtras ? "收起" : "可选 +" }}
+                </text>
             </view>
-        </view>
 
-        <view class="image-section">
-            <view class="image-section-head">
-                <text class="image-section-title">图片（可选）</text>
-                <text class="image-section-count">{{ images.length }}/3</text>
-            </view>
-            <view class="image-grid">
-                <view
-                    v-for="(image, index) in images"
-                    :key="image.path"
-                    class="image-item"
-                    @click="previewPickedImage(index)"
-                >
-                    <image :src="image.path" mode="aspectFill" />
-                    <view
-                        class="image-remove"
-                        @click.stop="removePickedImage(index)"
-                    >
-                        ×
+            <view v-if="showExtras">
+                <view class="field">
+                    <view class="field-head">
+                        <text class="field-label">预计花费</text>
+                        <text class="field-unit">可选</text>
+                    </view>
+                    <view class="price-row">
+                        <text class="price-symbol">¥</text>
+                        <input
+                            v-model="price"
+                            class="field-input price-input"
+                            type="digit"
+                            maxlength="9"
+                            placeholder="不涉及金额可留空"
+                        />
                     </view>
                 </view>
-                <view
-                    v-if="images.length < 3"
-                    class="image-add"
-                    @click="chooseImages"
-                >
-                    <text class="image-add-plus">+</text>
-                    <text>添加图片</text>
-                </view>
-            </view>
-            <text class="image-note">
-                支持相册或拍照，最多 3 张；公开图片会与文字一起审核。
-            </text>
-        </view>
 
-        <view class="visibility-section">
-            <text class="visibility-title">发到哪里</text>
-            <view class="visibility-options">
-                <view
-                    class="visibility-option"
-                    :class="{ active: visibility === 'public' }"
-                    @click="visibility = 'public'"
-                >
-                    <text class="visibility-name">发到听劝大厅</text>
-                    <text class="visibility-copy">匿名展示，所有人可投票</text>
-                </view>
-                <view
-                    class="visibility-option"
-                    :class="{ active: visibility === 'private' }"
-                    @click="visibility = 'private'"
-                >
-                    <text class="visibility-name">只叫朋友</text>
-                    <text class="visibility-copy">通过链接邀请熟人投票</text>
-                </view>
-            </view>
-
-            <view v-if="visibility === 'public'" class="category-section">
-                <text class="category-title">选一个分类</text>
-                <view class="category-list">
-                    <view
-                        v-for="category in PUBLIC_CATEGORY_OPTIONS"
-                        :key="category.value"
-                        class="category-chip"
-                        :class="{ active: publicCategory === category.value }"
-                        @click="publicCategory = category.value"
-                    >
-                        {{ category.label }}
+                <view class="field">
+                    <view class="field-head">
+                        <text class="field-label">另一个选项</text>
+                        <text class="field-count">{{ count(alternative) }}/80</text>
                     </view>
+                    <textarea
+                        v-model="alternative"
+                        class="field-textarea"
+                        maxlength="80"
+                        auto-height
+                        placeholder="可选"
+                    />
                 </view>
-            </view>
 
-            <view class="vote-target-section">
-                <text class="category-title">需要几票</text>
-                <view class="vote-target-list">
-                    <view
-                        v-for="target in VOTE_TARGET_OPTIONS"
-                        :key="target.value"
-                        class="vote-target"
-                        :class="{ active: minVotes === target.value }"
-                        @click="minVotes = target.value"
-                    >
-                        <text class="vote-target-name">{{ target.label }}</text>
-                        <text class="vote-target-copy">{{ target.copy }}</text>
+                <view class="field image-section">
+                    <view class="field-head">
+                        <text class="field-label">图片</text>
+                        <text class="image-section-count">{{ images.length }}/3</text>
                     </view>
+                    <view class="image-grid">
+                        <view
+                            v-for="(image, index) in images"
+                            :key="image.path"
+                            class="image-item"
+                            @click="previewPickedImage(index)"
+                        >
+                            <image :src="image.path" mode="aspectFill" />
+                            <view
+                                class="image-remove"
+                                @click.stop="removePickedImage(index)"
+                            >
+                                ×
+                            </view>
+                        </view>
+                        <view
+                            v-if="images.length < 3"
+                            class="image-add"
+                            @click="chooseImages"
+                        >
+                            <text class="image-add-plus">+</text>
+                            <text>添加</text>
+                        </view>
+                    </view>
+                    <text class="image-note">
+                        {{
+                            visibility === "public"
+                                ? "图片会随内容展示，请勿包含个人信息"
+                                : "图片仅通过邀请链接查看"
+                        }}
+                    </text>
                 </view>
             </view>
         </view>
 
-        <view
-            v-if="visibility === 'public'"
-            class="agreement-card"
-            @click="agreementAccepted = !agreementAccepted"
-        >
-            <view
-                class="agreement-check"
-                :class="{ active: agreementAccepted }"
-            >
-                ✓
+        <view class="settings">
+            <view class="settings-head" @click="showSettings = !showSettings">
+                <text class="settings-title">发布设置</text>
+                <view class="settings-current">
+                    <text>{{ settingsSummary }}</text>
+                    <text class="settings-toggle">
+                        {{ showSettings ? "−" : "+" }}
+                    </text>
+                </view>
             </view>
-            <view class="agreement-copy">
-                <text class="agreement-title">我已了解公开规则</text>
-                <text class="agreement-desc">
-                    公开发布后所有人可见，图片可能被转发；投票结果仅供娱乐。
+
+            <view v-if="showSettings" class="settings-body">
+                <view class="setting-row">
+                    <text class="setting-label">给谁看</text>
+                    <view class="segment">
+                        <view
+                            class="segment-item"
+                            :class="{ active: visibility === 'public' }"
+                            @click="visibility = 'public'"
+                        >
+                            大家怎么选
+                        </view>
+                        <view
+                            class="segment-item"
+                            :class="{ active: visibility === 'private' }"
+                            @click="visibility = 'private'"
+                        >
+                            仅朋友
+                        </view>
+                    </view>
+                </view>
+
+                <view v-if="visibility === 'public'" class="setting-row">
+                    <text class="setting-label">话题</text>
+                    <scroll-view class="topic-scroll" scroll-x>
+                        <view class="topic-row">
+                            <view
+                                v-for="category in PUBLIC_CATEGORY_OPTIONS"
+                                :key="category.value"
+                                class="topic-chip"
+                                :class="{ active: publicCategory === category.value }"
+                                @click="publicCategory = category.value"
+                            >
+                                {{ category.label }}
+                            </view>
+                        </view>
+                    </scroll-view>
+                </view>
+
+                <view class="setting-row">
+                    <text class="setting-label">人数</text>
+                    <view class="segment">
+                        <view
+                            v-for="target in VOTE_TARGET_OPTIONS"
+                            :key="target.value"
+                            class="segment-item"
+                            :class="{ active: minVotes === target.value }"
+                            @click="minVotes = target.value"
+                        >
+                            {{ target.label }}
+                        </view>
+                    </view>
+                </view>
+
+                <text v-if="visibility === 'public'" class="safety-note">
+                    内容会进行安全检查，请勿填写个人信息。
                 </text>
             </view>
         </view>
 
-        <view class="privacy-note">
-            <text>不要填写手机号、地址、订单号等敏感信息。</text>
-            <text v-if="visibility === 'public'">
-                公开发布后内容会展示在听劝大厅，昵称与头像使用匿名代号。
-            </text>
-            <text v-else>分享标题不会展示你填写的事项和理由。</text>
-        </view>
-
         <view
             class="submit-button"
-            :class="{
-                'submit-button-disabled':
-                    submitting ||
-                    (visibility === 'public' && !agreementAccepted),
-            }"
+            :class="{ 'submit-button-disabled': submitting }"
             @click="submit"
         >
             <text>
                 {{
                     submitting
-                        ? uploadLabel || "正在放进去……"
+                        ? uploadLabel || "提交中"
                         : visibility === "public"
-                          ? "放进听劝大厅"
+                          ? "发布"
                           : "放进观察舱"
                 }}
             </text>
@@ -205,7 +197,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { onShareAppMessage } from "@dcloudio/uni-app";
 import {
     createSpendRequest,
@@ -234,8 +226,9 @@ const visibility = ref<SpendVisibility>("public");
 const publicCategory = ref<SpendPublicCategory>("other");
 const minVotes = ref(3);
 const images = ref<PickedImage[]>([]);
+const showExtras = ref(false);
+const showSettings = ref(false);
 const uploadLabel = ref("");
-const agreementAccepted = ref(false);
 const clientRequestId = makeClientRequestId();
 
 const VOTE_TARGET_OPTIONS = [
@@ -243,6 +236,17 @@ const VOTE_TARGET_OPTIONS = [
     { value: 10, label: "10 票", copy: "多听一些" },
     { value: 0, label: "不限", copy: "到期看多数" },
 ] as const;
+
+const settingsSummary = computed(() => {
+    const target =
+        minVotes.value === 0 ? "不限人数" : `${minVotes.value} 票`;
+    if (visibility.value === "private") return `仅朋友 · ${target}`;
+    const category =
+        PUBLIC_CATEGORY_OPTIONS.find(
+            (option) => option.value === publicCategory.value,
+        )?.label || "其他";
+    return `大家怎么选 · ${category} · ${target}`;
+});
 
 function count(value: string) {
     return Array.from(value.trim()).length;
@@ -311,9 +315,6 @@ function validate(): string {
     }
     if (reasonLength < 5 || reasonLength > 120) return "理由需为 5～120 个字符";
     if (count(alternative.value) > 80) return "替代方案不能超过 80 个字符";
-    if (visibility.value === "public" && !agreementAccepted.value) {
-        return "请先确认公开规则";
-    }
     return "";
 }
 
@@ -324,7 +325,6 @@ async function submit() {
         toast(validationMessage);
         return;
     }
-
     submitting.value = true;
     let uploadedFileIds: string[] = [];
     try {
@@ -355,10 +355,6 @@ async function submit() {
                     : undefined,
             minVotes: minVotes.value,
             images: uploadedFileIds,
-            agreementAccepted:
-                visibility.value === "public"
-                    ? agreementAccepted.value
-                    : undefined,
         });
         uploadedFileIds = [];
         const tokenPart = result.shareToken
@@ -387,7 +383,7 @@ async function submit() {
 }
 
 onShareAppMessage(() => ({
-    title: "有件事拿不准？来听劝大厅，让大家帮你看看",
+    title: "有件小事拿不准？一起看看不同选择",
     path: "/pages/spend/index",
 }));
 </script>
@@ -401,55 +397,22 @@ page {
 <style scoped>
 .form-page {
     min-height: 100vh;
-    padding: 40rpx 48rpx 72rpx;
+    padding: 28rpx 32rpx 56rpx;
     background: #f9f8f6;
     color: #1a1a1a;
     font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
 }
 
-.form-head {
-    padding: 18rpx 0 36rpx;
-    border-top: 4rpx solid #1a1a1a;
-}
-
-.form-kicker {
-    display: block;
-    color: #777;
-    font-size: 18rpx;
-    font-weight: 800;
-    letter-spacing: 3rpx;
-}
-
-.form-title {
-    display: block;
-    margin-top: 8rpx;
-    font-size: 56rpx;
-    font-weight: 900;
-    line-height: 1.15;
-}
-
-.form-title-muted {
-    color: #b8b5af;
-}
-
-.form-sub {
-    display: block;
-    margin-top: 18rpx;
-    color: #777;
-    font-size: 22rpx;
-}
-
 .form-card {
     padding: 8rpx 30rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #d8d3cc;
     background: #fff;
-    box-shadow: 5rpx 5rpx 0 #1a1a1a;
 }
 
 .field {
-    padding: 28rpx 0;
-    border-bottom: 1rpx dashed #c9c6c0;
+    padding: 24rpx 0;
+    border-bottom: 1rpx solid #e6e1da;
 }
 
 .field:last-child {
@@ -482,7 +445,7 @@ page {
 .field-input,
 .field-textarea {
     width: 100%;
-    margin-top: 18rpx;
+    margin-top: 12rpx;
     color: #1a1a1a;
     font-size: 28rpx;
 }
@@ -510,11 +473,12 @@ page {
     font-weight: 900;
 }
 
-.image-section {
-    margin-top: 28rpx;
-    padding: 24rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
+.field.image-section {
+    margin-top: 0;
+    padding: 24rpx 0;
+    border: 0;
+    border-bottom: 0;
+    background: transparent;
 }
 
 .image-section-head {
@@ -544,7 +508,7 @@ page {
 .image-add {
     position: relative;
     width: 31.5%;
-    height: 184rpx;
+    height: 152rpx;
     margin-bottom: 12rpx;
     margin-right: 12rpx;
     overflow: hidden;
@@ -600,206 +564,164 @@ page {
     display: block;
     margin-top: 14rpx;
     color: #817a72;
-    font-size: 18rpx;
+    font-size: 17rpx;
     line-height: 1.5;
 }
 
-.visibility-section {
-    margin-top: 28rpx;
-    padding: 24rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
-}
-
-.visibility-title,
-.category-title {
-    display: block;
-    font-size: 23rpx;
-    font-weight: 900;
-    letter-spacing: 1rpx;
-}
-
-.visibility-options {
+.fold-row,
+.settings-head {
     display: flex;
-    gap: 14rpx;
-    margin-top: 16rpx;
-}
-
-.visibility-option {
-    flex: 1;
-    min-width: 0;
-    padding: 18rpx;
-    border: 2rpx solid #c8c1b8;
-    background: #f9f8f6;
-}
-
-.visibility-option.active {
-    border-color: #1a1a1a;
-    background: #fff2ed;
-    box-shadow: 3rpx 3rpx 0 #cc4b37;
-}
-
-.visibility-name {
-    display: block;
-    font-size: 24rpx;
-    font-weight: 900;
-}
-
-.visibility-copy {
-    display: block;
-    margin-top: 7rpx;
-    color: #817a72;
-    font-size: 18rpx;
-    line-height: 1.45;
-}
-
-.category-section {
-    margin-top: 24rpx;
-    padding-top: 20rpx;
-    border-top: 1rpx dashed #c8c1b8;
-}
-
-.category-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10rpx;
-    margin-top: 14rpx;
-}
-
-.category-chip {
-    padding: 9rpx 17rpx;
-    border: 1rpx solid #c8c1b8;
-    color: #746e68;
-    font-size: 19rpx;
-}
-
-.category-chip.active {
-    border-color: #1a1a1a;
-    background: #1a1a1a;
-    color: #fffaf3;
-}
-
-.vote-target-section {
-    margin-top: 24rpx;
-    padding-top: 20rpx;
-    border-top: 1rpx dashed #c8c1b8;
-}
-
-.vote-target-list {
-    display: flex;
-    gap: 12rpx;
-    margin-top: 14rpx;
-}
-
-.vote-target {
-    flex: 1;
-    min-width: 0;
-    padding: 14rpx 8rpx;
-    border: 2rpx solid #c8c1b8;
-    background: #f9f8f6;
-    text-align: center;
-}
-
-.vote-target.active {
-    border-color: #1a1a1a;
-    background: #fff2ed;
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
-}
-
-.vote-target-name {
-    display: block;
-    font-size: 22rpx;
-    font-weight: 900;
-}
-
-.vote-target-copy {
-    display: block;
-    margin-top: 4rpx;
-    color: #817a72;
-    font-size: 17rpx;
-}
-
-.agreement-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 16rpx;
-    margin-top: 24rpx;
-    padding: 20rpx 22rpx;
-    border: 2rpx solid #cc4b37;
-    background: #fff2ed;
-}
-
-.agreement-check {
-    display: flex;
-    flex-shrink: 0;
     align-items: center;
-    justify-content: center;
-    width: 38rpx;
-    height: 38rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
-    color: transparent;
-    font-size: 24rpx;
-    font-weight: 900;
-    line-height: 1;
+    justify-content: space-between;
 }
 
-.agreement-check.active {
-    background: #1a1a1a;
-    color: #fff;
+.fold-row {
+    padding: 22rpx 0;
 }
 
-.agreement-copy {
-    flex: 1;
-    min-width: 0;
-}
-
-.agreement-title {
-    display: block;
-    color: #1a1a1a;
+.fold-title,
+.settings-title {
     font-size: 21rpx;
     font-weight: 900;
 }
 
-.agreement-desc {
-    display: block;
-    margin-top: 6rpx;
+.fold-action {
     color: #817a72;
     font-size: 18rpx;
-    line-height: 1.5;
 }
 
-.privacy-note {
+.settings {
+    margin-top: 20rpx;
+    border: 2rpx solid #d8d3cc;
+    background: #fff;
+}
+
+.settings-head {
+    gap: 18rpx;
+    padding: 22rpx 24rpx;
+}
+
+.settings-current {
     display: flex;
-    flex-direction: column;
-    gap: 8rpx;
-    margin-top: 24rpx;
-    padding: 20rpx 22rpx;
-    border-left: 6rpx solid #cc4b37;
-    background: #f2eee9;
+    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12rpx;
+    min-width: 0;
+    color: #817a72;
+    font-size: 18rpx;
+}
+
+.settings-current text:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.settings-toggle {
+    color: #1a1a1a;
+    font-size: 26rpx;
+    font-weight: 900;
+}
+
+.settings-body {
+    padding: 0 24rpx;
+    border-top: 1rpx solid #e6e1da;
+}
+
+.setting-row {
+    display: flex;
+    align-items: center;
+    gap: 20rpx;
+    min-height: 88rpx;
+    border-bottom: 1rpx solid #e6e1da;
+}
+
+.setting-row:last-child {
+    border-bottom: 0;
+}
+
+.setting-label {
+    flex-shrink: 0;
+    width: 88rpx;
     color: #777;
-    font-size: 19rpx;
-    line-height: 1.6;
+    font-size: 20rpx;
+    font-weight: 800;
+}
+
+.segment {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    padding: 4rpx;
+    background: #f2eee9;
+}
+
+.segment-item {
+    flex: 1;
+    min-width: 0;
+    padding: 12rpx 8rpx;
+    color: #746e68;
+    font-size: 20rpx;
+    font-weight: 800;
+    text-align: center;
+}
+
+.segment-item.active {
+    background: #1a1a1a;
+    color: #fff;
+}
+
+.topic-scroll {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.topic-row {
+    display: inline-flex;
+    gap: 8rpx;
+}
+
+.topic-chip {
+    padding: 9rpx 16rpx;
+    border: 1rpx solid #c8c1b8;
+    color: #746e68;
+    font-size: 18rpx;
+}
+
+.topic-chip.active {
+    border-color: #1a1a1a;
+    background: #1a1a1a;
+    color: #fff;
+}
+
+.safety-note {
+    display: block;
+    margin-top: 18rpx;
+    padding-bottom: 20rpx;
+    color: #746e68;
+    font-size: 16rpx;
+    line-height: 1.55;
 }
 
 .submit-button {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 34rpx;
-    padding: 28rpx 32rpx;
+    margin-top: 20rpx;
+    padding: 24rpx 28rpx;
     border: 2rpx solid #1a1a1a;
     background: #1a1a1a;
     color: #f9f8f6;
-    box-shadow: 5rpx 5rpx 0 #cc4b37;
-    font-size: 28rpx;
+    font-size: 24rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
 }
 
 .submit-button:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 3rpx 3rpx 0 #cc4b37;
+    opacity: 0.85;
 }
 
 .submit-button-disabled {

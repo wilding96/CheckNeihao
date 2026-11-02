@@ -4,7 +4,6 @@ const MIN_VOTES = 3;
 const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
 const REPORT_HIDE_THRESHOLD = 3;
 const MAX_IMAGES = 3;
-const PUBLIC_AGREEMENT_VERSION = "2026-10-24-v1";
 const MAX_PRODUCT_NAME = 40;
 const MAX_REASON = 120;
 const MAX_ALTERNATIVE = 80;
@@ -167,21 +166,9 @@ function normalizePublishOptions(input = {}) {
 
     const publicCategory = String(input.publicCategory ?? "");
     if (!PUBLIC_CATEGORIES.has(publicCategory)) {
-        throw new ApiError("INVALID_PUBLIC_CATEGORY", "请选择公开分类");
+        throw new ApiError("INVALID_PUBLIC_CATEGORY", "请选择一个话题");
     }
     return { visibility, publicCategory };
-}
-
-function normalizePublicAgreement(input = {}) {
-    const visibility = String(input.visibility ?? "private");
-    if (visibility !== "public") return null;
-    if (input.agreementAccepted !== true) {
-        throw new ApiError(
-            "PUBLIC_AGREEMENT_REQUIRED",
-            "请先确认公开规则",
-        );
-    }
-    return PUBLIC_AGREEMENT_VERSION;
 }
 
 function normalizeStoredPublicCategory(value) {
@@ -314,7 +301,6 @@ module.exports = {
     MAX_REASON,
     MIN_VOTES,
     PUBLIC_CATEGORIES,
-    PUBLIC_AGREEMENT_VERSION,
     REPORT_HIDE_THRESHOLD,
     REQUEST_TTL_MS,
     anonymousAlias,
@@ -327,7 +313,6 @@ module.exports = {
     normalizeCreateInput,
     normalizeImageFileIds,
     normalizePublishOptions,
-    normalizePublicAgreement,
     normalizeReportReason,
     normalizeStoredPublicCategory,
     normalizeVoteInput,

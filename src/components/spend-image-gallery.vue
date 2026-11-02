@@ -11,10 +11,10 @@
                 class="gallery-item"
                 @click="$emit('preview', index)"
             >
-                <image :src="image.fileId" mode="aspectFill" />
+                <image :src="image.url || image.fileId" mode="aspectFill" />
                 <view
                     class="gallery-share"
-                    @click.stop="shareImage(image.fileId)"
+                    @click.stop="shareImage(image)"
                 >
                     分享
                 </view>
@@ -44,9 +44,9 @@ defineEmits<{
     remove: [fileId: string];
 }>();
 
-async function shareImage(fileId: string) {
+async function shareImage(image: SpendImage) {
     try {
-        await shareSpendImage(fileId);
+        await shareSpendImage(image.url || image.fileId);
     } catch (error) {
         uni.showToast({
             title: error instanceof Error ? error.message : "图片分享失败",

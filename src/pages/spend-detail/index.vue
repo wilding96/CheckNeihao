@@ -499,7 +499,9 @@ function backToSpend() {
 
 function previewImage(index: number) {
     if (!request.value) return;
-    const urls = request.value.images.map((image) => image.fileId);
+    const urls = request.value.images.map(
+        (image) => image.url || image.fileId,
+    );
     uni.previewImage({
         current: urls[index],
         urls,

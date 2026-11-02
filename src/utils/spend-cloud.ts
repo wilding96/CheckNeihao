@@ -25,6 +25,7 @@ export interface SpendTagSummary {
 export interface SpendImage {
     fileId: string;
     order: number;
+    url?: string;
 }
 
 export interface SpendRequestView {
@@ -116,7 +117,6 @@ export interface CreateSpendInput {
     publicCategory?: SpendPublicCategory;
     minVotes?: number;
     images?: string[];
-    agreementAccepted?: boolean;
 }
 
 export function createSpendRequest(input: CreateSpendInput) {

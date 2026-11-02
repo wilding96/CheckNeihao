@@ -2,8 +2,7 @@
     <view class="square">
         <view class="square-intro">
             <view>
-                <text class="square-kicker">PUBLIC CHECK-IN</text>
-                <text class="square-title">听劝大厅</text>
+                <text class="square-title">大家怎么选</text>
             </view>
             <text class="square-count">{{ requests.length }} 条</text>
         </view>
@@ -31,7 +30,7 @@
 
         <view v-if="loading" class="square-state">
             <text class="state-mark">…</text>
-            <text>正在把大家的样本搬过来</text>
+            <text>加载中</text>
         </view>
 
         <view v-else-if="error" class="square-state">
@@ -42,9 +41,8 @@
 
         <view v-else-if="requests.length === 0" class="square-state empty">
             <text class="empty-icon">✦</text>
-            <text class="empty-title">听劝大厅还在长出来</text>
-            <text class="empty-copy">第一条公开样本，等你来放。</text>
-            <view class="empty-action" @click="goCreate">我也放一条 →</view>
+            <text class="empty-title">暂无内容</text>
+            <view class="empty-action" @click="goCreate">我也发布一条 →</view>
         </view>
 
         <view v-else class="square-list">
@@ -67,7 +65,7 @@
                         </view>
                         <view class="anon-copy">
                             <text class="anon-name">
-                                匿名 {{ item.anonymousAlias }}
+                                匿名参与者 {{ item.anonymousAlias }}
                             </text>
                             <text class="anon-meta">
                                 {{ publicCategoryLabel(item.publicCategory) }}
@@ -76,14 +74,11 @@
                             </text>
                         </view>
                     </view>
-                    <text class="card-status" :class="'status-' + item.status">
-                        {{ PUBLIC_STATUS_LABELS[item.status] }}
-                    </text>
                 </view>
 
                 <view v-if="item.images.length > 0" class="card-image">
                     <image
-                        :src="item.images[0].fileId"
+                        :src="item.images[0].url || item.images[0].fileId"
                         mode="aspectFill"
                     />
                     <text v-if="item.images.length > 1" class="image-more">
@@ -96,7 +91,7 @@
                     <text v-if="item.priceCents > 0" class="product-price">
                         ¥{{ item.priceLabel }}
                     </text>
-                    <text v-else class="product-price no-cost">无金额</text>
+                    <text v-else class="product-price no-cost">未填预算</text>
                 </view>
                 <text class="reason-copy">{{ item.reason }}</text>
 
@@ -120,15 +115,15 @@
                         rejected: item.myVote === 'no',
                     }"
                 >
-                    <text v-if="item.isOwner">你的样本</text>
+                    <text v-if="item.isOwner">你发布的</text>
                     <text v-else-if="item.myVote === 'yes'">
-                        你投了：可以
+                        你选择了：可以
                     </text>
                     <text v-else-if="item.myVote === 'no'">
-                        你投了：再想想
+                        你选择了：再想想
                     </text>
                     <text v-else-if="item.status === 'pending'">
-                        等你投票
+                        可以参与
                     </text>
                     <text v-else>本轮已结束</text>
                 </view>
@@ -144,7 +139,7 @@
                         </view>
                         <view class="vote-count-pill no">
                             <text class="vote-count-emoji">🙅</text>
-                            <text class="vote-count-label">不可以</text>
+                            <text class="vote-count-label">再想想</text>
                             <text class="vote-count-number">
                                 {{ item.noCount }}
                             </text>
@@ -166,7 +161,6 @@ import {
 } from "@/utils/spend-cloud";
 import {
     PUBLIC_CATEGORY_OPTIONS,
-    PUBLIC_STATUS_LABELS,
     anonymousAliasTone,
     publicCategoryLabel,
     reasonTagLabel,
@@ -226,17 +220,8 @@ defineExpose({ refresh: load });
     border-bottom: 2rpx solid #1a1a1a;
 }
 
-.square-kicker {
-    display: block;
-    color: #cc4b37;
-    font-size: 18rpx;
-    font-weight: 800;
-    letter-spacing: 2rpx;
-}
-
 .square-title {
     display: block;
-    margin-top: 6rpx;
     font-size: 34rpx;
     font-weight: 900;
 }
@@ -298,10 +283,6 @@ defineExpose({ refresh: load });
     color: #1a1a1a;
     font-size: 29rpx;
     font-weight: 900;
-}
-
-.empty-copy {
-    font-size: 21rpx;
 }
 
 .empty-action {
@@ -407,32 +388,6 @@ defineExpose({ refresh: load });
     margin-top: 4rpx;
     color: #908981;
     font-size: 18rpx;
-}
-
-.card-status {
-    flex-shrink: 0;
-    margin-left: 16rpx;
-    padding: 5rpx 10rpx;
-    border: 1rpx solid currentColor;
-    font-size: 17rpx;
-    font-weight: 800;
-}
-
-.status-pending {
-    color: #9a6a00;
-}
-
-.status-approved {
-    color: #247a56;
-}
-
-.status-rejected {
-    color: #a33325;
-}
-
-.status-undecided,
-.status-revoked {
-    color: #817a72;
 }
 
 .card-main {

@@ -12,7 +12,6 @@ const {
     normalizeCreateInput,
     normalizeImageFileIds,
     normalizePublishOptions,
-    normalizePublicAgreement,
     normalizeReportReason,
     normalizeStoredPublicCategory,
     normalizeVoteTarget,
@@ -104,25 +103,6 @@ test("图片最多三张且必须属于当前提交", () => {
     assert.throws(
         () => normalizeImageFileIds([valid[0], valid[0]], clientRequestId),
         /重复/,
-    );
-});
-
-test("公开发布必须确认规则，私密发布不要求", () => {
-    assert.equal(normalizePublicAgreement({}), null);
-    assert.throws(
-        () =>
-            normalizePublicAgreement({
-                visibility: "public",
-                agreementAccepted: false,
-            }),
-        /公开规则/,
-    );
-    assert.match(
-        normalizePublicAgreement({
-            visibility: "public",
-            agreementAccepted: true,
-        }),
-        /^2026-10-24/,
     );
 });
 
@@ -251,7 +231,7 @@ test("发布默认仅朋友可见，公开时必须选择有效分类", () => {
                 visibility: "public",
                 publicCategory: "unknown",
             }),
-        /分类/,
+        /话题/,
     );
 });
 
