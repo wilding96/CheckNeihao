@@ -28,15 +28,33 @@
         </view>
 
         <!-- 猫（右侧放大）+ 背景底色 -->
-        <view class="poster-cat" :style="catBgStyle">
-            <!-- 猫咪（普通猫直接显示；稀有猫揭晓后显示） -->
-            <image
-                v-if="revealPhase === 'revealed'"
-                :src="catSvg"
-                mode="aspectFit"
-                class="poster-cat-img"
-                :class="{ 'is-revealed': revealPhase === 'revealed' }"
-            />
+        <view
+            class="poster-cat"
+            :class="{ 'is-interactive': revealPhase === 'revealed' }"
+            :style="catBgStyle"
+            @click="triggerPetAction()"
+        >
+            <view class="pet-motion" :class="'action-' + activeAction">
+                <!-- 宠物（普通款直接显示；稀有款揭晓后显示） -->
+                <image
+                    v-if="revealPhase === 'revealed'"
+                    :src="catSvg"
+                    mode="aspectFit"
+                    class="poster-cat-img"
+                    :class="{ 'is-revealed': revealPhase === 'revealed' }"
+                />
+                <view v-if="actionParticles.length" class="pet-action-effects">
+                    <text
+                        v-for="(particle, i) in actionParticles"
+                        :key="actionParticleKey + '-' + i"
+                        class="pet-particle"
+                        :style="particle.style"
+                    >{{ particle.char }}</text>
+                </view>
+            </view>
+            <text v-if="revealPhase === 'revealed'" class="pet-action-label">
+                {{ currentActionLabel }}
+            </text>
             <!-- 拆盲盒：抖动 → 闪光 -->
             <view v-if="revealPhase !== 'revealed'" class="rarity-reveal">
                 <view v-if="revealPhase === 'box'" class="rarity-box">
@@ -98,9 +116,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, getCurrentInstance } from "vue";
+import { computed, ref, watch, onMounted, onBeforeUnmount, getCurrentInstance } from "vue";
 import { themeConfetti } from "@/data/release-themes";
-import { useCatGenerator, drawCatToCanvas } from "@/composables/use-cat-generator";
+import { useCatGenerator, svgToDataUrl } from "@/composables/use-cat-generator";
+import {
+    applyPetAction,
+    buildDesktopPetSvg,
+    drawDesktopPetToCanvas,
+    getPetAction,
+    getPetActions,
+    getPetPalette,
+    type PetAction,
+    type PetVisual,
+} from "@/data/desktop-pets";
 import qrSrc from "@/static/erweima.jpg";
 
 const props = defineProps<{
@@ -115,7 +143,7 @@ const props = defineProps<{
 // 海报主文：有人格处方时用处方（诊断书），否则回落到随机治愈语
 const displayMessage = computed(() => props.personaPrescription || props.message);
 
-const { svg, genome, randomize, isShiny, rarity, title, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
+const { pet, genome, randomize, isShiny, rarity, title, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
 
 watch(() => props.forceShiny, (v) => {
     setForceShiny(v ?? false);
@@ -144,7 +172,88 @@ onMounted(() => {
     startReveal();
 });
 
-const catSvg = computed(() => svg.value);
+const activeAction = ref<PetAction>("idle");
+const actionParticleKey = ref(0);
+const actionParticles = ref<Array<{ char: string; style: Record<string, string> }>>([]);
+let actionTimer: ReturnType<typeof setTimeout> | undefined;
+
+const actionVisual = computed<PetVisual>(() =>
+    applyPetAction(pet.value, activeAction.value),
+);
+const catSvg = computed(() => svgToDataUrl(buildDesktopPetSvg(actionVisual.value)));
+const currentActionLabel = computed(() =>
+    activeAction.value === "idle" ? "轻点互动" : getPetAction(activeAction.value).label,
+);
+
+function clearPetActionTimer() {
+    if (actionTimer) {
+        clearTimeout(actionTimer);
+        actionTimer = undefined;
+    }
+}
+
+function spawnPetParticles(kind?: string) {
+    actionParticles.value = [];
+    if (!kind) return;
+
+    const sets: Record<string, string[]> = {
+        hearts: ["❤", "♡", "❤"],
+        stars: ["✦", "✧", "★"],
+        sparkles: ["✦", "✧", "·"],
+        anger: ["!", "!", "•"],
+        sleep: ["Z", "z", "💤"],
+        mud: ["•", "·", "●"],
+        scratch: ["✦", "♡", "·"],
+    };
+    const colors: Record<string, string> = {
+        hearts: "#e65b72",
+        stars: "#c08a28",
+        sparkles: "#8c745c",
+        anger: "#d55a3f",
+        sleep: "#746f8f",
+        mud: "#9a6a3e",
+        scratch: "#b2784a",
+    };
+    const chars = sets[kind] ?? sets.sparkles;
+    const count = kind === "sleep" ? 3 : 6;
+    actionParticleKey.value += 1;
+    actionParticles.value = Array.from({ length: count }, (_, i) => ({
+        char: chars[i % chars.length],
+        style: {
+            left: `${36 + Math.random() * 34}%`,
+            top: `${42 + Math.random() * 28}%`,
+            color: colors[kind] ?? colors.sparkles,
+            fontSize: `${15 + Math.floor(Math.random() * 11)}px`,
+            animationDelay: `${i * 0.06}s`,
+            animationDuration: `${0.9 + Math.random() * 0.45}s`,
+        },
+    }));
+}
+
+function triggerPetAction(action?: PetAction) {
+    if (revealPhase.value !== "revealed") return;
+    clearPetActionTimer();
+
+    const available = getPetActions(pet.value.species).filter((item) => item.id !== "idle");
+    const nextAction =
+        action ??
+        available[Math.floor(Math.random() * available.length)]?.id ??
+        "happy";
+    const definition = getPetAction(nextAction);
+    if (definition.species && definition.species !== pet.value.species) return;
+
+    activeAction.value = nextAction;
+    spawnPetParticles(definition.effect);
+    if (definition.duration > 0) {
+        actionTimer = setTimeout(() => {
+            activeAction.value = "idle";
+            actionParticles.value = [];
+            actionTimer = undefined;
+        }, definition.duration);
+    }
+}
+
+onBeforeUnmount(clearPetActionTimer);
 
 // 异色闪光星星
 const STAR_CHARS = ["✦", "✧", "✦", "✨", "✧", "✦", "★", "✧", "✦", "⚝", "✧", "✦"];
@@ -172,18 +281,19 @@ const sparkStars = computed(() =>
   }),
 );
 
-// 猫背景色：从当前配色中选一个柔和色
+function colorWithAlpha(hex: string, alpha: number): string {
+    const normalized = hex.replace("#", "");
+    if (normalized.length !== 6) return `rgba(235,159,39,${alpha})`;
+    const r = parseInt(normalized.slice(0, 2), 16);
+    const g = parseInt(normalized.slice(2, 4), 16);
+    const b = parseInt(normalized.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+}
+
+// 宠物背景色：跟随当前毛色
 const catBgStyle = computed(() => {
-    const paleColors = [
-        "rgba(235,159,39,0.12)",
-        "rgba(154,153,149,0.12)",
-        "rgba(248,236,210,0.18)",
-        "rgba(58,41,22,0.06)",
-        "rgba(212,160,86,0.12)",
-        "rgba(240,160,48,0.15)",
-    ];
-    const color = paleColors[Math.floor(Math.random() * paleColors.length)];
-    return { backgroundColor: color };
+    const body = getPetPalette(pet.value).body || "#EB9F27";
+    return { backgroundColor: colorWithAlpha(body, 0.14) };
 });
 
 const confettiParticles = computed(() => {
@@ -239,7 +349,7 @@ function drawTrimMarks(ctx: any, s: number, w: number, h: number) {
   ctx.stroke();
 }
 
-async function drawPoster(ctx: any, canvas: any, W: number, H: number) {
+async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: PetVisual) {
   const s = W / 750;
   const padX = 40 * s;
   const padTop = 64 * s;
@@ -273,8 +383,8 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number) {
 
   try {
     const pad = 60 * s;
-    drawCatToCanvas(ctx, genome.value, catCx - catSize / 2 + pad, catCy - catSize / 2 + pad, catSize - pad * 2, catSize - pad * 2);
-  } catch { /* 猫绘制失败不阻断 */ }
+        drawDesktopPetToCanvas(ctx, visual, catCx - catSize / 2 + pad, catCy - catSize / 2 + pad, catSize - pad * 2, catSize - pad * 2);
+    } catch { /* 宠物绘制失败不阻断 */ }
 
   ctx.fillStyle = "#888";
   ctx.font = "bold " + Math.round(20 * s) + "px sans-serif";
@@ -340,7 +450,8 @@ async function savePoster() {
     canvas.height = H;
 
     const ctx = canvas.getContext("2d");
-    await drawPoster(ctx, canvas, W, H);
+    const visualForSave: PetVisual = { ...actionVisual.value };
+    await drawPoster(ctx, canvas, W, H, visualForSave);
 
     const tempFilePath: string = await new Promise((resolve, reject) => {
       (uni as any).canvasToTempFilePath({
@@ -454,9 +565,146 @@ async function savePoster() {
     justify-content: center;
     padding: 60rpx;
 }
+.poster-cat.is-interactive {
+    pointer-events: auto;
+}
+.pet-motion {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 50% 84%;
+}
 .poster-cat-img {
     width: 100%;
     height: 100%;
+}
+.pet-action-effects {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+}
+.pet-particle {
+    position: absolute;
+    opacity: 0;
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 2rpx 8rpx rgba(255, 255, 255, 0.75);
+    animation-name: petParticleRise;
+    animation-timing-function: ease-out;
+    animation-fill-mode: forwards;
+}
+.pet-action-label {
+    position: absolute;
+    left: 50%;
+    bottom: -4rpx;
+    transform: translateX(-50%);
+    padding: 5rpx 13rpx;
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.82);
+    color: #806b5e;
+    font-size: 18rpx;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.pet-motion.action-idle {
+    animation: petIdle 3.8s ease-in-out infinite;
+}
+.pet-motion.action-heart {
+    animation: petHeart 1.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pet-motion.action-happy {
+    animation: petHappy 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pet-motion.action-spin {
+    animation: petSpin 1.1s cubic-bezier(0.3, 0.7, 0.25, 1);
+}
+.pet-motion.action-wave {
+    animation: petWave 1.4s ease-in-out;
+}
+.pet-motion.action-shy {
+    animation: petShy 1.5s ease-in-out;
+}
+.pet-motion.action-grumpy {
+    animation: petGrumpy 1.1s ease-in-out;
+}
+.pet-motion.action-sleep {
+    animation: petSleep 2.4s ease-in-out;
+}
+.pet-motion.action-mud_roll {
+    animation: petMudRoll 1.7s cubic-bezier(0.3, 0.7, 0.25, 1);
+}
+.pet-motion.action-back_scratch {
+    animation: petBackScratch 1.55s ease-in-out;
+}
+
+@keyframes petIdle {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-3rpx) scale(1.012); }
+}
+@keyframes petHeart {
+    0%, 100% { transform: scale(1); }
+    22% { transform: scale(0.95); }
+    50% { transform: scale(1.08); }
+    72% { transform: scale(1.02); }
+}
+@keyframes petHappy {
+    0%, 100% { transform: translateY(0) scale(1); }
+    18% { transform: translateY(5rpx) scale(1.03, 0.94); }
+    48% { transform: translateY(-28rpx) scale(0.98, 1.04); }
+    72% { transform: translateY(3rpx) scale(1.04, 0.96); }
+}
+@keyframes petSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    38% { transform: rotate(155deg) scale(0.88); }
+    72% { transform: rotate(320deg) scale(0.92); }
+    100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes petWave {
+    0%, 100% { transform: rotate(0deg) translateY(0); }
+    22% { transform: rotate(-5deg) translateY(-4rpx); }
+    44% { transform: rotate(5deg) translateY(0); }
+    62% { transform: rotate(-4deg) translateY(-3rpx); }
+    80% { transform: rotate(3deg) translateY(0); }
+}
+@keyframes petShy {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    26% { transform: translateY(4rpx) rotate(-4deg) scale(0.98); }
+    58% { transform: translateY(1rpx) rotate(4deg) scale(0.985); }
+}
+@keyframes petGrumpy {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    16% { transform: translateX(-7rpx) rotate(-1deg); }
+    32% { transform: translateX(7rpx) rotate(1deg); }
+    48% { transform: translateX(-5rpx) rotate(-1deg); }
+    64% { transform: translateX(4rpx) rotate(1deg); }
+}
+@keyframes petSleep {
+    0%, 100% { transform: translateY(2rpx) scale(1, 0.985); }
+    50% { transform: translateY(5rpx) scale(1.012, 0.97); }
+}
+@keyframes petMudRoll {
+    0%, 100% { transform: translate(0, 0) rotate(0) scale(1); }
+    22% { transform: translate(-15rpx, 9rpx) rotate(-18deg) scale(1.02, 0.95); }
+    50% { transform: translate(12rpx, 12rpx) rotate(175deg) scale(0.95, 1.02); }
+    76% { transform: translate(-5rpx, 5rpx) rotate(330deg) scale(1.02, 0.96); }
+}
+@keyframes petBackScratch {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    20% { transform: translateX(-17rpx) rotate(-2deg); }
+    40% { transform: translateX(17rpx) rotate(2deg); }
+    60% { transform: translateX(-13rpx) rotate(-1.5deg); }
+    80% { transform: translateX(10rpx) rotate(1.5deg); }
+}
+@keyframes petParticleRise {
+    0% { transform: translateY(10rpx) scale(0.7); opacity: 0; }
+    18% { opacity: 0.95; }
+    100% { transform: translateY(-120rpx) scale(1.08); opacity: 0; }
 }
 
 /* ===== 拆盲盒揭示 ===== */
@@ -813,4 +1061,19 @@ async function savePoster() {
 }
 .poster-save.is-saving { opacity: 0.6; pointer-events: none; }
 .poster-canvas { position: fixed; left: -9999px; top: 0; width: 750px; height: 1200px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .pet-motion,
+    .pet-particle,
+    .rarity-box,
+    .rarity-box-gift,
+    .rarity-box-q,
+    .rarity-flash,
+    .poster-cat-img.is-revealed,
+    .rarity-tag,
+    .confetti-p,
+    .spark-star {
+        animation: none !important;
+    }
+}
 </style>
