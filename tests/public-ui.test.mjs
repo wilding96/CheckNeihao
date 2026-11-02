@@ -21,11 +21,12 @@ test("分享版不提供听劝大厅入口", () => {
     assert.doesNotMatch(read("src/pages/spend-create/index.vue"), /听劝大厅/);
 });
 
-test("创建页固定为分享给朋友", () => {
+test("创建页支持公开发布和朋友分享", () => {
     const source = read("src/pages/spend-create/index.vue");
-    assert.match(source, /visibility: "private"/);
-    assert.doesNotMatch(source, /发到哪里/);
-    assert.doesNotMatch(source, /公开规则/);
+    assert.match(source, /const visibility = ref<SpendVisibility>\("public"\)/);
+    assert.match(source, /visibility = 'public'/);
+    assert.match(source, /visibility = 'private'/);
+    assert.doesNotMatch(source, /听劝大厅/);
 });
 
 test("用户文案不再限定下单或购买行为", () => {

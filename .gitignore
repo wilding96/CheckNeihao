@@ -23,3 +23,6 @@ dist
 # Dev artifacts
 .juggler/
 gemini-code-duo-dom.html
+
+# Generated promo video project
+宣传片/

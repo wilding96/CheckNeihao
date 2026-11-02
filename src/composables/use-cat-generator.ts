@@ -110,26 +110,59 @@ export interface MorphPreset {
   octaves: string
 }
 
+// 只使用主体轮廓完整的素材。历史拆分结果中有几组只包含尾巴、眼睛或毛簇，
+// 不能作为整猫骨架参与随机生成。
+export const COMPLETE_CAT_SOURCE_INDICES = [
+  0, 1, 2, 5, 7, 8, 10, 11, 15, 16, 17, 18, 20, 21, 22,
+] as const;
+
 export const MORPH_PRESETS: MorphPreset[] = [
   { name: "微扭", freq: "0.015", scale: "6",  octaves: "3" },
-  { name: "荡漾", freq: "0.025", scale: "10", octaves: "2" },
-  { name: "软泥", freq: "0.035", scale: "12", octaves: "4" },
-  { name: "胖头", freq: "0.012", scale: "14", octaves: "2" },
-  { name: "波浪", freq: "0.018", scale: "18", octaves: "3" },
-  { name: "懒散", freq: "0.008", scale: "20", octaves: "2" },
+  { name: "荡漾", freq: "0.025", scale: "8", octaves: "2" },
+  { name: "软泥", freq: "0.035", scale: "9", octaves: "3" },
+  { name: "胖头", freq: "0.012", scale: "10", octaves: "2" },
+  { name: "波浪", freq: "0.018", scale: "10", octaves: "3" },
+  { name: "懒散", freq: "0.008", scale: "12", octaves: "2" },
 ];
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+export function safeCatSourceIndex(index: number): number {
+  const sourceCount = SPLIT_CATS.length;
+  const normalized =
+    ((Math.trunc(index) % sourceCount) + sourceCount) % sourceCount;
+  if (
+    (COMPLETE_CAT_SOURCE_INDICES as readonly number[]).includes(normalized)
+  ) {
+    return normalized;
+  }
+  return COMPLETE_CAT_SOURCE_INDICES[
+    normalized % COMPLETE_CAT_SOURCE_INDICES.length
+  ];
+}
+
+export function normalizeCatGenome(genome: CatGenome): CatGenome {
+  return {
+    ...genome,
+    srcIdx: safeCatSourceIndex(genome.srcIdx),
+    strength: clamp(genome.strength, 0.8, 5),
+    sx: clamp(genome.sx, 0.82, 1.18),
+    sy: clamp(genome.sy, 0.82, 1.18),
+  };
+}
+
 // ===== 核心: 猫咪 SVG 生成 =====
 export function buildCatSvg(genome: CatGenome): string {
-  return buildDesktopPetSvg(petVisualFromGenome(genome));
+  const safeGenome = normalizeCatGenome(genome);
+  return buildDesktopPetSvg(petVisualFromGenome(safeGenome));
 }
 
 export function buildCatSvgForAction(genome: CatGenome, action: PetAction): string {
-  return buildDesktopPetSvg(applyPetAction(petVisualFromGenome(genome), action));
+  return buildDesktopPetSvg(
+    applyPetAction(petVisualFromGenome(normalizeCatGenome(genome)), action),
+  );
 }
 
 // ===== 把 SVG 字符串转为 data URL（可在 <image :src> 中使用） =====
@@ -141,11 +174,14 @@ export function svgToDataUrl(svg: string): string {
 // ===== 随机基因组生成 =====
 export function randomGenome(forceShiny = false): CatGenome {
   return {
-    srcIdx: Math.floor(Math.random() * SPLIT_CATS.length),
+    srcIdx:
+      COMPLETE_CAT_SOURCE_INDICES[
+        Math.floor(Math.random() * COMPLETE_CAT_SOURCE_INDICES.length)
+      ],
     morphIdx: Math.floor(Math.random() * MORPH_PRESETS.length),
-    strength: 1.5 + Math.random() * 5,
-    sx: 0.85 + Math.random() * 0.3,
-    sy: 0.85 + Math.random() * 0.3,
+    strength: 1.2 + Math.random() * 3.2,
+    sx: 0.88 + Math.random() * 0.24,
+    sy: 0.88 + Math.random() * 0.24,
     rot: (Math.random() - 0.5) * 10,
     mirror: Math.random() > 0.5,
     schemeIdx: rollSchemeIdx(forceShiny),
@@ -155,12 +191,16 @@ export function randomGenome(forceShiny = false): CatGenome {
 function mutateGenome(g: CatGenome, forceShiny = false): CatGenome {
   return {
     srcIdx:
-      Math.random() < 0.3 ? Math.floor(Math.random() * SPLIT_CATS.length) : g.srcIdx,
+      Math.random() < 0.3
+        ? COMPLETE_CAT_SOURCE_INDICES[
+            Math.floor(Math.random() * COMPLETE_CAT_SOURCE_INDICES.length)
+          ]
+        : safeCatSourceIndex(g.srcIdx),
     morphIdx:
       Math.random() < 0.35 ? Math.floor(Math.random() * MORPH_PRESETS.length) : g.morphIdx,
-    strength: clamp(g.strength * (0.7 + Math.random() * 0.6), 0.8, 8),
-    sx: clamp(g.sx * (0.82 + Math.random() * 0.36), 0.7, 1.3),
-    sy: clamp(g.sy * (0.82 + Math.random() * 0.36), 0.7, 1.3),
+    strength: clamp(g.strength * (0.75 + Math.random() * 0.45), 0.8, 5),
+    sx: clamp(g.sx * (0.88 + Math.random() * 0.24), 0.82, 1.18),
+    sy: clamp(g.sy * (0.88 + Math.random() * 0.24), 0.82, 1.18),
     rot: clamp(g.rot + (Math.random() - 0.5) * 6, -12, 12),
     mirror: Math.random() < 0.2 ? !g.mirror : g.mirror,
     schemeIdx: Math.random() < 0.5 ? rollSchemeIdx(forceShiny) : g.schemeIdx,
@@ -170,15 +210,26 @@ function mutateGenome(g: CatGenome, forceShiny = false): CatGenome {
 export function breedGenome(pool: CatGenome[], forceShiny = false): { genome: CatGenome; fromPool: boolean } {
   if (pool.length > 0 && Math.random() < 0.6) {
     const parent = pool[Math.floor(Math.random() * pool.length)];
-    return { genome: mutateGenome(parent, forceShiny), fromPool: true };
+    return {
+      genome: normalizeCatGenome(mutateGenome(parent, forceShiny)),
+      fromPool: true,
+    };
   }
-  return { genome: randomGenome(forceShiny), fromPool: false };
+  return {
+    genome: normalizeCatGenome(randomGenome(forceShiny)),
+    fromPool: false,
+  };
 }
 
 // ===== Vue Composable =====
 export function useCatGenerator(initialGenome?: CatGenome, forceShiny = false) {
   const pool = [...GENEPOOL];
-  const g = initialGenome || (pool.length > 0 ? breedGenome(pool, forceShiny).genome : randomGenome(forceShiny));
+  const g = normalizeCatGenome(
+    initialGenome ||
+      (pool.length > 0
+        ? breedGenome(pool, forceShiny).genome
+        : randomGenome(forceShiny)),
+  );
   const genome = ref<CatGenome>(g);
   const pet = computed<PetVisual>(() => petVisualFromGenome(genome.value));
   const svg = computed(() => svgToDataUrl(buildCatSvg(genome.value)));
@@ -209,5 +260,6 @@ export function drawCatToCanvas(
   w: number,
   h: number,
 ) {
-  drawDesktopPetToCanvas(ctx, petVisualFromGenome(genome), x, y, w, h);
+  const safeGenome = normalizeCatGenome(genome);
+  drawDesktopPetToCanvas(ctx, petVisualFromGenome(safeGenome), x, y, w, h);
 }

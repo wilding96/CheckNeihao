@@ -396,6 +396,19 @@ export function petVisualFromGenome(genome: CatGenome): PetVisual {
   };
 }
 
+export function randomPetVisual(species?: PetSpecies): PetVisual {
+  const speciesPool: PetSpecies[] = ["cat", "pig", "bear"];
+  const selectedSpecies =
+    species ?? speciesPool[Math.floor(Math.random() * speciesPool.length)];
+  const coats = COATS_BY_SPECIES[selectedSpecies];
+  return {
+    species: selectedSpecies,
+    coat: coats[Math.floor(Math.random() * coats.length)],
+    eyes: EYE_STYLES[Math.floor(Math.random() * EYE_STYLES.length)],
+    mouth: MOUTH_STYLES[Math.floor(Math.random() * MOUTH_STYLES.length)],
+  };
+}
+
 export function applyPetAction(visual: PetVisual, action: PetAction): PetVisual {
   const definition = PET_ACTIONS.find((item) => item.id === action);
   if (!definition || (definition.species && definition.species !== visual.species)) {

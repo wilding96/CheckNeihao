@@ -8,6 +8,7 @@ import {
     getPetActions,
     getPetShapes,
     petVisualFromGenome,
+    randomPetVisual,
 } from "../src/data/desktop-pets.ts";
 
 const BASE_GENOME = {
@@ -68,6 +69,17 @@ test("动作会覆盖表情，且专属动作只属于对应物种", () => {
     assert.ok(!bearActions.includes("mud_roll"));
     assert.ok(!catActions.includes("mud_roll"));
     assert.ok(!catActions.includes("back_scratch"));
+});
+
+test("首页随机宠物会固定物种并生成合法外观", () => {
+    for (const species of ["cat", "pig", "bear"]) {
+        const visual = randomPetVisual(species);
+        assert.equal(visual.species, species);
+        assert.ok(visual.coat);
+        assert.ok(visual.eyes);
+        assert.ok(visual.mouth);
+        assert.match(buildDesktopPetSvg(visual), /^<svg /);
+    }
 });
 
 test("宠物 SVG 不再使用 distort 滤镜", () => {

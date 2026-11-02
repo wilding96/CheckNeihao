@@ -89,6 +89,15 @@
                     <view class="daily-reddot-inner"></view>
                 </view>
                 <view class="daily-row-inner">
+                    <view class="daily-row-animals" aria-hidden="true">
+                        <image
+                            v-for="pet in dailyPetFaces"
+                            :key="pet.key"
+                            :src="pet.src"
+                            mode="aspectFit"
+                            class="daily-row-animal"
+                        />
+                    </view>
                     <view class="daily-row-left">
                         <text class="daily-row-label">每日一题</text>
                         <text class="daily-row-sub">{{ hasAnswered ? '今日已测 ✓' : '今天也没放过自己' }}</text>
@@ -105,8 +114,6 @@
                             </text>
                         </view>
                     </view>
-                    <!-- 未答引导：弹跳小手 -->
-                    <text v-if="!hasAnswered" class="daily-hand">👆</text>
                 </view>
             </view>
 
@@ -178,6 +185,12 @@ import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
+import {
+    buildDesktopPetSvg,
+    randomPetVisual,
+    type PetSpecies,
+} from "@/data/desktop-pets";
+import { svgToDataUrl } from "@/composables/use-cat-generator";
 import RewardModal from "@/components/reward-modal.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
 
@@ -215,6 +228,22 @@ const heroPhrases: { l1: string; l2: string }[] = [
 
 const heroLine1 = ref("今天又在");
 const heroLine2 = ref("烦什么");
+
+const DAILY_PET_SPECIES: PetSpecies[] = ["cat", "pig", "bear"];
+
+function createDailyPetFaces() {
+    return DAILY_PET_SPECIES.map((species) => {
+        const visual = randomPetVisual(species);
+        return {
+            ...visual,
+            key: species,
+            src: svgToDataUrl(buildDesktopPetSvg(visual)),
+        };
+    });
+}
+
+// 每次进入首页，三个宠物分别随机毛色、眼睛和嘴型
+const dailyPetFaces = ref(createDailyPetFaces());
 
 // ===== 报头（内耗日报）=====
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -420,6 +449,7 @@ onShow(() => {
     streak.value = getStreak();
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
+    dailyPetFaces.value = createDailyPetFaces();
 });
 
 const goDaily = () => {
@@ -606,15 +636,49 @@ page {
     transform: skewX(-6deg);
 }
 .daily-row-inner {
+    position: relative;
     transform: skewX(6deg);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16rpx;
+    gap: 12rpx;
 }
 .daily-row:active {
     transform: skewX(-6deg) translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.daily-row-animals {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 72rpx;
+    flex-shrink: 0;
+    line-height: 1;
+}
+.daily-row-animal {
+    position: relative;
+    width: 58rpx;
+    height: 58rpx;
+    flex-shrink: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 0 0 2rpx rgba(26, 26, 26, 0.08);
+}
+.daily-row-animal:nth-child(1) {
+    z-index: 3;
+    transform: translateX(-3rpx) rotate(-5deg);
+}
+.daily-row-animal:nth-child(2) {
+    z-index: 2;
+    margin-top: -14rpx;
+    transform: translateX(3rpx);
+}
+.daily-row-animal:nth-child(3) {
+    z-index: 1;
+    margin-top: -14rpx;
+    transform: translateX(-1rpx) rotate(4deg);
 }
 .daily-row-left {
     display: flex;
@@ -624,7 +688,7 @@ page {
     min-width: 0;
 }
 .daily-row-label {
-    font-size: 40rpx;
+    font-size: 38rpx;
     font-weight: 900;
     color: #1a1a1a;
     letter-spacing: 3rpx;
@@ -639,34 +703,37 @@ page {
 .daily-row-tools {
     display: flex;
     align-items: center;
-    gap: 12rpx;
+    gap: 10rpx;
     flex-shrink: 0;
 }
 .daily-row-icon {
     position: relative;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 4rpx;
-    width: 104rpx;
-    height: 96rpx;
+    gap: 6rpx;
+    min-width: 112rpx;
+    height: 84rpx;
+    padding: 0 14rpx;
     border: 2rpx solid #1a1a1a;
-    background: #f9f8f6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.16);
+    box-sizing: border-box;
 }
 .daily-row-icon:active {
-    transform: translate(1rpx, 1rpx);
-    box-shadow: 1rpx 1rpx 0 #1a1a1a;
+    transform: translateY(2rpx);
+    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
 }
 .daily-row-icon-char {
-    font-size: 26rpx;
+    font-size: 24rpx;
     line-height: 1;
 }
 .daily-row-icon-label {
-    font-size: 16rpx;
-    font-weight: 500;
-    color: #666;
+    font-size: 18rpx;
+    font-weight: 700;
+    color: #4e4a45;
     line-height: 1;
     letter-spacing: 1rpx;
 }
@@ -675,19 +742,6 @@ page {
     font-weight: 900;
     color: #cc4b37;
     line-height: 1;
-}
-/* 未答引导小手 */
-.daily-hand {
-    font-size: 36rpx;
-    line-height: 1;
-    flex-shrink: 0;
-    margin-left: 4rpx;
-    animation: handBounce 1.1s ease-in-out infinite;
-}
-@keyframes handBounce {
-    0%, 100% { transform: translateY(0); }
-    35% { transform: translateY(-12rpx); }
-    65% { transform: translateY(2rpx); }
 }
 /* 未答红点 */
 .daily-reddot {
