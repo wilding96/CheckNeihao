@@ -59,6 +59,18 @@ test("云函数将图片转换为临时访问地址", () => {
     assert.match(handlers, /withTemporaryImageUrls/);
 });
 
+test("云函数声明文字和图片安全检测权限", () => {
+    const config = JSON.parse(
+        read("cloudfunctions/spendApi/config.json"),
+    );
+    assert.ok(
+        config.permissions.openapi.includes("security.msgSecCheck"),
+    );
+    assert.ok(
+        config.permissions.openapi.includes("security.imgSecCheck"),
+    );
+});
+
 test("图片预览关闭后详情页不会因 onShow 自动刷新", () => {
     const privateDetail = read("src/pages/spend-detail/index.vue");
     assert.doesNotMatch(privateDetail, /onShow\s*\(/);

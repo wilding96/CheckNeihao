@@ -1,35 +1,41 @@
 <template>
     <view class="form-page">
-        <view class="page-head">
-            <view>
-                <text class="page-kicker">NEW ENTRY</text>
-                <text class="page-title">写下一件事</text>
+        <view class="question-card">
+            <view class="question-head">
+                <text class="question-label">现在需要决定</text>
+                <text class="question-count">{{ count(productName) }}/40</text>
             </view>
-            <text class="page-mark">01</text>
+            <input
+                v-model="productName"
+                class="question-input"
+                maxlength="40"
+                aria-label="现在需要决定什么"
+                placeholder="一句话说清你在纠结什么"
+                placeholder-style="color: #a49a90"
+            />
+        </view>
+
+        <view class="road-stage" aria-hidden="true">
+            <view class="road-line"></view>
+            <view class="direction-card direction-yes">
+                <text class="direction-arrow">←</text>
+                <text class="direction-title">去试试</text>
+                <text class="direction-note">朋友投「可以」</text>
+            </view>
+            <view class="road-hub">?</view>
+            <view class="direction-card direction-no">
+                <text class="direction-arrow">→</text>
+                <text class="direction-title">先缓缓</text>
+                <text class="direction-note">朋友投「再想想」</text>
+            </view>
         </view>
 
         <view class="form-card">
-            <view class="field field-title">
-                <view class="field-head">
-                    <view class="field-name">
-                        <text class="field-index">01</text>
-                        <text class="field-label">事项</text>
-                    </view>
-                    <text class="field-count">{{ count(productName) }}/40</text>
-                </view>
-                <input
-                    v-model="productName"
-                    class="field-input title-input"
-                    maxlength="40"
-                    aria-label="事项"
-                />
-            </view>
-
             <view class="field field-reason">
                 <view class="field-head">
                     <view class="field-name">
-                        <text class="field-index">02</text>
-                        <text class="field-label">为什么拿不准</text>
+                        <text class="field-index">01</text>
+                        <text class="field-label">为什么停在路口</text>
                     </view>
                     <text class="field-count">{{ count(reason) }}/120</text>
                 </view>
@@ -38,7 +44,8 @@
                     class="field-textarea reason-textarea"
                     maxlength="120"
                     auto-height
-                    aria-label="为什么拿不准"
+                    aria-label="为什么停在路口"
+                    placeholder="说说顾虑、代价或你现在的倾向"
                 />
             </view>
 
@@ -52,8 +59,8 @@
             <view v-if="showExtras">
                 <view class="field">
                     <view class="field-head">
-                        <text class="field-label">预计花费</text>
-                        <text class="field-unit">可选</text>
+                        <text class="field-label">相关金额</text>
+                        <text class="field-unit">仅记录 · 不发生支付</text>
                     </view>
                     <view class="price-row">
                         <text class="price-symbol">¥</text>
@@ -121,97 +128,113 @@
             </view>
         </view>
 
-        <view class="settings">
-            <view class="settings-head" @click="showSettings = !showSettings">
-                <text class="settings-title">发布设置</text>
-                <view class="settings-current">
-                    <text>{{ settingsSummary }}</text>
-                    <text class="settings-toggle">
-                        {{ showSettings ? "−" : "+" }}
-                    </text>
+        <view class="route-settings">
+            <view class="setting-block">
+                <view class="setting-heading">
+                    <text class="setting-title">选择卡给谁看</text>
+                    <text class="setting-hint">默认仅分享链接</text>
+                </view>
+                <view class="route-options">
+                    <view
+                        class="route-option"
+                        :class="{ active: visibility === 'private' }"
+                        @click="selectVisibility('private')"
+                    >
+                        <text class="route-option-mark">链</text>
+                        <text class="route-option-name">仅分享链接</text>
+                    </view>
+                    <view
+                        class="route-option"
+                        :class="{ active: visibility === 'public' }"
+                        @click="selectVisibility('public')"
+                    >
+                        <text class="route-option-mark">公</text>
+                        <text class="route-option-name">公开广场</text>
+                    </view>
                 </view>
             </view>
 
-            <view v-if="showSettings" class="settings-body">
-                <view class="setting-row">
-                    <text class="setting-label">给谁看</text>
-                    <view class="segment">
+            <view v-if="visibility === 'public'" class="topic-block">
+                <text class="setting-title">选一个分类</text>
+                <scroll-view class="topic-scroll" scroll-x>
+                    <view class="topic-row">
                         <view
-                            class="segment-item"
-                            :class="{ active: visibility === 'public' }"
-                            @click="visibility = 'public'"
+                            v-for="category in PUBLIC_CATEGORY_OPTIONS"
+                            :key="category.value"
+                            class="topic-chip"
+                            :class="{ active: publicCategory === category.value }"
+                            @click="publicCategory = category.value"
                         >
-                            大家怎么选
-                        </view>
-                        <view
-                            class="segment-item"
-                            :class="{ active: visibility === 'private' }"
-                            @click="visibility = 'private'"
-                        >
-                            仅朋友
+                            {{ category.label }}
                         </view>
                     </view>
-                </view>
+                </scroll-view>
+            </view>
 
-                <view v-if="visibility === 'public'" class="setting-row">
-                    <text class="setting-label">话题</text>
-                    <scroll-view class="topic-scroll" scroll-x>
-                        <view class="topic-row">
-                            <view
-                                v-for="category in PUBLIC_CATEGORY_OPTIONS"
-                                :key="category.value"
-                                class="topic-chip"
-                                :class="{ active: publicCategory === category.value }"
-                                @click="publicCategory = category.value"
-                            >
-                                {{ category.label }}
-                            </view>
-                        </view>
-                    </scroll-view>
+            <view class="setting-block">
+                <view class="setting-heading">
+                    <text class="setting-title">什么时候看多数</text>
+                    <text class="setting-hint">
+                        {{ minVotes === 0 ? "到期结算" : "达到票数后结算" }}
+                    </text>
                 </view>
-
-                <view class="setting-row">
-                    <text class="setting-label">人数</text>
-                    <view class="segment">
-                        <view
-                            v-for="target in VOTE_TARGET_OPTIONS"
-                            :key="target.value"
-                            class="segment-item"
-                            :class="{ active: minVotes === target.value }"
-                            @click="minVotes = target.value"
-                        >
-                            {{ target.label }}
-                        </view>
+                <view class="route-votes">
+                    <view
+                        v-for="target in VOTE_TARGET_OPTIONS"
+                        :key="target.value"
+                        class="route-vote"
+                        :class="{ active: minVotes === target.value }"
+                        @click="minVotes = target.value"
+                    >
+                        {{ target.label }}
                     </view>
                 </view>
-
-                <text v-if="visibility === 'public'" class="safety-note">
-                    内容会进行安全检查，请勿填写个人信息。
-                </text>
             </view>
         </view>
 
+        <view v-if="visibility === 'public'" class="public-rules">
+            <text class="rules-title">公开规则</text>
+            <text class="rule-line">内容匿名展示，不展示微信昵称、头像或身份。</text>
+            <text class="rule-line">文字和图片都会进行安全检查，请勿填写个人信息。</text>
+            <text class="rule-line">公开图片可能被保存或转发，结果仅供娱乐参考。</text>
+            <checkbox-group @change="onAgreementChange">
+                <label class="agreement-row">
+                    <checkbox
+                        value="accepted"
+                        :checked="agreementAccepted"
+                        color="#cc4b37"
+                    />
+                    <text class="agreement-text">我已阅读并同意以上公开规则</text>
+                </label>
+            </checkbox-group>
+        </view>
+
         <view
-            class="submit-button"
+            class="route-submit"
             :class="{ 'submit-button-disabled': submitting }"
             @click="submit"
         >
-            <text>
-                {{
-                    submitting
-                        ? uploadLabel || "提交中"
-                        : visibility === "public"
-                          ? "发布"
-                          : "放进观察舱"
-                }}
-            </text>
+            <view class="route-submit-copy">
+                <text class="route-submit-title">
+                    {{
+                        submitting
+                            ? uploadLabel || "提交中"
+                            : visibility === "public"
+                              ? "匿名发布选择卡"
+                              : "生成分享链接"
+                    }}
+                </text>
+                <text class="route-submit-note">
+                    {{ visibility === "public" ? "进入广场让陌生人参与" : "只发给朋友参与" }}
+                </text>
+            </view>
             <text class="submit-arrow">→</text>
         </view>
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { ref } from "vue";
 import { onShareAppMessage } from "@dcloudio/uni-app";
 import {
     createSpendRequest,
@@ -238,12 +261,12 @@ const price = ref("");
 const reason = ref("");
 const alternative = ref("");
 const submitting = ref(false);
-const visibility = ref<SpendVisibility>("public");
+const visibility = ref<SpendVisibility>("private");
+const agreementAccepted = ref(false);
 const publicCategory = ref<SpendPublicCategory>("other");
 const minVotes = ref(3);
 const images = ref<PickedImage[]>([]);
 const showExtras = ref(false);
-const showSettings = ref(false);
 const uploadLabel = ref("");
 const clientRequestId = makeClientRequestId();
 
@@ -253,23 +276,24 @@ const VOTE_TARGET_OPTIONS = [
     { value: 0, label: "不限", copy: "到期看多数" },
 ] as const;
 
-const settingsSummary = computed(() => {
-    const target =
-        minVotes.value === 0 ? "不限人数" : `${minVotes.value} 票`;
-    if (visibility.value === "private") return `仅朋友 · ${target}`;
-    const category =
-        PUBLIC_CATEGORY_OPTIONS.find(
-            (option) => option.value === publicCategory.value,
-        )?.label || "其他";
-    return `大家怎么选 · ${category} · ${target}`;
-});
-
 function count(value: string) {
     return Array.from(value.trim()).length;
 }
 
 function toast(message: string) {
     uni.showToast({ title: message, icon: "none" });
+}
+
+function selectVisibility(next: SpendVisibility) {
+    visibility.value = next;
+    if (next === "private") agreementAccepted.value = false;
+}
+
+function onAgreementChange(event: any) {
+    const values = Array.isArray(event?.detail?.value)
+        ? event.detail.value
+        : [];
+    agreementAccepted.value = values.includes("accepted");
 }
 
 function chooseImages() {
@@ -331,6 +355,9 @@ function validate(): string {
     }
     if (reasonLength < 5 || reasonLength > 120) return "理由需为 5～120 个字符";
     if (count(alternative.value) > 80) return "替代方案不能超过 80 个字符";
+    if (visibility.value === "public" && !agreementAccepted.value) {
+        return "请先阅读并同意公开规则";
+    }
     return "";
 }
 
@@ -375,6 +402,10 @@ async function submit() {
             publicCategory:
                 visibility.value === "public"
                     ? selectedPublicCategory
+                    : undefined,
+            agreementAccepted:
+                visibility.value === "public"
+                    ? agreementAccepted.value
                     : undefined,
             minVotes: minVotes.value,
             images: uploadedFileIds,
@@ -465,6 +496,137 @@ page {
     font-size: 44rpx;
     font-weight: 900;
     line-height: 1;
+}
+
+.page-intro {
+    display: block;
+    margin: -2rpx 4rpx 18rpx;
+    color: #746e68;
+    font-size: 20rpx;
+    line-height: 1.55;
+}
+
+.question-card {
+    padding: 24rpx;
+    border: 1rpx solid #e5dbcf;
+    border-radius: 24rpx;
+    background: #fffdf9;
+    color: #2c2722;
+    box-shadow: 0 10rpx 28rpx rgba(92, 72, 54, 0.08);
+}
+
+.question-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+}
+
+.question-label {
+    color: #81766c;
+    font-size: 19rpx;
+    font-weight: 500;
+    letter-spacing: 2rpx;
+}
+
+.question-count {
+    color: #aaa096;
+    font-size: 17rpx;
+}
+
+.question-input {
+    width: 100%;
+    height: 70rpx;
+    margin-top: 16rpx;
+    padding: 0 0 10rpx;
+    border-bottom: 1rpx solid #ded5ca;
+    box-sizing: border-box;
+    color: #2c2722;
+    font-size: 32rpx;
+    font-weight: 500;
+}
+
+.road-stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 64rpx minmax(0, 1fr);
+    gap: 8rpx;
+    align-items: center;
+    margin: 16rpx 0 20rpx;
+    padding: 16rpx 0;
+}
+
+.road-line {
+    position: absolute;
+    top: 50%;
+    right: 8rpx;
+    left: 8rpx;
+    height: 4rpx;
+    background: repeating-linear-gradient(
+        90deg,
+        #b9b0a6 0 18rpx,
+        transparent 18rpx 30rpx
+    );
+    transform: translateY(-50%);
+}
+
+.direction-card {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4rpx;
+    min-height: 126rpx;
+    padding: 14rpx 10rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 20rpx;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.direction-yes {
+    background: #eef3ef;
+    transform: rotate(-1.5deg);
+}
+
+.direction-no {
+    background: #fff0e8;
+    transform: rotate(1.5deg);
+}
+
+.direction-arrow {
+    color: #cc4b37;
+    font-size: 28rpx;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.direction-title {
+    font-size: 25rpx;
+    font-weight: 900;
+}
+
+.direction-note {
+    color: #777067;
+    font-size: 16rpx;
+    line-height: 1.35;
+}
+
+.road-hub {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 50%;
+    background: #f4f0e8;
+    color: #cc4b37;
+    font-size: 34rpx;
+    font-weight: 900;
 }
 
 .form-card {
@@ -570,7 +732,9 @@ page {
 .field-input,
 .field-textarea {
     width: 100%;
+    max-width: 100%;
     margin-top: 13rpx;
+    box-sizing: border-box;
     color: #1a1a1a;
     font-size: 29rpx;
 }
@@ -691,6 +855,189 @@ page {
     color: #817a72;
     font-size: 17rpx;
     line-height: 1.5;
+}
+
+.route-settings {
+    margin-top: 20rpx;
+    overflow: hidden;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 20rpx;
+    background: #fff;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+
+.setting-block {
+    padding: 20rpx 22rpx;
+    border-bottom: 1rpx solid #e6e1da;
+}
+
+.setting-block:last-child {
+    border-bottom: 0;
+}
+
+.setting-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14rpx;
+    margin-bottom: 12rpx;
+}
+
+.setting-title {
+    font-size: 21rpx;
+    font-weight: 900;
+}
+
+.setting-hint {
+    color: #8b847b;
+    font-size: 16rpx;
+}
+
+.route-options {
+    display: flex;
+    gap: 10rpx;
+}
+
+.route-option {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8rpx;
+    min-height: 66rpx;
+    padding: 8rpx;
+    border: 2rpx solid #d8d0c4;
+    border-radius: 999rpx;
+    background: #f9f8f6;
+    color: #746e68;
+    box-sizing: border-box;
+}
+
+.route-option.active {
+    border-color: #1a1a1a;
+    background: #1a1a1a;
+    color: #fffaf3;
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+
+.route-option-mark {
+    font-size: 16rpx;
+    font-weight: 900;
+}
+
+.route-option-name {
+    font-size: 18rpx;
+    font-weight: 800;
+}
+
+.topic-block {
+    padding: 18rpx 22rpx 20rpx;
+    border-bottom: 1rpx solid #e6e1da;
+}
+
+.topic-block .topic-scroll {
+    margin-top: 10rpx;
+}
+
+.route-votes {
+    display: flex;
+    gap: 10rpx;
+}
+
+.route-vote {
+    flex: 1;
+    padding: 11rpx 8rpx;
+    border: 2rpx solid #d8d0c4;
+    border-radius: 999rpx;
+    background: #f9f8f6;
+    color: #746e68;
+    font-size: 18rpx;
+    font-weight: 800;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.route-vote.active {
+    border-color: #1a1a1a;
+    background: #1a1a1a;
+    color: #fffaf3;
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+
+.public-rules {
+    margin-top: 18rpx;
+    padding: 20rpx 22rpx;
+    border-left: 6rpx solid #cc4b37;
+    background: #fff4ef;
+}
+
+.rules-title {
+    display: block;
+    margin-bottom: 8rpx;
+    color: #a33325;
+    font-size: 20rpx;
+    font-weight: 900;
+}
+
+.rule-line {
+    display: block;
+    color: #6f685f;
+    font-size: 17rpx;
+    line-height: 1.65;
+}
+
+.agreement-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8rpx;
+    margin-top: 16rpx;
+    padding-top: 14rpx;
+    border-top: 1rpx solid #e6d6cf;
+    color: #433d37;
+    font-size: 18rpx;
+    line-height: 1.5;
+}
+
+.agreement-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.route-submit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20rpx;
+    margin-top: 20rpx;
+    padding: 24rpx 28rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 24rpx;
+    background: #1a1a1a;
+    color: #fffaf3;
+    box-shadow: 5rpx 5rpx 0 #cc4b37;
+    box-sizing: border-box;
+}
+
+.route-submit:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+
+.route-submit-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4rpx;
+}
+
+.route-submit-title {
+    font-size: 25rpx;
+    font-weight: 900;
+    letter-spacing: 1rpx;
+}
+
+.route-submit-note {
+    color: #aaa19a;
+    font-size: 17rpx;
 }
 
 .fold-row,

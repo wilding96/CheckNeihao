@@ -21,12 +21,46 @@ test("分享版不提供听劝大厅入口", () => {
     assert.doesNotMatch(read("src/pages/spend-create/index.vue"), /听劝大厅/);
 });
 
-test("创建页支持公开发布和朋友分享", () => {
+test("听人劝页直接渲染广场，避免子组件缓存导致空白", () => {
+    const source = read("src/pages/spend/index.vue");
+    assert.match(source, /const activeTab = ref<"square" \| "mine">\("square"\)/);
+    assert.match(source, /listPublicSpendRequests/);
+    assert.match(source, /class="public-list"/);
+    assert.match(source, /openPublicDetail/);
+    assert.doesNotMatch(source, /SpendSquare/);
+});
+
+test("发起页使用十字路口交互并默认仅分享链接", () => {
     const source = read("src/pages/spend-create/index.vue");
-    assert.match(source, /const visibility = ref<SpendVisibility>\("public"\)/);
-    assert.match(source, /visibility = 'public'/);
-    assert.match(source, /visibility = 'private'/);
+    assert.match(source, /direction-yes/);
+    assert.match(source, /direction-no/);
+    assert.match(source, /const visibility = ref<SpendVisibility>\("private"\)/);
+    assert.match(source, /selectVisibility\('public'\)/);
+    assert.match(source, /selectVisibility\('private'\)/);
+    assert.match(source, /agreementAccepted/);
+    assert.match(source, /我已阅读并同意.*公开规则/);
+    assert.doesNotMatch(source, /A \/ B DECISION|站上十字路口|把纠结写成一句话/);
     assert.doesNotMatch(source, /听劝大厅/);
+    assert.match(
+        source,
+        /\.field-input,\s*\.field-textarea\s*\{[^}]*width:\s*100%;[^}]*max-width:\s*100%;[^}]*box-sizing:\s*border-box;/s,
+    );
+    assert.match(
+        source,
+        /\.question-card\s*\{[^}]*background:\s*#fffdf9;[^}]*color:\s*#2c2722;/s,
+    );
+    assert.match(
+        source,
+        /\.question-input\s*\{[^}]*color:\s*#2c2722;[^}]*font-weight:\s*500;/s,
+    );
+});
+
+test("公开详情不展示未填写的预算和备选方案", () => {
+    const source = read("src/pages/spend-public/index.vue");
+    assert.match(source, /v-if="request\.priceCents > 0"/);
+    assert.match(source, /v-if="request\.alternative"/);
+    assert.doesNotMatch(source, /未填写预算|未补充另一个选项|没有写替代方案/);
+    assert.doesNotMatch(source, /font-weight:\s*(900|950)/);
 });
 
 test("用户文案不再限定下单或购买行为", () => {
