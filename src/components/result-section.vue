@@ -14,6 +14,15 @@
 
     <!-- 分数中央大区（始终显示） -->
     <view class="rs-score-zone" :class="scoreMoodClass">
+        <view class="rs-score-pet" aria-hidden="true">
+            <text class="rs-score-pet-label">观察员</text>
+            <PetMascot
+                :visual="petTeam.lead.visual"
+                variant="badge"
+                :size="58"
+                :action="resultPetAction"
+            />
+        </view>
         <text class="rs-score-num" :class="{ 'is-settled': scoreSettled }">{{ displayScore }}</text>
         <text v-if="scoreUnit" class="rs-score-unit">{{ scoreUnit }}</text>
         <text class="rs-score-label">{{ scoreLabel }}</text>
@@ -121,6 +130,9 @@ import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnalytics } from "@/composables/use-analytics";
 import ReleasePoster from "@/components/release-poster.vue";
 import ReleaseMachine from "@/components/release-machine.vue";
+import PetMascot from "@/components/pet-mascot.vue";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import type { PetAction } from "@/data/desktop-pets";
 
 const props = withDefaults(defineProps<{
     headerLabel: string;
@@ -162,6 +174,12 @@ const { has: hasUnlock } = useUnlocks();
 const { combo, randomize } = useRelease();
 const { trackRelease } = useAnalytics();
 const isCatSpecialUnlocked = computed(() => hasUnlock("cat-special"));
+const petTeam = getDailyPetTeam();
+const resultPetAction = computed<PetAction>(() => {
+    if (props.scoreMoodClass === "score-fever") return "sleep";
+    if (props.scoreMoodClass === "score-neon") return "heart";
+    return "happy";
+});
 
 // ═══ 闪电 ═══
 interface BoltSeg {
@@ -402,6 +420,29 @@ onBeforeUnmount(() => {
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
     position: relative;
     overflow: hidden;
+}
+
+.rs-score-pet {
+    position: absolute;
+    top: 16rpx;
+    right: 16rpx;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3rpx;
+}
+
+.rs-score-pet-label {
+    color: rgba(26, 26, 26, 0.55);
+    font-size: 14rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+}
+
+.rs-score-zone.score-neon .rs-score-pet-label,
+.rs-score-zone.score-fever .rs-score-pet-label {
+    color: rgba(255, 255, 255, 0.62);
 }
 
 .rs-score-zone.score-faded {

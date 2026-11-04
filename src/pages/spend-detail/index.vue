@@ -37,8 +37,17 @@
             />
 
             <view class="verdict-strip" :class="statusClass">
-                <text class="verdict-main">{{ verdictTitle }}</text>
-                <text class="verdict-sub">{{ verdictSub }}</text>
+                <PetMascot
+                    :visual="petTeam.lead.visual"
+                    variant="badge"
+                    :size="54"
+                    :action="spendPetAction"
+                    class="verdict-pet"
+                />
+                <view class="verdict-copy">
+                    <text class="verdict-main">{{ verdictTitle }}</text>
+                    <text class="verdict-sub">{{ verdictSub }}</text>
+                </view>
             </view>
 
             <view class="vote-board">
@@ -208,6 +217,9 @@ import {
     remainingLabel,
 } from "@/utils/spend-format";
 import SpendImageGallery from "@/components/spend-image-gallery.vue";
+import PetMascot from "@/components/pet-mascot.vue";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import type { PetAction } from "@/data/desktop-pets";
 import { requestSpendResultReminder } from "@/utils/subscribe-message";
 
 // 私密观察详情不开放朋友圈分享，避免邀请 token 进入公开传播链路。
@@ -220,6 +232,7 @@ const error = ref("");
 const reasonTag = ref<SpendReasonTag | "">("");
 const voting = ref(false);
 const now = ref(Date.now());
+const petTeam = getDailyPetTeam();
 let timer: ReturnType<typeof setInterval> | undefined;
 let shareTokenPromise: Promise<string> | null = null;
 
@@ -284,6 +297,15 @@ const verdictSub = computed(() => {
         )} 票，听听大家怎么说`;
     }
     return `最终票数：${request.value.yesCount} 说可以 / ${request.value.noCount} 说再想想`;
+});
+
+const spendPetAction = computed<PetAction>(() => {
+    const status = request.value?.status;
+    if (status === "approved") return "happy";
+    if (status === "rejected") return "shy";
+    if (status === "revoked") return "sleep";
+    if (status === "pending") return "wave";
+    return "idle";
 });
 
 function shareTokenCacheKey(requestId: string) {
@@ -733,12 +755,24 @@ page {
 
 .verdict-strip {
     display: flex;
-    flex-direction: column;
-    gap: 6rpx;
+    align-items: center;
+    gap: 16rpx;
     padding: 24rpx 28rpx;
     border: 2rpx solid #1a1a1a;
     background: #fff;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+
+.verdict-copy {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6rpx;
+    min-width: 0;
+}
+
+.verdict-pet {
+    flex-shrink: 0;
 }
 
 .verdict-main {

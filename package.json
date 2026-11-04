@@ -15,7 +15,7 @@
     "test:public-ui": "node --test tests/public-ui.test.mjs",
     "test:images": "node --test tests/image-feature.test.mjs",
     "test:subscriptions": "node --test tests/result-subscription.test.mjs",
-    "test:cats": "node --test tests/desktop-pets.test.mjs tests/cat-generator.test.mjs"
+    "test:cats": "node --test tests/desktop-pets.test.mjs tests/cat-generator.test.mjs tests/pet-companion-ui.test.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4080420251103001",

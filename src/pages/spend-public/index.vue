@@ -55,6 +55,13 @@
 
             <view class="result-card" :class="statusClass">
                 <view class="result-head">
+                    <PetMascot
+                        :visual="petTeam.lead.visual"
+                        variant="badge"
+                        :size="50"
+                        :action="spendPetAction"
+                        class="result-pet"
+                    />
                     <view class="result-copy">
                         <text class="result-title">{{ verdictTitle }}</text>
                         <text class="result-sub">{{ verdictSub }}</text>
@@ -198,6 +205,9 @@ import {
 } from "@/utils/spend-format";
 import SpendImageGallery from "@/components/spend-image-gallery.vue";
 import SpendResultReminder from "@/components/spend-result-reminder.vue";
+import PetMascot from "@/components/pet-mascot.vue";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import type { PetAction } from "@/data/desktop-pets";
 
 const REPORT_OPTIONS: Array<{
     label: string;
@@ -217,6 +227,7 @@ const reasonTag = ref<SpendReasonTag | "">("");
 const voting = ref(false);
 const now = ref(Date.now());
 const showTags = ref(false);
+const petTeam = getDailyPetTeam();
 let timer: ReturnType<typeof setInterval> | undefined;
 
 const statusClass = computed(() =>
@@ -277,6 +288,15 @@ const verdictSub = computed(() => {
         )} 票形成结论`;
     }
     return "这项选择已经结束";
+});
+
+const spendPetAction = computed<PetAction>(() => {
+    const status = request.value?.status;
+    if (status === "approved") return "happy";
+    if (status === "rejected") return "shy";
+    if (status === "revoked") return "sleep";
+    if (status === "pending") return "wave";
+    return "idle";
 });
 
 async function load() {
@@ -611,6 +631,10 @@ page {
     justify-content: space-between;
     align-items: flex-start;
     gap: 24rpx;
+}
+
+.result-pet {
+    flex-shrink: 0;
 }
 
 .result-copy {

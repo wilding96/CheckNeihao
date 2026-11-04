@@ -72,7 +72,13 @@
                 <text class="retry-link" @click="loadPublic">重新加载</text>
             </view>
             <view v-else-if="publicRequests.length === 0" class="empty-card">
-                <text class="empty-mark">?</text>
+                <PetMascot
+                    :visual="petTeam.lead.visual"
+                    variant="companion"
+                    :size="92"
+                    action="sleep"
+                    class="empty-pet"
+                />
                 <text class="empty-title">广场还没有内容</text>
                 <text class="empty-copy">发起第一张选择卡，让大家一起看看。</text>
             </view>
@@ -125,7 +131,13 @@
             </view>
 
             <view v-else-if="requests.length === 0" class="empty-card">
-                <text class="empty-mark">?</text>
+                <PetMascot
+                    :visual="petTeam.lead.visual"
+                    variant="companion"
+                    :size="92"
+                    action="sleep"
+                    class="empty-pet"
+                />
                 <text class="empty-title">观察舱还空着</text>
                 <text class="empty-copy">下次拿不准要不要做，先把这件事放进来。</text>
             </view>
@@ -195,6 +207,8 @@ import {
     STATUS_LABELS,
     remainingLabel,
 } from "@/utils/spend-format";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import PetMascot from "@/components/pet-mascot.vue";
 
 const requests = ref<SpendRequestView[]>([]);
 const publicRequests = ref<SpendRequestView[]>([]);
@@ -204,6 +218,7 @@ const publicLoading = ref(false);
 const publicError = ref("");
 const selectedPublicCategory = ref<SpendPublicCategory | "">("");
 const activeTab = ref<"square" | "mine">("square");
+const petTeam = getDailyPetTeam();
 
 async function load() {
     loading.value = true;
@@ -614,20 +629,16 @@ page {
     font-weight: 800;
 }
 
-.empty-mark {
-    display: block;
-    color: #cc4b37;
-    font-size: 72rpx;
-    font-weight: 900;
-    line-height: 1;
-}
-
 .empty-title {
     display: block;
     margin-top: 18rpx;
     color: #1a1a1a;
     font-size: 28rpx;
     font-weight: 900;
+}
+
+.empty-pet {
+    margin: 0 auto 16rpx;
 }
 
 .empty-copy {

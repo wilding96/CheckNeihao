@@ -59,11 +59,26 @@
                 <text class="ac-fb-text">{{ systemFeedback }}</text>
             </view>
         </view>
+
+        <!-- 今日陪答员：只随答题状态反馈，不增加额外操作 -->
+        <view class="ac-companion" aria-hidden="true">
+            <text class="ac-companion-tip">{{ companionTip }}</text>
+            <PetMascot
+                :visual="petTeam.lead.visual"
+                variant="companion"
+                :size="68"
+                :action="companionAction"
+            />
+        </view>
     </view>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import type { Particle } from "@/composables/use-answer-interaction";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import type { PetAction } from "@/data/desktop-pets";
+import PetMascot from "@/components/pet-mascot.vue";
 
 interface AnswerOption {
     letter: string;
@@ -72,7 +87,7 @@ interface AnswerOption {
     feedback: string;
 }
 
-defineProps<{
+const props = defineProps<{
     question: { title: string; options: AnswerOption[] };
     selectedOptionIndex: number | null;
     clickAttempt: number;
@@ -85,6 +100,25 @@ defineProps<{
 defineEmits<{
     (e: "option-click", idx: number, opt: AnswerOption): void;
 }>();
+
+const petTeam = getDailyPetTeam();
+
+const companionAction = computed<PetAction>(() => {
+    if (props.clickAttempt === 1 && props.currentTrick > 0) return "shy";
+    if (props.selectedOptionIndex === 0) return "sleep";
+    if (props.selectedOptionIndex !== null) return "happy";
+    return "idle";
+});
+
+const companionTip = computed(() => {
+    if (props.clickAttempt === 1 && props.currentTrick > 0) {
+        return "它替你愣了一下";
+    }
+    if (props.selectedOptionIndex === 0) return "先坐一会儿";
+    if (props.selectedOptionIndex === 3) return "跳过也算答案";
+    if (props.selectedOptionIndex !== null) return "这题记下了";
+    return "今日陪答员";
+});
 </script>
 
 <style scoped>
@@ -426,6 +460,25 @@ defineEmits<{
     color: #d4d4d4;
     line-height: 1.8;
     letter-spacing: 0.5rpx;
+}
+
+.ac-companion {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 10rpx;
+    margin-top: 22rpx;
+}
+
+.ac-companion-tip {
+    margin-bottom: 12rpx;
+    padding: 6rpx 12rpx;
+    border: 1rpx solid rgba(26, 26, 26, 0.16);
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.62);
+    color: #746e68;
+    font-size: 17rpx;
+    letter-spacing: 1rpx;
 }
 
 /* 题目末尾"再点一次"提示（内嵌题目文字流，随句子同行渲染） */

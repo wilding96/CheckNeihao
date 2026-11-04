@@ -64,7 +64,15 @@
                         <text class="hero-line1">{{ heroLine1 }}</text>
                         <text class="hero-line2">{{ heroLine2 }}</text>
                     </view>
-                    <text class="hero-line-bigq">?</text>
+                    <view class="hero-illustration" aria-hidden="true">
+                        <text class="hero-line-bigq">?</text>
+                        <PetMascot
+                            :visual="petTeam.lead.visual"
+                            variant="hero"
+                            action="wave"
+                            class="hero-pet"
+                        />
+                    </view>
                 </view>
             </view>
 
@@ -90,13 +98,18 @@
                 </view>
                 <view class="daily-row-inner">
                     <view class="daily-row-animals" aria-hidden="true">
-                        <image
-                            v-for="pet in dailyPetFaces"
+                        <view
+                            v-for="pet in petTeam.pets"
                             :key="pet.key"
-                            :src="pet.src"
-                            mode="aspectFit"
                             class="daily-row-animal"
-                        />
+                        >
+                            <PetMascot
+                                :visual="pet.visual"
+                                variant="badge"
+                                :size="56"
+                                :animated="false"
+                            />
+                        </view>
                     </view>
                     <view class="daily-row-left">
                         <text class="daily-row-label">每日一题</text>
@@ -185,14 +198,10 @@ import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
-import {
-    buildDesktopPetSvg,
-    randomPetVisual,
-    type PetSpecies,
-} from "@/data/desktop-pets";
-import { svgToDataUrl } from "@/composables/use-cat-generator";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import RewardModal from "@/components/reward-modal.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
+import PetMascot from "@/components/pet-mascot.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
 const { allMilestones, has: hasUnlock } = useUnlocks();
@@ -229,21 +238,7 @@ const heroPhrases: { l1: string; l2: string }[] = [
 const heroLine1 = ref("今天又在");
 const heroLine2 = ref("烦什么");
 
-const DAILY_PET_SPECIES: PetSpecies[] = ["cat", "pig", "bear"];
-
-function createDailyPetFaces() {
-    return DAILY_PET_SPECIES.map((species) => {
-        const visual = randomPetVisual(species);
-        return {
-            ...visual,
-            key: species,
-            src: svgToDataUrl(buildDesktopPetSvg(visual)),
-        };
-    });
-}
-
-// 每次进入首页，三个宠物分别随机毛色、眼睛和嘴型
-const dailyPetFaces = ref(createDailyPetFaces());
+const petTeam = getDailyPetTeam();
 
 // ===== 报头（内耗日报）=====
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -449,7 +444,6 @@ onShow(() => {
     streak.value = getStreak();
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
-    dailyPetFaces.value = createDailyPetFaces();
 });
 
 const goDaily = () => {
@@ -540,12 +534,13 @@ page {
 }
 .hero-duo {
     display: flex;
-    align-items: stretch;
+    align-items: center;
 }
 .hero-duo-lines {
     display: flex;
     flex-direction: column;
     flex: 1;
+    min-width: 0;
 }
 .hero-line1 {
     font-size: 52rpx;
@@ -559,12 +554,27 @@ page {
     color: #ccc;
     line-height: 1.2;
 }
+.hero-illustration {
+    position: relative;
+    width: 178rpx;
+    height: 158rpx;
+    flex-shrink: 0;
+}
 .hero-line-bigq {
+    position: absolute;
+    top: -12rpx;
+    right: 4rpx;
     font-size: 96rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: rgba(26, 26, 26, 0.16);
     line-height: 0.95;
     flex-shrink: 0;
+}
+.hero-pet {
+    position: absolute;
+    right: 0;
+    bottom: -10rpx;
+    z-index: 1;
 }
 
 /* ★ 好友挑战卡片 */
@@ -663,8 +673,6 @@ page {
     flex-shrink: 0;
     overflow: hidden;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.78);
-    box-shadow: 0 0 0 2rpx rgba(26, 26, 26, 0.08);
 }
 .daily-row-animal:nth-child(1) {
     z-index: 3;
