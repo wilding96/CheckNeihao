@@ -17,11 +17,7 @@
 const SUBSCRIBE_TEMPLATES = {
     /** 微信「签到提醒」模板 ID（编号 513） */
     dailyReminder: "nYTN9ulBnKmUxEjBgJNHYfEqtgAWUJyhcrKRgvQ3JAY",
-    /** 临时「活动参与结果通知」模板，用于验证订阅授权弹窗 */
-    spendResult: "pXoKRLcVaWHDOE9PJnQ1-K-l6rhw0Dog3oiqVMSu3fU",
 } as const;
-
-export const SPEND_RESULT_TEMPLATE_ID = SUBSCRIBE_TEMPLATES.spendResult;
 
 /** 订阅结果状态 */
 export type SubscribeResult =
@@ -41,10 +37,6 @@ export function isSubscribeEnabled(): boolean {
  */
 export function requestDailyReminder(): Promise<SubscribeResult> {
     return requestTemplateSubscription(SUBSCRIBE_TEMPLATES.dailyReminder);
-}
-
-export function requestSpendResultReminder(): Promise<SubscribeResult> {
-    return requestTemplateSubscription(SPEND_RESULT_TEMPLATE_ID);
 }
 
 function requestTemplateSubscription(

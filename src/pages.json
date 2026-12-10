@@ -7,28 +7,19 @@
       }
     },
     {
-      "path": "pages/spend/index",
+      "path": "pages/mood-card/index",
       "style": {
-        "navigationBarTitleText": "冲动观察舱",
-        "enablePullDownRefresh": true
+        "navigationBarTitleText": "心情卡",
+        "navigationBarBackgroundColor": "#F7EFE6",
+        "navigationBarTextStyle": "black"
       }
     },
     {
-      "path": "pages/spend-create/index",
+      "path": "pages/mood-card/gallery",
       "style": {
-        "navigationBarTitleText": "放进观察舱"
-      }
-    },
-    {
-      "path": "pages/spend-detail/index",
-      "style": {
-        "navigationBarTitleText": "朋友怎么说"
-      }
-    },
-    {
-      "path": "pages/spend-public/index",
-      "style": {
-        "navigationBarTitleText": "大家怎么选"
+        "navigationBarTitleText": "我的展柜",
+        "navigationBarBackgroundColor": "#211A2D",
+        "navigationBarTextStyle": "white"
       }
     },
     {
@@ -87,10 +78,10 @@
         "selectedIconPath": "static/tabbar/calm-active.png"
       },
       {
-        "pagePath": "pages/spend/index",
-        "text": "听人劝",
-        "iconPath": "static/tabbar/advice.png",
-        "selectedIconPath": "static/tabbar/advice-active.png"
+        "pagePath": "pages/mood-card/index",
+        "text": "心情卡",
+        "iconPath": "static/tabbar/mood-card.png",
+        "selectedIconPath": "static/tabbar/mood-card-active.png"
       }
     ]
   }

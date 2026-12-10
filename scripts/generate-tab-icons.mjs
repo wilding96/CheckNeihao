@@ -188,16 +188,17 @@ function drawCalm({ strokeCircle, drawLine }, color) {
     drawLine(47, 46, 51, 42, 4.5, color);
 }
 
-function drawAdvice({ strokeRoundedRect, drawLine }, color) {
+function drawMoodCard({ strokeRoundedRect, strokeCircle, drawLine }, color) {
     strokeRoundedRect(
-        { x: 15, y: 18, width: 51, height: 35, radius: 10 },
-        5.5,
+        { x: 20, y: 13, width: 41, height: 55, radius: 9 },
+        5,
         color,
     );
-    drawLine(27, 53, 22, 63, 5.5, color);
-    drawLine(22, 63, 36, 53, 5.5, color);
-    drawLine(28, 31, 53, 31, 4.5, color);
-    drawLine(28, 41, 46, 41, 4.5, color);
+    strokeCircle(40.5, 38, 7.5, 4, color);
+    drawLine(40.5, 26, 40.5, 29.5, 3.5, color);
+    drawLine(40.5, 46.5, 40.5, 50, 3.5, color);
+    drawLine(28.5, 38, 32, 38, 3.5, color);
+    drawLine(49, 38, 52.5, 38, 3.5, color);
 }
 
 function saveIcon(name, iconDrawer, active) {
@@ -225,5 +226,5 @@ function saveIcon(name, iconDrawer, active) {
 mkdirSync(OUTPUT_DIR, { recursive: true });
 saveIcon("calm", drawCalm, false);
 saveIcon("calm", drawCalm, true);
-saveIcon("advice", drawAdvice, false);
-saveIcon("advice", drawAdvice, true);
+saveIcon("mood-card", drawMoodCard, false);
+saveIcon("mood-card", drawMoodCard, true);

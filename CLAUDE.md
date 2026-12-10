@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**内耗实验室** — 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学习、家庭、生活、恋爱五个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。另有"每日一题"打卡与"冲动观察舱"功能。
+**内耗实验室** — 赛博解压工具。一个基于 uni-app (Vue 3 + TypeScript) 的趣味问答小程序，通过职场、学习、家庭、生活、恋爱五个场景的选择题，评估用户的精神内耗程度，并通过长按"释放器"交互展示治愈海报。另有"每日一题"打卡与"心情卡"每日抽卡 / 展柜功能。
 
 ## Dev Commands
 
@@ -30,7 +30,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 src/
 ├── main.ts                    # 应用入口 (SSR createApp)
 ├── App.vue                    # 根组件 (uni-app lifecycle hooks)
-├── pages.json                 # 路由配置 (3 pages)
+├── pages.json                 # 路由与 tabBar 配置
 ├── manifest.json              # uni-app 配置 (appid, 平台设置)
 ├── env.d.ts                   # 类型声明 (图片模块声明)
 ├── uni.scss                   # 全局样式变量
@@ -38,20 +38,27 @@ src/
 │   ├── home/index.vue         # 首页 — 场景选择卡片 + 每日打卡入口
 │   ├── quiz/index.vue         # 答题页 — 逐题作答 + 整蛊动效 + 反馈
 │   ├── result/index.vue       # 结果页 — 计分 + 长按释放器 + 治愈海报
-│   └── daily/index.vue        # 每日一题 — 打卡 + 日历 + 连续天数
+│   ├── daily/index.vue        # 每日一题 — 打卡 + 日历 + 连续天数
+│   └── mood-card/
+│       ├── index.vue          # 心情卡 — 教程双抽 / 每日单抽
+│       └── gallery.vue        # 我的展柜 — 2.5D coverflow 卡架
 ├── components/
 │   ├── result-section.vue     # 共享结果区组件（结果页/每日页共用）
 │   ├── release-poster.vue     # 释放器海报组件 (带猫咪SVG/五彩纸屑/二维码)
-│   └── release-machine.vue    # 3种随机释放机制 (篝火/泡泡纸/水槽)
+│   ├── release-machine.vue    # 3种随机释放机制 (篝火/泡泡纸/水槽)
+│   └── mood-card.vue          # 心情卡正反面（模板图 + 宠物 + 文案 + 编号）
 ├── data/
 │   ├── questions.ts           # ⭐ 统一题库（单一数据源，见下方说明）
-│   └── release-themes.ts      # 释放器主题配置 (6种主题风格/猫咪/文案/脚注)
+│   ├── release-themes.ts      # 释放器主题配置 (6种主题风格/猫咪/文案/脚注)
+│   └── mood-cards.ts          # 心情卡模板与文案配置
 ├── composables/
 │   ├── use-question-generator.ts  # 每日一题生成器（按日期确定性选题+填充模板）
 │   ├── use-release.ts         # 随机组合生成器 (主题/猫/文案/脚注随机选取)
+│   ├── use-mood-cards.ts      # 心情卡本地收藏 / 教程阶段 / 每日一次判定
 │   └── use-unlocks.ts / use-analytics.ts
 └── static/
     ├── erweima.jpg            # 海报二维码
+    ├── mood-cards/            # 心情卡正面模板与卡背
     └── cats/                  # 猫咪SVG资源
 ```
 
@@ -63,5 +70,6 @@ src/
 - **评分规则**：每题选项 A/B/C 对应 25-30 / 12-15 / 8 分，最终百分比 = 累积分 / (题目数 × 30) × 100
 - **释放器机制**：结果页分数 > 0 时显示长按组件，>= 1 次选择过选项A才可触发，长按 2s 经过 3 阶段后分数归零，展示治愈海报
 - **整蛊动效**：答题页选项 A 首次点击有 8 种随机整蛊动画（晃动/飞走/加载条卡住等），第二次点击才确认选择
-- **设计风格**：极简黑白色系，粗边框 + 阴影"赛博印刷风"，无 UI 框架，纯手写 CSS
-- **纯前端项目**，无后端 API，无测试框架
+- **心情卡流程**：首次进入走两张卡的教程（普通卡 → 彩蛋卡），教程完成后按日期每天只抽一次；抽卡与答题/打卡完全解耦。收藏存本地 `neihao_mood_cards_v1`，展柜使用 CSS 3D coverflow，点击当前卡可翻到卡背
+- **设计风格**：极简黑白色系，粗边框 + 阴影"赛博印刷风"，无 UI 框架，纯手写 CSS；心情卡单独使用治愈系卡面模板
+- **纯前端项目**，无后端 API；使用 Node 内置 test runner 做静态/逻辑回归测试

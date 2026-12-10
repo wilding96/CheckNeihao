@@ -8,14 +8,10 @@
     "build:mp-weixin": "uni build -p mp-weixin && node scripts/sync-cloudfunctions.mjs",
     "sync:cloud": "node scripts/sync-cloudfunctions.mjs",
     "type-check": "vue-tsc --noEmit",
-    "test:spend": "node --test tests/spend-domain.test.mjs",
     "test:share": "node --test tests/page-share.test.mjs",
     "test:tabbar": "node --test tests/tabbar.test.mjs",
-    "test:public": "node --test tests/public-handlers.test.mjs",
-    "test:public-ui": "node --test tests/public-ui.test.mjs",
-    "test:images": "node --test tests/image-feature.test.mjs",
-    "test:subscriptions": "node --test tests/result-subscription.test.mjs",
-    "test:cats": "node --test tests/desktop-pets.test.mjs tests/cat-generator.test.mjs tests/pet-companion-ui.test.mjs"
+    "test:cats": "node --test tests/desktop-pets.test.mjs tests/cat-generator.test.mjs tests/pet-companion-ui.test.mjs",
+    "test:mood": "node --test tests/mood-cards.test.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4080420251103001",

@@ -95,25 +95,12 @@ test("第一批页面统一使用共享宠物组件和今日小队", () => {
     const home = read("src/pages/home/index.vue");
     const answer = read("src/components/answer-card.vue");
     const result = read("src/components/result-section.vue");
-    const spend = read("src/pages/spend/index.vue");
-    const spendDetail = read("src/pages/spend-detail/index.vue");
-    const spendPublic = read("src/pages/spend-public/index.vue");
 
-    for (const source of [
-        home,
-        answer,
-        result,
-        spend,
-        spendDetail,
-        spendPublic,
-    ]) {
+    for (const source of [home, answer, result]) {
         assert.match(source, /PetMascot/);
         assert.match(source, /getDailyPetTeam/);
     }
     assert.match(home, /variant="hero"/);
     assert.match(answer, /今日陪答员/);
     assert.match(result, /观察员/);
-    assert.match(spend, /empty-pet/);
-    assert.match(spendDetail, /verdict-pet/);
-    assert.match(spendPublic, /result-pet/);
 });

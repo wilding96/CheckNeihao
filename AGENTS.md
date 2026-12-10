@@ -20,11 +20,11 @@
 
 1. 如果某个问题已经在其他分支修复过，必须先找到对应提交，查看完整 diff 和测试，再将修复及测试一起带入当前分支。
 2. 不允许只复制 UI 表现而漏掉云函数、权限、临时地址、缓存或测试等配套修改。
-3. 修复历史问题时，必须补充或保留回归测试。例如图片跨用户显示问题必须覆盖：
-   - 云函数签发临时 URL；
-   - 客户端优先使用 `url`，缺失时回退 `fileId`；
-   - 临时 URL 失败时保留原始标识；
-   - 大厅列表、详情预览和图片分享链路。
+3. 修复历史问题时，必须补充或保留回归测试。例如涉及跨用户云端资源时，必须覆盖：
+   - 云函数签发临时访问地址；
+   - 客户端优先使用临时地址，缺失时回退原始标识；
+   - 临时地址失败时保留原始标识；
+   - 列表、详情预览和分享链路。
 4. 如果无法安全合并相关修复，必须停止并说明冲突，不得继续基于已知缺失修复的代码开发。
 
 ## 3. 修改前检查影响面
@@ -40,25 +40,16 @@
 
 ```powershell
 npm run type-check
-npm run test:images
-npm run test:public
 npm run test:share
-npm run test:subscriptions
+npm run test:tabbar
 npm run test:cats
 npm run build:mp-weixin
 ```
 
-如果改动涉及评分、投票结算或小程序配置，还必须运行：
+完成后必须检查编译产物，而不是只检查源码。例如涉及路由或底栏的修改需确认：
 
 ```powershell
-npm run test:spend
-npm run test:tabbar
-```
-
-完成后必须检查编译产物，而不是只检查源码。例如图片相关修改需确认：
-
-```powershell
-rg -n "getTempFileURL|tempFileURL|withTemporaryImageUrls" dist/build/mp-weixin/cloudfunctions/spendApi/handlers.js
+Get-Content dist/build/mp-weixin/app.json
 Get-Item dist/build/mp-weixin/app.json | Select-Object LastWriteTime
 ```
 

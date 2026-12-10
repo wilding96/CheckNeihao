@@ -1,0 +1,523 @@
+<template>
+    <view class="gallery-page">
+        <view class="gallery-glow gallery-glow--top" />
+        <view class="gallery-glow gallery-glow--bottom" />
+
+        <view class="gallery-header">
+            <text class="eyebrow">NEI HAO · COLLECTION</text>
+            <text class="title">我的展柜</text>
+            <text class="count">
+                {{ cards.length ? `已收藏 ${cards.length} 张` : "还没有收藏" }}
+            </text>
+        </view>
+
+        <view
+            v-if="cards.length"
+            class="gallery-stage"
+            @touchstart="onTouchStart"
+            @touchend="onTouchEnd"
+        >
+            <view class="stage-light" />
+            <view class="coverflow">
+                <view
+                    v-for="(card, index) in cards"
+                    :key="card.id"
+                    class="cover-card"
+                    :class="coverClass(index)"
+                    @click="handleCardClick(index)"
+                >
+                    <view class="slide-halo" />
+                    <MoodCardView :card="card" side="front" :width="500" />
+                    <view class="card-ground-shadow" />
+                </view>
+            </view>
+            <view class="shelf" />
+            <view class="stage-nav">
+                <text class="nav-arrow" @click.stop="prevCard">‹</text>
+                <text class="nav-counter">
+                    {{ activeIndex + 1 }} / {{ cards.length }}
+                </text>
+                <text class="nav-arrow" @click.stop="nextCard">›</text>
+            </view>
+        </view>
+
+        <view v-else class="empty-state">
+            <view class="empty-card">
+                <MoodCardView :card="null" side="back" :width="420" />
+            </view>
+            <text class="empty-title">展柜还是空的</text>
+            <text class="empty-copy">先抽一张今天的心情卡，再回来看看。</text>
+            <button class="empty-button" @click="goDraw">去抽卡</button>
+        </view>
+
+        <view class="gallery-footer">
+            <text class="footer-hint">左右滑动 · 点卡片查看 · 点宠物逗它</text>
+            <text v-if="cards.length" class="reset-link" @click="resetDemo">
+                重新演示
+            </text>
+        </view>
+
+        <view v-if="previewCard" class="preview" @click="closePreview">
+            <view class="preview-card" @click.stop="togglePreviewSide">
+                <MoodCardView
+                    :card="previewCard"
+                    :side="previewSide"
+                    :width="620"
+                />
+            </view>
+            <text class="preview-hint">点宠物逗它 · 点卡片翻面 · 点空白关闭</text>
+        </view>
+    </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from "vue";
+import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
+import MoodCardView from "@/components/mood-card.vue";
+import type { MoodCard } from "@/data/mood-cards";
+import {
+    loadMoodCards,
+    resetMoodCards,
+} from "@/composables/use-mood-cards";
+
+const cards = ref<MoodCard[]>([]);
+const activeIndex = ref(0);
+const previewCard = ref<MoodCard | null>(null);
+const previewSide = ref<"front" | "back">("front");
+let positioned = false;
+let touchStartX = 0;
+let touchStartY = 0;
+let swipeTriggered = false;
+
+function refresh() {
+    const next = loadMoodCards();
+    cards.value = next;
+
+    if (!next.length) {
+        activeIndex.value = 0;
+        positioned = true;
+    } else if (!positioned) {
+        activeIndex.value = next.length - 1;
+        positioned = true;
+    } else if (activeIndex.value >= next.length) {
+        activeIndex.value = next.length - 1;
+    }
+
+    if (
+        previewCard.value &&
+        !next.some((card) => card.id === previewCard.value?.id)
+    ) {
+        previewCard.value = null;
+    }
+}
+
+function coverClass(index: number) {
+    const diff = index - activeIndex.value;
+    if (diff === 0) return "is-active";
+    if (diff === -1) return "is-prev";
+    if (diff === 1) return "is-next";
+    return diff < 0 ? "is-far-prev" : "is-far-next";
+}
+
+function selectCard(index: number) {
+    if (index < 0 || index >= cards.value.length) return;
+    activeIndex.value = index;
+}
+
+function prevCard() {
+    const next = activeIndex.value - 1;
+    selectCard(next < 0 ? cards.value.length - 1 : next);
+}
+
+function nextCard() {
+    const next = activeIndex.value + 1;
+    selectCard(next >= cards.value.length ? 0 : next);
+}
+
+function onTouchStart(event: TouchEvent) {
+    const touch = event.touches[0];
+    if (!touch) return;
+    touchStartX = touch.clientX;
+    touchStartY = touch.clientY;
+}
+
+function onTouchEnd(event: TouchEvent) {
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    const deltaX = touch.clientX - touchStartX;
+    const deltaY = touch.clientY - touchStartY;
+    if (Math.abs(deltaX) < 42 || Math.abs(deltaX) <= Math.abs(deltaY)) {
+        return;
+    }
+    swipeTriggered = true;
+    setTimeout(() => {
+        swipeTriggered = false;
+    }, 320);
+    if (deltaX > 0) prevCard();
+    else nextCard();
+}
+
+function handleCardClick(index: number) {
+    if (swipeTriggered) return;
+    if (index === activeIndex.value) {
+        openPreview(index);
+        return;
+    }
+    selectCard(index);
+}
+
+function openPreview(index: number) {
+    const card = cards.value[index];
+    if (!card) return;
+    previewCard.value = card;
+    previewSide.value = "front";
+}
+
+function closePreview() {
+    previewCard.value = null;
+}
+
+function togglePreviewSide() {
+    previewSide.value =
+        previewSide.value === "front" ? "back" : "front";
+}
+
+function goDraw() {
+    uni.switchTab({ url: "/pages/mood-card/index" });
+}
+
+function resetDemo() {
+    uni.showModal({
+        title: "重新演示",
+        content: "会清空本地已收藏的心情卡，重新走一遍教程流程。",
+        confirmText: "重新开始",
+        confirmColor: "#CC4B37",
+        success: (result) => {
+            if (!result.confirm) return;
+            resetMoodCards();
+            previewCard.value = null;
+            uni.switchTab({ url: "/pages/mood-card/index" });
+        },
+    });
+}
+
+onShow(refresh);
+
+onShareAppMessage(() => ({
+    title: "来看看我的心情卡展柜",
+    path: "/pages/mood-card/index",
+}));
+</script>
+
+<style scoped>
+.gallery-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(
+        100vh - var(--window-top, 0px) - var(--window-bottom, 0px)
+    );
+    padding: 30rpx 0 42rpx;
+    box-sizing: border-box;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 50% 4%, rgba(255, 196, 150, 0.16) 0%, rgba(255, 196, 150, 0) 42%),
+        linear-gradient(180deg, #211a2d 0%, #2a2232 48%, #372d34 100%);
+    color: #fff8ee;
+}
+
+.gallery-glow {
+    position: absolute;
+    width: 600rpx;
+    height: 600rpx;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.gallery-glow--top {
+    top: -260rpx;
+    right: -220rpx;
+    background: radial-gradient(circle, rgba(227, 144, 196, 0.22) 0%, rgba(227, 144, 196, 0) 70%);
+}
+
+.gallery-glow--bottom {
+    bottom: -300rpx;
+    left: -240rpx;
+    background: radial-gradient(circle, rgba(116, 144, 238, 0.22) 0%, rgba(116, 144, 238, 0) 70%);
+}
+
+.gallery-header {
+    position: relative;
+    z-index: 1;
+    padding: 0 44rpx;
+}
+
+.eyebrow {
+    font-size: 20rpx;
+    letter-spacing: 5rpx;
+    color: rgba(255, 248, 238, 0.5);
+}
+
+.title {
+    display: block;
+    margin-top: 12rpx;
+    font-size: 50rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+
+.count {
+    display: block;
+    margin-top: 12rpx;
+    font-size: 23rpx;
+    color: rgba(255, 248, 238, 0.58);
+}
+
+.gallery-stage {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 1800rpx;
+}
+
+.stage-light {
+    position: absolute;
+    top: 4%;
+    left: 50%;
+    width: 760rpx;
+    height: 900rpx;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at 50% 20%, rgba(255, 214, 170, 0.2) 0%, rgba(255, 214, 170, 0) 62%);
+    pointer-events: none;
+}
+
+.coverflow {
+    position: relative;
+    width: 100%;
+    height: 720rpx;
+    transform-style: preserve-3d;
+}
+
+.cover-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 500rpx;
+    height: 667rpx;
+    margin-top: -333rpx;
+    margin-left: -250rpx;
+    opacity: 0;
+    transform: translateX(0) scale(0.62) rotateY(0deg);
+    transform-origin: center center;
+    transition:
+        transform 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
+        opacity 0.5s ease;
+    pointer-events: none;
+}
+
+.cover-card.is-prev {
+    z-index: 2;
+    opacity: 0.58;
+    transform: translateX(-270rpx) scale(0.8) rotateY(16deg);
+    pointer-events: auto;
+}
+
+.cover-card.is-next {
+    z-index: 2;
+    opacity: 0.58;
+    transform: translateX(270rpx) scale(0.8) rotateY(-16deg);
+    pointer-events: auto;
+}
+
+.cover-card.is-active {
+    z-index: 4;
+    opacity: 1;
+    transform: translateX(0) scale(1) rotateY(0deg);
+    pointer-events: auto;
+}
+
+.cover-card.is-far-prev {
+    z-index: 1;
+    opacity: 0;
+    transform: translateX(-500rpx) scale(0.64) rotateY(20deg);
+}
+
+.cover-card.is-far-next {
+    z-index: 1;
+    opacity: 0;
+    transform: translateX(500rpx) scale(0.64) rotateY(-20deg);
+}
+
+.slide-halo {
+    position: absolute;
+    top: 8%;
+    left: 50%;
+    width: 560rpx;
+    height: 640rpx;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(255, 222, 186, 0.24) 0%, rgba(255, 222, 186, 0) 68%);
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    pointer-events: none;
+}
+
+.cover-card.is-active .slide-halo {
+    opacity: 1;
+}
+
+.card-ground-shadow {
+    position: absolute;
+    bottom: 4rpx;
+    left: 50%;
+    width: 380rpx;
+    height: 54rpx;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0) 70%);
+    pointer-events: none;
+}
+
+.shelf {
+    position: absolute;
+    bottom: 74rpx;
+    left: 50%;
+    width: 620rpx;
+    height: 2rpx;
+    transform: translateX(-50%);
+    background: linear-gradient(
+        90deg,
+        rgba(255, 222, 186, 0) 0%,
+        rgba(255, 222, 186, 0.58) 22%,
+        rgba(255, 222, 186, 0.82) 50%,
+        rgba(255, 222, 186, 0.58) 78%,
+        rgba(255, 222, 186, 0) 100%
+    );
+    box-shadow: 0 0 30rpx rgba(255, 208, 160, 0.45);
+    pointer-events: none;
+}
+
+.stage-nav {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 24rpx;
+    transform: translateX(-50%);
+}
+
+.nav-arrow {
+    padding: 4rpx 18rpx;
+    font-size: 48rpx;
+    line-height: 1;
+    color: rgba(255, 248, 238, 0.5);
+}
+
+.nav-counter {
+    min-width: 74rpx;
+    font-size: 21rpx;
+    letter-spacing: 2rpx;
+    color: rgba(255, 248, 238, 0.46);
+    text-align: center;
+}
+
+.empty-state {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 60rpx;
+}
+
+.empty-card {
+    opacity: 0.5;
+    transform: rotateY(-8deg) rotateX(3deg) scale(0.86);
+}
+
+.empty-title {
+    margin-top: 44rpx;
+    font-size: 36rpx;
+    font-weight: 600;
+}
+
+.empty-copy {
+    margin-top: 14rpx;
+    font-size: 24rpx;
+    line-height: 1.7;
+    color: rgba(255, 248, 238, 0.58);
+    text-align: center;
+}
+
+.empty-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 340rpx;
+    height: 88rpx;
+    margin-top: 36rpx;
+    padding: 0;
+    border: 2rpx solid rgba(255, 248, 238, 0.3);
+    border-radius: 999rpx;
+    background: rgba(255, 248, 238, 0.08);
+    color: #fff8ee;
+    font-size: 27rpx;
+}
+
+.empty-button::after {
+    border: none;
+}
+
+.gallery-footer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 44rpx;
+}
+
+.footer-hint {
+    font-size: 21rpx;
+    letter-spacing: 1rpx;
+    color: rgba(255, 248, 238, 0.42);
+}
+
+.reset-link {
+    font-size: 21rpx;
+    color: rgba(255, 248, 238, 0.42);
+    text-decoration: underline;
+    text-underline-offset: 6rpx;
+}
+
+.preview {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(17, 12, 23, 0.9);
+}
+
+.preview-card {
+    transform: scale(0.96);
+    transition: transform 0.3s ease;
+}
+
+.preview-hint {
+    margin-top: 38rpx;
+    font-size: 22rpx;
+    color: rgba(255, 248, 238, 0.46);
+}
+</style>
