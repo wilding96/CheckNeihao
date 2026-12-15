@@ -111,6 +111,9 @@
                 </view>
             </view>
 
+            <!-- ★ 今日值班台（值班宠物 + 明日预告 + 戳一戳） -->
+            <DutyDeskCard />
+
             <!-- ★ 好友挑战（分享落地） -->
             <view v-if="pkInvite" class="pk-card">
                 <view class="pk-head">
@@ -221,6 +224,7 @@ import type { PetAction } from "@/data/desktop-pets";
 import RewardModal from "@/components/reward-modal.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
 import PetMascot from "@/components/pet-mascot.vue";
+import DutyDeskCard from "@/components/duty-desk-card.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
 const { allMilestones, has: hasUnlock } = useUnlocks();
