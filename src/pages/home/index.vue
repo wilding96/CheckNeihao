@@ -571,7 +571,7 @@ page {
 }
 .mood-speech {
     position: relative;
-    display: inline-block;
+    display: block;
     background: #ffffff;
     border: 2rpx solid #1a1a1a;
     border-radius: 16rpx;
