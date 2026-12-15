@@ -29,15 +29,15 @@
 
         <!-- 宠物（右侧放大）+ 背景底色 -->
         <view
-            class="poster-cat is-interactive"
-            :style="catBgStyle"
+            class="poster-pet is-interactive"
+            :style="petBgStyle"
             @click="triggerPetAction()"
         >
             <view class="pet-motion" :class="'action-' + activeAction">
                 <image
-                    :src="catSvg"
+                    :src="petSvg"
                     mode="aspectFit"
-                    class="poster-cat-img"
+                    class="poster-pet-img"
                 />
                 <view v-if="actionParticles.length" class="pet-action-effects">
                     <text
@@ -123,7 +123,7 @@ let actionTimer: ReturnType<typeof setTimeout> | undefined;
 const actionVisual = computed<PetVisual>(() =>
     applyPetAction(pet.value, activeAction.value),
 );
-const catSvg = computed(() => svgToDataUrl(buildDesktopPetSvg(actionVisual.value)));
+const petSvg = computed(() => svgToDataUrl(buildDesktopPetSvg(actionVisual.value)));
 const currentActionLabel = computed(() =>
     activeAction.value === "idle" ? "轻点互动" : getPetAction(activeAction.value).label,
 );
@@ -207,7 +207,7 @@ function colorWithAlpha(hex: string, alpha: number): string {
 }
 
 // 宠物背景色：跟随当前毛色
-const catBgStyle = computed(() => {
+const petBgStyle = computed(() => {
     const body = getPetPalette(pet.value).body || "#EB9F27";
     return { backgroundColor: colorWithAlpha(body, 0.14) };
 });
@@ -286,20 +286,20 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: P
 
   ctx.textBaseline = "top";
 
-  const catSize = 340 * s;
-  const catCx = (W - shadow) - padX - catSize / 2;
-  const catCy = (H - shadow) / 2;
-  const catBg = (catBgStyle.value && catBgStyle.value.backgroundColor) || "rgba(235,159,39,0.12)";
+  const petSize = 340 * s;
+  const petCx = (W - shadow) - padX - petSize / 2;
+  const petCy = (H - shadow) / 2;
+  const petBg = (petBgStyle.value && petBgStyle.value.backgroundColor) || "rgba(235,159,39,0.12)";
   ctx.globalAlpha = 0.85;
-  ctx.fillStyle = catBg;
+  ctx.fillStyle = petBg;
   ctx.beginPath();
-  ctx.arc(catCx, catCy, catSize / 2, 0, Math.PI * 2);
+  ctx.arc(petCx, petCy, petSize / 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 
   try {
     const pad = 60 * s;
-        drawDesktopPetToCanvas(ctx, visual, catCx - catSize / 2 + pad, catCy - catSize / 2 + pad, catSize - pad * 2, catSize - pad * 2);
+        drawDesktopPetToCanvas(ctx, visual, petCx - petSize / 2 + pad, petCy - petSize / 2 + pad, petSize - pad * 2, petSize - pad * 2);
     } catch { /* 宠物绘制失败不阻断 */ }
 
   ctx.fillStyle = "#888";
@@ -465,7 +465,7 @@ async function savePoster() {
 }
 
 /* ── 猫（右侧放大 + 半透明底色） ── */
-.poster-cat {
+.poster-pet {
     position: absolute;
     right: 0rpx;
     top: 50%;
@@ -481,7 +481,7 @@ async function savePoster() {
     justify-content: center;
     padding: 60rpx;
 }
-.poster-cat.is-interactive {
+.poster-pet.is-interactive {
     pointer-events: auto;
 }
 .pet-motion {
@@ -493,7 +493,7 @@ async function savePoster() {
     justify-content: center;
     transform-origin: 50% 84%;
 }
-.poster-cat-img {
+.poster-pet-img {
     width: 100%;
     height: 100%;
 }
