@@ -374,7 +374,7 @@ export function getLongestStreak(): number {
   let cur = 1;
   for (let i = 1; i < dates.length; i++) {
     const diff = (dates[i - 1].getTime() - dates[i].getTime()) / (1000 * 60 * 60 * 24);
-    if (diff <= 2) {
+    if (Math.round(diff) <= 1) {
       cur++;
     } else {
       best = Math.max(best, cur);
