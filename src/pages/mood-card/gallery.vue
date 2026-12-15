@@ -63,9 +63,22 @@
                     :card="previewCard"
                     :side="previewSide"
                     :width="620"
+                    @flip="onPreviewFlip"
+                    @update-card="onPreviewUpdate"
                 />
             </view>
-            <text class="preview-hint">点宠物逗它 · 点卡片翻面 · 点空白关闭</text>
+            <view class="preview-actions">
+                <text
+                    class="preview-save"
+                    @click.stop="savePreviewShare"
+                >
+                    {{ savingPreview ? "正在生成…" : "保存分享图" }}
+                </text>
+            </view>
+            <text class="preview-hint"
+                >点宠物逗它 · 点卡片翻面 · 长按翻面 · 点空白关闭</text
+            >
+            <MoodCardPoster ref="posterRef" :card="previewCard" />
         </view>
     </view>
 </template>
@@ -74,9 +87,11 @@
 import { ref } from "vue";
 import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
+import MoodCardPoster from "@/components/mood-card-poster.vue";
 import type { MoodCard } from "@/data/mood-cards";
 import {
     loadMoodCards,
+    patchStoredMoodCard,
     resetMoodCards,
 } from "@/composables/use-mood-cards";
 
@@ -84,10 +99,13 @@ const cards = ref<MoodCard[]>([]);
 const activeIndex = ref(0);
 const previewCard = ref<MoodCard | null>(null);
 const previewSide = ref<"front" | "back">("front");
+const savingPreview = ref(false);
+const posterRef = ref<any>(null);
 let positioned = false;
 let touchStartX = 0;
 let touchStartY = 0;
 let swipeTriggered = false;
+let lastFlipAt = 0;
 
 function refresh() {
     const next = loadMoodCards();
@@ -178,8 +196,35 @@ function closePreview() {
 }
 
 function togglePreviewSide() {
+    if (Date.now() - lastFlipAt < 450) return;
     previewSide.value =
         previewSide.value === "front" ? "back" : "front";
+}
+
+function onPreviewFlip() {
+    lastFlipAt = Date.now();
+    previewSide.value =
+        previewSide.value === "front" ? "back" : "front";
+}
+
+function onPreviewUpdate(patch: { note?: string; stampedAt?: number }) {
+    if (!previewCard.value) return;
+    const updated = patchStoredMoodCard(previewCard.value.id, patch);
+    cards.value = updated;
+    const current = updated.find(
+        (card) => card.id === previewCard.value?.id,
+    );
+    if (current) previewCard.value = current;
+}
+
+async function savePreviewShare() {
+    if (savingPreview.value || !previewCard.value) return;
+    savingPreview.value = true;
+    try {
+        await posterRef.value?.save?.();
+    } finally {
+        savingPreview.value = false;
+    }
 }
 
 function goDraw() {
@@ -515,8 +560,22 @@ onShareAppMessage(() => ({
     transition: transform 0.3s ease;
 }
 
+.preview-actions {
+    margin-top: 30rpx;
+}
+
+.preview-save {
+    padding: 14rpx 38rpx;
+    border: 2rpx solid rgba(255, 248, 238, 0.34);
+    border-radius: 999rpx;
+    background: rgba(255, 248, 238, 0.1);
+    font-size: 24rpx;
+    letter-spacing: 1rpx;
+    color: #fff8ee;
+}
+
 .preview-hint {
-    margin-top: 38rpx;
+    margin-top: 26rpx;
     font-size: 22rpx;
     color: rgba(255, 248, 238, 0.46);
 }

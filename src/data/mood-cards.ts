@@ -1,7 +1,11 @@
-import type { PetVisual } from "@/data/desktop-pets";
+import type { PetSpecies, PetVisual } from "@/data/desktop-pets";
 
-export type MoodCardKind = "normal" | "egg";
+export type MoodCardKind = "normal" | "egg" | "duo";
 export type MoodCardSource = "tutorial" | "daily";
+
+export const MOOD_CARD_DAILY_EGG_RATE = 0.12;
+export const MOOD_CARD_DUO_DRAW_THRESHOLD = 5;
+export const MOOD_CARD_DUO_LATE_HOUR = 23;
 
 export interface MoodCardTemplate {
     kind: MoodCardKind;
@@ -26,6 +30,12 @@ export interface MoodCard {
     dateKey: string;
     obtainedAt: number;
     pet: PetVisual;
+    /** DUO 双宠彩蛋卡的第二只宠物 */
+    pet2?: PetVisual;
+    /** 处方笺背面的私密备注 */
+    note?: string;
+    /** 处方笺「今日印章」盖章时间戳 */
+    stampedAt?: number;
 }
 
 export const MOOD_CARD_BACK_IMAGE = "/static/mood-cards/back.jpg";
@@ -41,6 +51,30 @@ export const MOOD_CARD_TEMPLATES: Record<MoodCardKind, MoodCardTemplate> = {
         label: "彩蛋卡",
         frontImage: "/static/mood-cards/front-egg.jpg",
     },
+    duo: {
+        kind: "duo",
+        label: "双宠彩蛋卡",
+        frontImage: "/static/mood-cards/front-egg.jpg",
+    },
+};
+
+export const MOOD_CARD_SPECIES_MARK: Record<PetSpecies, string> = {
+    cat: "CAT",
+    pig: "PIG",
+    bear: "BEAR",
+};
+
+export const MOOD_CARD_SPECIES_LABEL: Record<PetSpecies, string> = {
+    cat: "猫",
+    pig: "猪",
+    bear: "熊",
+};
+
+/** 处方笺背面：每个物种的今日建议 */
+export const MOOD_CARD_PRESCRIPTIONS: Record<PetSpecies, string> = {
+    cat: "今天像猫一样，只回应真正想回应的消息，剩下的时间留给自己晒太阳。",
+    pig: "先吃点热的，再睡个整觉；天塌下来，也等吃饱了再说。",
+    bear: "不必一直保持警觉，今天可以慢一点、笨拙一点，也没关系。",
 };
 
 export const TUTORIAL_CARD_PRESETS: Record<MoodCardKind, MoodCardPreset> = {
@@ -53,6 +87,11 @@ export const TUTORIAL_CARD_PRESETS: Record<MoodCardKind, MoodCardPreset> = {
         name: "偷偷开心",
         message: "今天不用向任何人解释，你为什么突然心情很好。",
         energy: 88,
+    },
+    duo: {
+        name: "双宠护航",
+        message: "今天有两只小家伙一起挡在你和烦心事中间。",
+        energy: 96,
     },
 };
 
@@ -126,6 +165,23 @@ export const DAILY_CARD_POOLS: Record<MoodCardKind, MoodCardPreset[]> = {
             energy: 90,
         },
     ],
+    duo: [
+        {
+            name: "双宠同框",
+            message: "今天不用一个人扛，两只小家伙左右各站一边。",
+            energy: 96,
+        },
+        {
+            name: "深夜护航",
+            message: "这么晚还没睡，它们替你守着最后一点安静。",
+            energy: 94,
+        },
+        {
+            name: "五抽保底",
+            message: "攒够五次的好运终于凑齐，今天两只一起出现。",
+            energy: 98,
+        },
+    ],
 };
 
 function dayIndex(date: Date): number {
@@ -147,4 +203,58 @@ export function getMoodCardPreset(
     const pool = DAILY_CARD_POOLS[kind];
     const index = ((dayIndex(date) % pool.length) + pool.length) % pool.length;
     return pool[index];
+}
+
+export function isSecretMoodCardKind(kind: MoodCardKind): boolean {
+    return kind === "egg" || kind === "duo";
+}
+
+/** 累计抽卡满 5 次，或深夜 23 点后抽卡，触发 DUO 双宠彩蛋卡 */
+export function shouldTriggerDuo(drawCount: number, date = new Date()): boolean {
+    return (
+        drawCount >= MOOD_CARD_DUO_DRAW_THRESHOLD ||
+        date.getHours() >= MOOD_CARD_DUO_LATE_HOUR
+    );
+}
+
+export function resolveMoodCardKind(
+    drawCount: number,
+    date = new Date(),
+    random: () => number = Math.random,
+    eggRate = MOOD_CARD_DAILY_EGG_RATE,
+): MoodCardKind {
+    if (shouldTriggerDuo(drawCount, date)) return "duo";
+    return random() < eggRate ? "egg" : "normal";
+}
+
+export function formatMoodCardSerial(
+    kind: MoodCardKind,
+    dateKey: string,
+    sequence: number,
+): string {
+    const compact = dateKey.replace(/-/g, "");
+    const seq = String(Math.max(1, Math.floor(sequence))).padStart(2, "0");
+    const prefix = kind === "duo" ? "NH-DUO" : "NH";
+    return `${prefix}-${compact}-${seq}`;
+}
+
+export function parseMoodCardSequence(serial: string): number {
+    const match = /-(\d+)\s*$/.exec(serial);
+    const value = match ? Number.parseInt(match[1], 10) : 1;
+    return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+/** 卡面顶部限量编号：普通 STANDARD · 042 / 彩蛋 SECRET · SP-01 */
+export function formatMoodCardEdition(
+    kind: MoodCardKind,
+    sequence: number,
+): string {
+    const seq = Math.max(1, Math.floor(sequence));
+    if (kind === "normal") {
+        return `STANDARD · ${String(seq).padStart(3, "0")}`;
+    }
+    if (kind === "duo") {
+        return `SECRET · DUO-${String(seq).padStart(2, "0")}`;
+    }
+    return `SECRET · SP-${String(seq).padStart(2, "0")}`;
 }

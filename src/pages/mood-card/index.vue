@@ -32,12 +32,20 @@
                     'card-stage--flat': side === 'front',
                 }"
                 @click="onCardStageTap"
+                @touchstart="onTouchStart"
+                @touchmove="onTouchMove"
+                @touchend="onTouchEnd"
+                @touchcancel="onTouchEnd"
             >
-                <MoodCardView
-                    :card="activeCard"
-                    :side="side"
-                    :width="600"
-                />
+                <view class="card-tilt" :style="tiltStyle">
+                    <MoodCardView
+                        :card="activeCard"
+                        :side="side"
+                        :width="600"
+                        @flip="onFlip"
+                        @update-card="onCardUpdate"
+                    />
+                </view>
                 <view
                     v-if="phase === 'idle'"
                     class="draw-entry"
@@ -79,19 +87,29 @@
                 class="primary"
                 @click="collect"
             >
-                {{ activeCard?.kind === "egg" ? "收下彩蛋卡" : "收下这张卡" }}
+                {{ collectButtonLabel }}
             </button>
             <button v-else class="primary" @click="goGallery">
                 去展柜看看
             </button>
-            <text
+            <view
                 v-if="phase === 'revealed' || phase === 'finished'"
-                class="secondary"
-                @click="toggleSide"
+                class="secondary-row"
             >
-                看看卡片背面
-            </text>
+                <text class="secondary" @click="toggleSide">
+                    看看卡片背面
+                </text>
+                <text
+                    v-if="activeCard"
+                    class="secondary"
+                    @click="saveShareImage"
+                >
+                    {{ savingPoster ? "正在生成…" : "保存分享图" }}
+                </text>
+            </view>
         </view>
+
+        <MoodCardPoster ref="posterRef" :card="activeCard" />
 
         <view class="preload" aria-hidden="true">
             <image
@@ -106,24 +124,27 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
+import { onHide, onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
+import MoodCardPoster from "@/components/mood-card-poster.vue";
 import {
     MOOD_CARD_BACK_IMAGE,
     MOOD_CARD_TEMPLATES,
+    resolveMoodCardKind,
     type MoodCard,
     type MoodCardKind,
     type MoodCardSource,
 } from "@/data/mood-cards";
 import {
-    DAILY_EGG_RATE,
     createMoodCard,
     getTodayDailyCard,
     getTutorialStage,
     loadMoodCards,
     moodDateLabel,
+    patchStoredMoodCard,
     saveMoodCards,
 } from "@/composables/use-mood-cards";
+import { useCardTilt } from "@/composables/use-card-tilt";
 
 type DrawPhase = "idle" | "drawing" | "revealed" | "finished";
 
@@ -132,6 +153,17 @@ const activeCard = ref<MoodCard | null>(null);
 const phase = ref<DrawPhase>("idle");
 const side = ref<"front" | "back">("back");
 const justCompletedTutorial = ref(false);
+const savingPoster = ref(false);
+const posterRef = ref<any>(null);
+const {
+    tiltStyle,
+    start: startTilt,
+    stop: stopTilt,
+    onTouchStart,
+    onTouchMove,
+    onTouchEnd,
+} = useCardTilt();
+let lastFlipAt = 0;
 
 const tutorialStage = computed(() => getTutorialStage(cards.value));
 const tutorialDone = computed(() => tutorialStage.value === "done");
@@ -152,6 +184,7 @@ const dateLabel = moodDateLabel();
 const headerTitle = computed(() => {
     if (phase.value === "drawing") return "正在翻开";
     if (phase.value === "revealed") {
+        if (activeCard.value?.kind === "duo") return "抽到了双宠彩蛋卡";
         return activeCard.value?.kind === "egg"
             ? "抽到了彩蛋卡"
             : "抽到了普通卡";
@@ -178,9 +211,18 @@ const drawButtonLabel = computed(() => {
     return "抽一张今日心情卡";
 });
 
+const collectButtonLabel = computed(() => {
+    if (activeCard.value?.kind === "duo") return "收下双宠彩蛋卡";
+    return activeCard.value?.kind === "egg" ? "收下彩蛋卡" : "收下这张卡";
+});
+
 const hint = computed(() => {
     if (phase.value === "drawing") return "别急，卡正在翻面";
-    if (phase.value === "revealed") return "点小动物逗逗它，点卡片翻面";
+    if (phase.value === "revealed") {
+        return activeCard.value?.kind === "duo"
+            ? "两只小家伙都来了，点它们逗逗，点卡片翻面"
+            : "点小动物逗逗它，点卡片翻面";
+    }
     if (phase.value === "finished") {
         if (activeCard.value?.source === "tutorial") {
             return "两张教程卡已经放进你的展柜";
@@ -241,7 +283,7 @@ function draw() {
         kind = tutorialStage.value === "normal" ? "normal" : "egg";
         source = "tutorial";
     } else {
-        kind = Math.random() < DAILY_EGG_RATE ? "egg" : "normal";
+        kind = resolveMoodCardKind(cards.value.length + 1, new Date());
         source = "daily";
         justCompletedTutorial.value = false;
     }
@@ -292,20 +334,54 @@ function toggleSide() {
     side.value = side.value === "front" ? "back" : "front";
 }
 
+function onFlip() {
+    if (phase.value !== "revealed" && phase.value !== "finished") return;
+    lastFlipAt = Date.now();
+    toggleSide();
+}
+
 function onCardStageTap() {
     if (phase.value === "idle") {
         draw();
         return;
     }
+    if (Date.now() - lastFlipAt < 450) return;
     toggleSide();
+}
+
+function onCardUpdate(patch: { note?: string; stampedAt?: number }) {
+    if (!activeCard.value) return;
+    const updated = patchStoredMoodCard(activeCard.value.id, patch);
+    cards.value = updated;
+    const current = updated.find(
+        (card) => card.id === activeCard.value?.id,
+    );
+    if (current) activeCard.value = current;
+}
+
+async function saveShareImage() {
+    if (savingPoster.value || !activeCard.value) return;
+    savingPoster.value = true;
+    try {
+        await posterRef.value?.save?.();
+    } finally {
+        savingPoster.value = false;
+    }
 }
 
 function goGallery() {
     uni.navigateTo({ url: "/pages/mood-card/gallery" });
 }
 
-onShow(syncFromStorage);
-onBeforeUnmount(clearTimers);
+onShow(() => {
+    syncFromStorage();
+    startTilt();
+});
+onHide(stopTilt);
+onBeforeUnmount(() => {
+    stopTilt();
+    clearTimers();
+});
 
 onShareAppMessage(() => ({
     title: "来内耗实验室，抽一张今天的心情卡",
@@ -418,10 +494,17 @@ onShareAppMessage(() => ({
 
 .card-stage {
     position: relative;
+    perspective: 1800rpx;
     transform: rotateX(3deg) rotateY(-7deg);
     transform-origin: center center;
     animation: cardFloat 4.6s ease-in-out infinite;
     transition: transform 0.55s ease;
+}
+
+.card-tilt {
+    transform-style: preserve-3d;
+    transition: transform 0.16s ease-out;
+    will-change: transform;
 }
 
 .card-stage--flat {
@@ -556,6 +639,12 @@ onShareAppMessage(() => ({
     color: #8c7f73;
     text-decoration: underline;
     text-underline-offset: 6rpx;
+}
+
+.secondary-row {
+    display: flex;
+    align-items: center;
+    gap: 36rpx;
 }
 
 .preload {
