@@ -58,21 +58,39 @@
 
         <!-- ========== 首页 ========== -->
         <view class="home-area animate-fade">
-            <view class="hero-block">
-                <view class="hero-duo">
-                    <view class="hero-duo-lines">
-                        <text class="hero-line1">{{ heroLine1 }}</text>
-                        <text class="hero-line2">{{ heroLine2 }}</text>
+            <!-- ★ 情绪天气首屏（静态版：选中态仅存组件内 ref，刷新即重置） -->
+            <view class="mood-hero" :style="moodHeroStyle">
+                <view class="mood-scene">
+                    <view class="mood-speech">
+                        <text class="mood-speech-text">{{ speechText }}</text>
                     </view>
-                    <view class="hero-illustration" aria-hidden="true">
-                        <text class="hero-line-bigq">?</text>
+                    <view class="mood-pet">
                         <PetMascot
                             :visual="petTeam.lead.visual"
                             variant="hero"
-                            action="wave"
-                            class="hero-pet"
+                            :action="petAction"
                         />
                     </view>
+                </view>
+                <view class="mood-options">
+                    <view
+                        v-for="m in moods"
+                        :key="m.key"
+                        class="mood-option"
+                        :class="{
+                            'mood-option--sel': selectedMoodKey === m.key,
+                            'mood-option--dark': selectedMoodKey === m.key && m.dark,
+                        }"
+                        :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
+                        @click="selectMood(m.key)"
+                    >
+                        <text class="mood-option-ico">{{ m.icon }}</text>
+                        <text class="mood-option-label">{{ m.label }}</text>
+                    </view>
+                </view>
+                <view v-if="selectedMood" class="mood-meta">
+                    <view class="mood-chip mood-chip--red">今天 · {{ selectedMood.label }}</view>
+                    <view class="mood-chip">连续 {{ streak }} 天</view>
                 </view>
             </view>
 
@@ -199,6 +217,7 @@ import { useUnlocks } from "@/composables/use-unlocks";
 import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import type { PetAction } from "@/data/desktop-pets";
 import RewardModal from "@/components/reward-modal.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
 import PetMascot from "@/components/pet-mascot.vue";
@@ -216,27 +235,38 @@ interface Scene {
     [key: string]: any;
 }
 
-// 首页 Hero 区随机文案（冷幽默反讽风·内耗疑问句）
-const heroPhrases: { l1: string; l2: string }[] = [
-    { l1: "晚上不会又", l2: "要加班吧" },
-    { l1: "什么时", l2: "候发工资" },
-    { l1: "我是不是", l2: "回错消息了" },
-    { l1: "领导刚才那", l2: "句话什么意思" },
-    { l1: "余额还够", l2: "撑到月底吗" },
-    { l1: "刚才那个", l2: "消息我回什么" },
-    { l1: "我是不是", l2: "说错话了" },
-    { l1: "别人是不是", l2: "觉得我很蠢" },
-    { l1: "再这样下去", l2: "怎么办" },
-    { l1: "周末到底有", l2: "没有自己的时间" },
-    { l1: "我是不是该", l2: "换个活法了" },
-    { l1: "刚才他看了我", l2: "那一眼什么意思" },
-    { l1: "这活真做", l2: "不完了吧" },
-    { l1: "房租马", l2: "上要交了" },
-    { l1: "我这样", l2: "正常吗" },
+// ===== 情绪天气首屏（静态版：选中态仅存组件内 ref，刷新即重置） =====
+interface MoodWeather {
+    key: string;
+    icon: string;
+    label: string;
+    color: string;
+    dark: boolean;
+    reply: string;
+    petAction: PetAction;
+}
+
+const moods: MoodWeather[] = [
+    { key: "sunny", icon: "☀️", label: "晴朗", color: "#F6C445", dark: false, reply: "今天状态不错，去晒晒太阳吧。", petAction: "happy" },
+    { key: "breeze", icon: "⛅", label: "微风", color: "#9DD9C5", dark: false, reply: "有点飘也没关系，站稳就好。", petAction: "wave" },
+    { key: "cloudy", icon: "☁️", label: "阴天", color: "#A8B0BC", dark: false, reply: "闷闷的，喝口水缓缓。", petAction: "sleep" },
+    { key: "rain", icon: "🌧️", label: "小雨", color: "#6E8FB0", dark: true, reply: "下雨也没关系，我陪你待一会儿。", petAction: "heart" },
+    { key: "storm", icon: "⛈️", label: "暴雨", color: "#4B4E6D", dark: true, reply: "雨大就先躲躲，我在这儿。", petAction: "idle" },
 ];
 
-const heroLine1 = ref("今天又在");
-const heroLine2 = ref("烦什么");
+const selectedMoodKey = ref<string | null>(null);
+const selectedMood = computed(
+    () => moods.find((m) => m.key === selectedMoodKey.value) ?? null,
+);
+const speechText = computed(() => selectedMood.value?.reply ?? "今天，内耗几分？");
+const petAction = computed<PetAction>(() => selectedMood.value?.petAction ?? "idle");
+const moodHeroStyle = computed(() => ({
+    backgroundColor: selectedMood.value?.color ?? "#ffffff",
+}));
+
+function selectMood(key: string) {
+    selectedMoodKey.value = key;
+}
 
 const petTeam = getDailyPetTeam();
 
@@ -256,9 +286,6 @@ const dateLabel = computed(() => {
 });
 
 onLoad((query) => {
-    const pick = heroPhrases[Math.floor(Math.random() * heroPhrases.length)];
-    heroLine1.value = pick.l1;
-    heroLine2.value = pick.l2;
     trackPageView("home");
     handleShareInvite(query);
 });
@@ -528,53 +555,112 @@ page {
     flex-direction: column;
 }
 
-/* Hero 区 */
-.hero-block {
+/* ===== 情绪天气首屏 ===== */
+.mood-hero {
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    background: #ffffff;
+    padding: 32rpx 28rpx 28rpx;
     margin-bottom: 32rpx;
+    transition: background-color 0.35s ease;
 }
-.hero-duo {
-    display: flex;
-    align-items: center;
-}
-.hero-duo-lines {
+.mood-scene {
     display: flex;
     flex-direction: column;
+    align-items: center;
+}
+.mood-speech {
+    position: relative;
+    display: inline-block;
+    background: #ffffff;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 16rpx;
+    box-shadow: 3rpx 3rpx 0 #1a1a1a;
+    padding: 16rpx 24rpx;
+    margin-bottom: 22rpx;
+    max-width: 480rpx;
+}
+.mood-speech::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -11rpx;
+    transform: translateX(-50%) rotate(45deg);
+    width: 16rpx;
+    height: 16rpx;
+    background: #ffffff;
+    border-right: 2rpx solid #1a1a1a;
+    border-bottom: 2rpx solid #1a1a1a;
+}
+.mood-speech-text {
+    font-size: 28rpx;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #1a1a1a;
+    letter-spacing: 1rpx;
+}
+.mood-pet {
+    margin-bottom: 8rpx;
+}
+.mood-options {
+    display: flex;
+    gap: 12rpx;
+    margin-bottom: 16rpx;
+}
+.mood-option {
     flex: 1;
     min-width: 0;
-}
-.hero-line1 {
-    font-size: 52rpx;
-    font-weight: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 12rpx;
+    background: #ffffff;
     color: #1a1a1a;
-    line-height: 1.2;
+    padding: 14rpx 2rpx 12rpx;
+    box-sizing: border-box;
 }
-.hero-line2 {
-    font-size: 52rpx;
-    font-weight: 900;
-    color: #ccc;
-    line-height: 1.2;
+.mood-option:active {
+    transform: translate(1rpx, 1rpx);
 }
-.hero-illustration {
-    position: relative;
-    width: 178rpx;
-    height: 158rpx;
-    flex-shrink: 0;
+.mood-option--sel {
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    transform: translate(-1rpx, -1rpx);
 }
-.hero-line-bigq {
-    position: absolute;
-    top: -12rpx;
-    right: 4rpx;
-    font-size: 96rpx;
-    font-weight: 900;
-    color: rgba(26, 26, 26, 0.16);
-    line-height: 0.95;
-    flex-shrink: 0;
+.mood-option--dark {
+    color: #ffffff;
 }
-.hero-pet {
-    position: absolute;
-    right: 0;
-    bottom: -10rpx;
-    z-index: 1;
+.mood-option-ico {
+    font-size: 40rpx;
+    line-height: 1;
+}
+.mood-option-label {
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    line-height: 1;
+}
+.mood-meta {
+    display: flex;
+    justify-content: center;
+    gap: 12rpx;
+    flex-wrap: wrap;
+}
+.mood-chip {
+    border: 2rpx solid #1a1a1a;
+    border-radius: 999rpx;
+    background: #ffffff;
+    color: #1a1a1a;
+    padding: 8rpx 20rpx;
+    font-size: 22rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    line-height: 1;
+}
+.mood-chip--red {
+    background: #cc4b37;
+    color: #ffffff;
 }
 
 /* ★ 好友挑战卡片 */
