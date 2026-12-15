@@ -59,38 +59,55 @@
         <!-- ========== 首页 ========== -->
         <view class="home-area animate-fade">
             <!-- ★ 情绪天气首屏（静态版：选中态仅存组件内 ref，刷新即重置） -->
-            <view class="mood-hero" :style="moodHeroStyle">
-                <view class="mood-scene">
-                    <view class="mood-speech">
+            <view class="mood-hero" :class="moodHeroClass">
+                <!-- 装饰层：太阳 / 云 / 雨线 / 闪电（不遮挡点击） -->
+                <view class="mood-deco" aria-hidden="true">
+                    <view class="mood-deco-sun"></view>
+                    <view class="mood-deco-cloud mood-deco-cloud--1"></view>
+                    <view class="mood-deco-cloud mood-deco-cloud--2"></view>
+                    <view class="mood-deco-drops"></view>
+                    <text class="mood-deco-bolt">⚡</text>
+                </view>
+                <!-- 内容层 -->
+                <view class="mood-content">
+                    <view class="mood-speech" :key="speechText">
                         <text class="mood-speech-text">{{ speechText }}</text>
                     </view>
-                    <view class="mood-pet">
-                        <PetMascot
-                            :visual="petTeam.lead.visual"
-                            variant="hero"
-                            :action="petAction"
-                        />
+                    <view class="mood-stage">
+                        <view class="mood-stage-glow"></view>
+                        <view class="mood-stage-shadow"></view>
+                        <view class="mood-stage-pet">
+                            <PetMascot
+                                :visual="petTeam.lead.visual"
+                                variant="hero"
+                                :action="petAction"
+                                :size="230"
+                            />
+                        </view>
                     </view>
-                </view>
-                <view class="mood-options">
-                    <view
-                        v-for="m in moods"
-                        :key="m.key"
-                        class="mood-option"
-                        :class="{
-                            'mood-option--sel': selectedMoodKey === m.key,
-                            'mood-option--dark': selectedMoodKey === m.key && m.dark,
-                        }"
-                        :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
-                        @click="selectMood(m.key)"
-                    >
-                        <text class="mood-option-ico">{{ m.icon }}</text>
-                        <text class="mood-option-label">{{ m.label }}</text>
+                    <view class="dock">
+                        <view
+                            v-for="m in moods"
+                            :key="m.key"
+                            class="mood-option"
+                            :class="{
+                                'mood-option--sel': selectedMoodKey === m.key,
+                                'mood-option--dark': selectedMoodKey === m.key && m.dark,
+                            }"
+                            :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
+                            @click="selectMood(m.key)"
+                        >
+                            <text class="mood-option-ico">{{ m.icon }}</text>
+                            <text class="mood-option-label">{{ m.label }}</text>
+                        </view>
                     </view>
-                </view>
-                <view v-if="selectedMood" class="mood-meta">
-                    <view class="mood-chip mood-chip--red">今天 · {{ selectedMood.label }}</view>
-                    <view class="mood-chip">连续 {{ streak }} 天</view>
+                    <view class="mood-meta">
+                        <template v-if="selectedMood">
+                            <view class="mood-chip mood-chip--red">今天 · {{ selectedMood.label }}</view>
+                            <view class="mood-chip">连续 {{ streak }} 天</view>
+                        </template>
+                        <text v-else class="mood-meta-hint">点一下，不用答题</text>
+                    </view>
                 </view>
             </view>
 
@@ -124,7 +141,7 @@
                             <PetMascot
                                 :visual="pet.visual"
                                 variant="badge"
-                                :size="56"
+                                :size="44"
                                 :animated="false"
                             />
                         </view>
@@ -152,37 +169,20 @@
 
             <view class="scene-grid">
                 <view
-                    v-for="(row, ri) in sceneRows"
-                    :key="ri"
-                    class="scene-row"
+                    v-for="cell in sceneCells"
+                    :key="cell ? cell.id : 'mix'"
+                    class="scene-card"
+                    :class="
+                        cell
+                            ? 'scene-card-' + cell.id
+                            : isMixUnlocked
+                                ? 'scene-card-mix'
+                                : 'scene-card-mix scene-card-mix-locked'
+                    "
+                    @click="cell ? startScene(cell.id) : onMixClick()"
                 >
-                    <view
-                        v-for="(cell, ci) in row"
-                        :key="cell ? cell.id : 'mix'"
-                        class="scene-card"
-                        :class="
-                            cell
-                                ? 'scene-card-' + cell.id
-                                : isMixUnlocked
-                                    ? 'scene-card-mix'
-                                    : 'scene-card-mix scene-card-mix-locked'
-                        "
-                        @click="cell ? startScene(cell.id) : onMixClick()"
-                    >
-                        <view class="scene-card-inner">
-                            <view class="scene-card-body">
-                                <text class="scene-card-eyebrow">{{
-                                    cell ? cell.eyebrow : "MIX // 混题"
-                                }}</text>
-                                <text class="scene-card-name">{{
-                                    cell ? cell.name : "随机抽查"
-                                }}</text>
-                            </view>
-                            <text class="scene-card-arrow">{{
-                                cell ? "→" : isMixUnlocked ? "→" : "🔒"
-                            }}</text>
-                        </view>
-                    </view>
+                    <text class="scene-card-name">{{ cell ? cell.short : "混题" }}</text>
+                    <text v-if="!cell && !isMixUnlocked" class="scene-card-lock">🔒</text>
                 </view>
             </view>
 
@@ -260,9 +260,7 @@ const selectedMood = computed(
 );
 const speechText = computed(() => selectedMood.value?.reply ?? "今天，内耗几分？");
 const petAction = computed<PetAction>(() => selectedMood.value?.petAction ?? "idle");
-const moodHeroStyle = computed(() => ({
-    backgroundColor: selectedMood.value?.color ?? "#ffffff",
-}));
+const moodHeroClass = computed(() => `mood-hero--${selectedMoodKey.value ?? "default"}`);
 
 function selectMood(key: string) {
     selectedMoodKey.value = key;
@@ -290,14 +288,8 @@ onLoad((query) => {
     handleShareInvite(query);
 });
 
-// 场景固定顺序两两成行（一行两个）；末行补 MIX 凑一对
-const sceneRows: (Scene | null)[][] = [];
-for (let i = 0; i < sceneList.length; i += 2) {
-    sceneRows.push(sceneList.slice(i, i + 2));
-}
-if (sceneRows.length > 0 && sceneRows[sceneRows.length - 1].length === 1) {
-    sceneRows[sceneRows.length - 1].push(null); // null = MIX 占位
-}
+// 场景入口扁平一排：5 个场景 + 混题（null = MIX 占位）
+const sceneCells: (Scene | null)[] = [...sceneList, null];
 
 onShareAppMessage(() => {
     trackShare("home");
@@ -500,7 +492,7 @@ page {
 
 /* ===== 容器 ===== */
 .gq-container {
-    padding: 40rpx 48rpx 80rpx;
+    padding: 28rpx 40rpx 64rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
@@ -513,7 +505,7 @@ page {
 .gq-masthead {
     border-top: 4rpx solid #1a1a1a;
     padding-top: 16rpx;
-    margin-bottom: 32rpx;
+    margin-bottom: 20rpx;
 }
 .masthead-top {
     display: flex;
@@ -535,16 +527,16 @@ page {
     text-align: right;
 }
 .masthead-title {
-    font-size: 72rpx;
+    font-size: 52rpx;
     font-weight: 900;
-    letter-spacing: 8rpx;
+    letter-spacing: 6rpx;
     line-height: 1;
     color: #1a1a1a;
 }
 .masthead-rule {
     height: 4rpx;
     background: #1a1a1a;
-    margin-top: 16rpx;
+    margin-top: 10rpx;
 }
 
 /* ========================================
@@ -555,20 +547,199 @@ page {
     flex-direction: column;
 }
 
-/* ===== 情绪天气首屏 ===== */
+/* ===== 情绪天气首屏（渐变天空 + 装饰层 + 宠物舞台 + 底部 dock） ===== */
 .mood-hero {
+    position: relative;
     border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    background: #ffffff;
-    padding: 32rpx 28rpx 28rpx;
-    margin-bottom: 32rpx;
-    transition: background-color 0.35s ease;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    border-radius: 8rpx;
+    overflow: hidden;
+    padding: 32rpx 28rpx 20rpx;
+    margin-bottom: 20rpx;
+    background: linear-gradient(180deg, #fff3d1 0%, #fbe3a6 100%);
+    transition: background 0.4s ease;
 }
-.mood-scene {
+/* 天气修饰类：切换渐变天空 */
+.mood-hero--default {
+    background: linear-gradient(180deg, #fff3d1 0%, #fbe3a6 100%);
+}
+.mood-hero--sunny {
+    background: linear-gradient(180deg, #ffe07a 0%, #f6c445 100%);
+}
+.mood-hero--breeze {
+    background: linear-gradient(180deg, #d2f1e7 0%, #9dd9c5 100%);
+}
+.mood-hero--cloudy {
+    background: linear-gradient(180deg, #cbd2dc 0%, #a8b0bc 100%);
+}
+.mood-hero--rain {
+    background: linear-gradient(180deg, #9db9d3 0%, #6e8fb0 100%);
+}
+.mood-hero--storm {
+    background: linear-gradient(180deg, #63678e 0%, #4b4e6d 100%);
+}
+
+/* 装饰层：绝对定位铺满，不拦截点击 */
+.mood-deco {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+.mood-deco-sun {
+    position: absolute;
+    right: -52rpx;
+    top: -52rpx;
+    width: 192rpx;
+    height: 192rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.42);
+    box-shadow:
+        0 0 0 36rpx rgba(255, 255, 255, 0.16),
+        0 0 0 80rpx rgba(255, 255, 255, 0.08);
+}
+/* 非晴朗/默认态隐藏太阳 */
+.mood-hero--breeze .mood-deco-sun,
+.mood-hero--cloudy .mood-deco-sun,
+.mood-hero--rain .mood-deco-sun,
+.mood-hero--storm .mood-deco-sun {
+    opacity: 0;
+}
+.mood-deco-cloud {
+    position: absolute;
+    background: rgba(255, 255, 255, 0.5);
+    border-radius: 999rpx;
+}
+.mood-deco-cloud::before {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: inherit;
+}
+.mood-deco-cloud--1 {
+    left: -24rpx;
+    top: 48rpx;
+    width: 140rpx;
+    height: 44rpx;
+}
+.mood-deco-cloud--1::before {
+    left: 32rpx;
+    top: -26rpx;
+    width: 60rpx;
+    height: 56rpx;
+}
+.mood-deco-cloud--2 {
+    right: 8rpx;
+    bottom: 150rpx;
+    width: 108rpx;
+    height: 36rpx;
+}
+.mood-deco-cloud--2::before {
+    left: 24rpx;
+    top: -20rpx;
+    width: 48rpx;
+    height: 44rpx;
+}
+/* 云可见性：默认只露右下淡云；微风/阴天双云；小雨/暴雨留左上云 */
+.mood-deco-cloud {
+    opacity: 0;
+}
+.mood-hero--default .mood-deco-cloud--2 {
+    opacity: 1;
+}
+.mood-hero--breeze .mood-deco-cloud,
+.mood-hero--cloudy .mood-deco-cloud,
+.mood-hero--rain .mood-deco-cloud--1,
+.mood-hero--storm .mood-deco-cloud--1 {
+    opacity: 1;
+}
+/* 阴天云更白 */
+.mood-hero--cloudy .mood-deco-cloud {
+    background: rgba(255, 255, 255, 0.62);
+}
+/* 微风：云缓慢漂移 */
+.mood-hero--breeze .mood-deco-cloud {
+    animation: moodCloudDrift 5s ease-in-out infinite;
+}
+@keyframes moodCloudDrift {
+    0%, 100% { transform: translateX(0); }
+    50% { transform: translateX(16rpx); }
+}
+
+/* 雨线层（重复线性渐变 + 下落动画） */
+.mood-deco-drops {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0;
+    background-image: repeating-linear-gradient(
+        102deg,
+        transparent 0rpx,
+        transparent 42rpx,
+        rgba(255, 255, 255, 0.42) 42rpx,
+        rgba(255, 255, 255, 0.42) 45rpx,
+        transparent 45rpx,
+        transparent 60rpx
+    );
+}
+.mood-hero--rain .mood-deco-drops,
+.mood-hero--storm .mood-deco-drops {
+    opacity: 1;
+    animation: moodRainFall 0.9s linear infinite;
+}
+/* 暴雨：雨线更密 */
+.mood-hero--storm .mood-deco-drops {
+    background-image: repeating-linear-gradient(
+        102deg,
+        transparent 0rpx,
+        transparent 18rpx,
+        rgba(255, 255, 255, 0.6) 18rpx,
+        rgba(255, 255, 255, 0.6) 21rpx,
+        transparent 21rpx,
+        transparent 40rpx,
+        rgba(255, 255, 255, 0.45) 40rpx,
+        rgba(255, 255, 255, 0.45) 43rpx,
+        transparent 43rpx,
+        transparent 60rpx
+    );
+}
+@keyframes moodRainFall {
+    from { background-position: 0 0; }
+    to { background-position: 0 60rpx; }
+}
+/* 闪电（仅暴雨，闪烁） */
+.mood-deco-bolt {
+    position: absolute;
+    right: 68rpx;
+    top: 56rpx;
+    font-size: 44rpx;
+    line-height: 1;
+    opacity: 0;
+}
+.mood-hero--storm .mood-deco-bolt {
+    opacity: 0.9;
+    animation: moodBoltFlash 2.6s ease-in-out infinite;
+}
+@keyframes moodBoltFlash {
+    0%, 88%, 100% { opacity: 0.15; }
+    92% { opacity: 0.95; }
+}
+
+/* 内容层：盖在装饰层上，保证可点 + 白底对比 */
+.mood-content {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
 }
+
+/* 气泡（白底黑边硬阴影 + 小尾巴，文案变化时弹入） */
 .mood-speech {
     position: relative;
     display: block;
@@ -576,9 +747,14 @@ page {
     border: 2rpx solid #1a1a1a;
     border-radius: 16rpx;
     box-shadow: 3rpx 3rpx 0 #1a1a1a;
-    padding: 16rpx 24rpx;
-    margin-bottom: 22rpx;
+    padding: 14rpx 24rpx;
+    margin-bottom: 20rpx;
     max-width: 480rpx;
+    animation: moodSpeechPop 0.25s ease;
+}
+@keyframes moodSpeechPop {
+    from { opacity: 0; transform: scale(0.92) translateY(6rpx); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
 }
 .mood-speech::after {
     content: "";
@@ -593,19 +769,60 @@ page {
     border-bottom: 2rpx solid #1a1a1a;
 }
 .mood-speech-text {
-    font-size: 28rpx;
-    font-weight: 700;
+    font-size: 30rpx;
+    font-weight: 800;
     line-height: 1.4;
     color: #1a1a1a;
     letter-spacing: 1rpx;
 }
-.mood-pet {
-    margin-bottom: 8rpx;
-}
-.mood-options {
+
+/* 宠物舞台：光晕 + 地面阴影 */
+.mood-stage {
+    position: relative;
     display: flex;
-    gap: 12rpx;
-    margin-bottom: 16rpx;
+    align-items: flex-end;
+    justify-content: center;
+    height: 260rpx;
+    width: 100%;
+    margin-bottom: 12rpx;
+}
+.mood-stage-glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 280rpx;
+    height: 280rpx;
+    margin-left: -140rpx;
+    margin-top: -150rpx;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.34);
+}
+.mood-stage-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: 12rpx;
+    width: 180rpx;
+    height: 30rpx;
+    margin-left: -90rpx;
+    border-radius: 50%;
+    background: rgba(26, 26, 26, 0.16);
+}
+.mood-stage-pet {
+    position: relative;
+    z-index: 1;
+}
+
+/* 天气底部 dock（5 个选项不再各自带黑框） */
+.dock {
+    display: flex;
+    gap: 8rpx;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.92);
+    border: 2rpx solid #1a1a1a;
+    border-radius: 24rpx;
+    padding: 10rpx;
+    box-shadow: 4rpx 4rpx 0 rgba(26, 26, 26, 0.22);
+    box-sizing: border-box;
 }
 .mood-option {
     flex: 1;
@@ -613,39 +830,56 @@ page {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6rpx;
-    border: 2rpx solid #1a1a1a;
-    border-radius: 12rpx;
-    background: #ffffff;
+    gap: 4rpx;
+    border: 2rpx solid transparent;
+    border-radius: 16rpx;
+    background: transparent;
     color: #1a1a1a;
-    padding: 14rpx 2rpx 12rpx;
+    padding: 12rpx 2rpx 10rpx;
     box-sizing: border-box;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 .mood-option:active {
     transform: translate(1rpx, 1rpx);
 }
 .mood-option--sel {
+    border-color: #1a1a1a;
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
-    transform: translate(-1rpx, -1rpx);
+    transform: translate(-2rpx, -2rpx);
 }
 .mood-option--dark {
     color: #ffffff;
 }
 .mood-option-ico {
-    font-size: 40rpx;
+    font-size: 44rpx;
     line-height: 1;
 }
 .mood-option-label {
     font-size: 20rpx;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 1rpx;
     line-height: 1;
 }
+
+/* 固定高度 meta 行：未选中提示 / 选中 chips 同位置切换，消除跳动 */
 .mood-meta {
+    height: 60rpx;
     display: flex;
     justify-content: center;
+    align-items: center;
     gap: 12rpx;
-    flex-wrap: wrap;
+    margin-top: 12rpx;
+    width: 100%;
+}
+.mood-meta-hint {
+    font-size: 20rpx;
+    font-weight: 600;
+    color: rgba(26, 26, 26, 0.5);
+    letter-spacing: 2rpx;
+}
+.mood-hero--rain .mood-meta-hint,
+.mood-hero--storm .mood-meta-hint {
+    color: rgba(255, 255, 255, 0.7);
 }
 .mood-chip {
     border: 2rpx solid #1a1a1a;
@@ -657,10 +891,26 @@ page {
     font-weight: 700;
     letter-spacing: 1rpx;
     line-height: 1;
+    animation: moodChipIn 0.25s ease;
+}
+@keyframes moodChipIn {
+    from { opacity: 0; transform: translateY(8rpx); }
+    to { opacity: 1; transform: translateY(0); }
 }
 .mood-chip--red {
     background: #cc4b37;
     color: #ffffff;
+}
+
+/* 减少动态偏好：关闭装饰动画 */
+@media (prefers-reduced-motion: reduce) {
+    .mood-deco-drops,
+    .mood-deco-bolt,
+    .mood-hero--breeze .mood-deco-cloud,
+    .mood-speech,
+    .mood-chip {
+        animation: none !important;
+    }
 }
 
 /* ★ 好友挑战卡片 */
@@ -727,8 +977,8 @@ page {
     background: #fff;
     border: 2rpx solid #1a1a1a;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    padding: 40rpx 32rpx;
-    margin-bottom: 16rpx;
+    padding: 20rpx 24rpx;
+    margin-bottom: 12rpx;
     transform: skewX(-6deg);
 }
 .daily-row-inner {
@@ -748,14 +998,14 @@ page {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 72rpx;
+    width: 60rpx;
     flex-shrink: 0;
     line-height: 1;
 }
 .daily-row-animal {
     position: relative;
-    width: 58rpx;
-    height: 58rpx;
+    width: 46rpx;
+    height: 46rpx;
     flex-shrink: 0;
     overflow: hidden;
     border-radius: 50%;
@@ -766,12 +1016,12 @@ page {
 }
 .daily-row-animal:nth-child(2) {
     z-index: 2;
-    margin-top: -14rpx;
+    margin-top: -11rpx;
     transform: translateX(3rpx);
 }
 .daily-row-animal:nth-child(3) {
     z-index: 1;
-    margin-top: -14rpx;
+    margin-top: -11rpx;
     transform: translateX(-1rpx) rotate(4deg);
 }
 .daily-row-left {
@@ -782,14 +1032,14 @@ page {
     min-width: 0;
 }
 .daily-row-label {
-    font-size: 38rpx;
+    font-size: 28rpx;
     font-weight: 900;
     color: #1a1a1a;
     letter-spacing: 3rpx;
     line-height: 1.2;
 }
 .daily-row-sub {
-    font-size: 24rpx;
+    font-size: 20rpx;
     color: #999;
     font-weight: 500;
     letter-spacing: 1rpx;
@@ -797,7 +1047,7 @@ page {
 .daily-row-tools {
     display: flex;
     align-items: center;
-    gap: 10rpx;
+    gap: 8rpx;
     flex-shrink: 0;
 }
 .daily-row-icon {
@@ -807,9 +1057,9 @@ page {
     align-items: center;
     justify-content: center;
     gap: 6rpx;
-    min-width: 112rpx;
-    height: 84rpx;
-    padding: 0 14rpx;
+    min-width: 92rpx;
+    height: 56rpx;
+    padding: 0 12rpx;
     border: 2rpx solid #1a1a1a;
     border-radius: 999rpx;
     background: rgba(255, 255, 255, 0.9);
@@ -821,18 +1071,18 @@ page {
     box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
 }
 .daily-row-icon-char {
-    font-size: 24rpx;
+    font-size: 22rpx;
     line-height: 1;
 }
 .daily-row-icon-label {
-    font-size: 18rpx;
+    font-size: 16rpx;
     font-weight: 700;
     color: #4e4a45;
     line-height: 1;
     letter-spacing: 1rpx;
 }
 .daily-row-icon-badge {
-    font-size: 16rpx;
+    font-size: 14rpx;
     font-weight: 900;
     color: #cc4b37;
     line-height: 1;
@@ -842,8 +1092,8 @@ page {
     position: absolute;
     right: -4rpx;
     top: -4rpx;
-    width: 20rpx;
-    height: 20rpx;
+    width: 16rpx;
+    height: 16rpx;
     border-radius: 50%;
     background: #cc4b37;
     z-index: 10;
@@ -853,8 +1103,8 @@ page {
     animation: reddotPulse 1.8s ease-in-out infinite;
 }
 .daily-reddot-inner {
-    width: 8rpx;
-    height: 8rpx;
+    width: 6rpx;
+    height: 6rpx;
     border-radius: 50%;
     background: #fff;
     animation: reddotInner 1.8s ease-in-out infinite;
@@ -868,87 +1118,43 @@ page {
     50% { opacity: 0.5; }
 }
 
-/* 场景卡片网格 */
+/* 场景入口：一排 6 个等宽小方块（两字短名，保留单色） */
 .scene-grid {
     display: flex;
-    flex-direction: column;
-    gap: 24rpx;
-    margin-bottom: 24rpx;
+    gap: 8rpx;
+    margin-bottom: 16rpx;
 }
 
-.scene-row {
-    display: flex;
-    gap: 16rpx;
-}
-
-/* 卡片：平行四边形（斜边带边框），内容反斜保持正立 */
 .scene-card {
     position: relative;
     flex: 1;
     min-width: 0;
-    border: 2rpx solid #1a1a1a;
-    padding: 32rpx 28rpx;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    transform: skewX(-6deg);
-    animation: sceneIn 0.4s ease backwards;
-}
-.scene-card-inner {
-    transform: skewX(6deg);
     display: flex;
+    flex-direction: column;
     align-items: center;
-}
-.scene-row:nth-child(1) .scene-card { animation-delay: 0.05s; }
-.scene-row:nth-child(2) .scene-card { animation-delay: 0.13s; }
-.scene-row:nth-child(3) .scene-card { animation-delay: 0.21s; }
-@keyframes sceneIn {
-    from { opacity: 0; transform: skewX(-6deg) translateY(16rpx); }
-    to { opacity: 1; transform: skewX(-6deg) translateY(0); }
+    justify-content: center;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 10rpx;
+    padding: 16rpx 4rpx;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    box-sizing: border-box;
 }
 .scene-card:active {
-    transform: skewX(-6deg) translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
-}
-.scene-card-body {
-    flex: 1;
-    min-width: 0;
-}
-.scene-card-eyebrow {
-    font-size: 16rpx;
-    font-weight: 700;
-    opacity: 0.4;
-    letter-spacing: 2rpx;
-    margin-bottom: 8rpx;
-    display: block;
-}
-.scene-card-work .scene-card-eyebrow {
-    color: #3b5998;
-}
-.scene-card-study .scene-card-eyebrow {
-    color: #b8960c;
-}
-.scene-card-family .scene-card-eyebrow {
-    color: #cc4b37;
-}
-.scene-card-life .scene-card-eyebrow {
-    color: #2e8b57;
-}
-.scene-card-love .scene-card-eyebrow {
-    color: #b4447a;
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 0 0 0 #1a1a1a;
 }
 .scene-card-name {
-    font-size: 34rpx;
+    font-size: 26rpx;
     font-weight: 900;
     color: #1a1a1a;
-    display: block;
-    margin-bottom: 6rpx;
     line-height: 1.2;
+    white-space: nowrap;
 }
-.scene-card-arrow {
-    font-size: 32rpx;
-    color: #1a1a1a;
-    opacity: 0.35;
-    flex-shrink: 0;
-    margin-left: 12rpx;
+.scene-card-lock {
+    font-size: 16rpx;
+    line-height: 1;
+    margin-top: 4rpx;
+    opacity: 0.55;
 }
 
 /* 场景卡片平铺单色 */
@@ -970,15 +1176,12 @@ page {
 .scene-card-mix {
     background-color: #ececea;
 }
-.scene-card-mix .scene-card-eyebrow {
-    color: #cc4b37;
-}
 .scene-card-mix-locked {
     opacity: 0.55;
 }
 
 .home-footnote {
-    margin-top: 40rpx;
+    margin-top: 24rpx;
     font-size: 20rpx;
     color: #999;
     text-align: center;
@@ -987,7 +1190,7 @@ page {
 
 /* ★ 只想释放入口 */
 .release-entry {
-    margin-top: 32rpx;
+    margin-top: 20rpx;
     display: flex;
     align-items: center;
     gap: 20rpx;
@@ -995,14 +1198,14 @@ page {
     background: #1a1a1a;
     color: #f9f8f6;
     box-shadow: 4rpx 4rpx 0 #cc4b37;
-    padding: 24rpx 28rpx;
+    padding: 16rpx 24rpx;
 }
 .release-entry:active {
     transform: translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #cc4b37;
 }
 .release-entry-icon {
-    font-size: 40rpx;
+    font-size: 32rpx;
     line-height: 1;
     flex-shrink: 0;
 }
@@ -1014,14 +1217,14 @@ page {
     gap: 4rpx;
 }
 .release-entry-title {
-    font-size: 26rpx;
+    font-size: 24rpx;
     font-weight: 900;
     color: #f9f8f6;
     letter-spacing: 2rpx;
     line-height: 1.3;
 }
 .release-entry-sub {
-    font-size: 18rpx;
+    font-size: 16rpx;
     color: #999;
     letter-spacing: 1rpx;
 }
