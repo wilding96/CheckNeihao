@@ -6,56 +6,45 @@ import {
     buildDesktopPetSvg,
     drawDesktopPetToCanvas,
     getPetActions,
+    getPetCoatName,
+    getPetPalette,
     getPetShapes,
-    petVisualFromGenome,
     randomPetVisual,
 } from "../src/data/desktop-pets.ts";
 
-const BASE_GENOME = {
-    srcIdx: 10,
-    morphIdx: 2,
-    strength: 3.4,
-    sx: 1,
-    sy: 1,
-    rot: 0,
-    mirror: false,
-    schemeIdx: 0,
-};
-
-test("同一基因组始终生成同一只宠物", () => {
-    const first = petVisualFromGenome(BASE_GENOME);
-    const second = petVisualFromGenome({ ...BASE_GENOME });
-    assert.deepEqual(first, second);
-    assert.equal(buildDesktopPetSvg(first), buildDesktopPetSvg(second));
+test("同一外观始终生成同一张宠物 SVG", () => {
+    const visual = { species: "cat", coat: "orange", eyes: "happy", mouth: "shy" };
+    assert.equal(
+        buildDesktopPetSvg(visual),
+        buildDesktopPetSvg({ ...visual }),
+    );
 });
 
-test("普通基因组覆盖猫、猪、熊，稀有基因组固定为猫", () => {
-    const species = new Set();
+test("三种物种随机外观合法，且不再产生稀有花色", () => {
+    const speciesSet = new Set();
     const coats = new Set();
 
-    for (let srcIdx = 0; srcIdx < 23; srcIdx += 1) {
-        for (let schemeIdx = 0; schemeIdx < 6; schemeIdx += 1) {
-            const visual = petVisualFromGenome({
-                ...BASE_GENOME,
-                srcIdx,
-                morphIdx: srcIdx % 6,
-                schemeIdx,
-            });
-            species.add(visual.species);
+    for (const species of ["cat", "pig", "bear"]) {
+        for (let i = 0; i < 40; i += 1) {
+            const visual = randomPetVisual(species);
+            assert.equal(visual.species, species);
+            assert.ok(visual.coat);
+            assert.ok(visual.eyes);
+            assert.ok(visual.mouth);
+            assert.doesNotMatch(visual.coat, /^rare-cat-/);
+            assert.ok(getPetPalette(visual).body, `${species}/${visual.coat} 缺少主色`);
+            assert.match(getPetCoatName(visual.coat), /\S/);
+            speciesSet.add(visual.species);
             coats.add(visual.coat);
         }
     }
 
-    assert.deepEqual([...species].sort(), ["bear", "cat", "pig"]);
-    assert.equal(coats.size, 10);
-
-    const rare = petVisualFromGenome({ ...BASE_GENOME, schemeIdx: 8 });
-    assert.equal(rare.species, "cat");
-    assert.match(rare.coat, /^rare-cat-/);
+    assert.deepEqual([...speciesSet].sort(), ["bear", "cat", "pig"]);
+    assert.ok(coats.size >= 3);
 });
 
 test("动作会覆盖表情，且专属动作只属于对应物种", () => {
-    const visual = petVisualFromGenome(BASE_GENOME);
+    const visual = { species: "cat", coat: "orange", eyes: "normal", mouth: "normal" };
     const heart = applyPetAction(visual, "heart");
     assert.equal(heart.eyes, "hearts");
     assert.equal(heart.mouth, "smile");
@@ -83,7 +72,12 @@ test("首页随机宠物会固定物种并生成合法外观", () => {
 });
 
 test("宠物 SVG 不再使用 distort 滤镜", () => {
-    const svg = buildDesktopPetSvg(petVisualFromGenome(BASE_GENOME));
+    const svg = buildDesktopPetSvg({
+        species: "cat",
+        coat: "orange",
+        eyes: "normal",
+        mouth: "normal",
+    });
     assert.match(svg, /^<svg /);
     assert.match(svg, /<title>猫 · /);
     assert.match(svg, /<path /);

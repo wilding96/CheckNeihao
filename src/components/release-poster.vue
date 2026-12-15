@@ -27,21 +27,17 @@
             </text>
         </view>
 
-        <!-- 猫（右侧放大）+ 背景底色 -->
+        <!-- 宠物（右侧放大）+ 背景底色 -->
         <view
-            class="poster-cat"
-            :class="{ 'is-interactive': revealPhase === 'revealed' }"
+            class="poster-cat is-interactive"
             :style="catBgStyle"
             @click="triggerPetAction()"
         >
             <view class="pet-motion" :class="'action-' + activeAction">
-                <!-- 宠物（普通款直接显示；稀有款揭晓后显示） -->
                 <image
-                    v-if="revealPhase === 'revealed'"
                     :src="catSvg"
                     mode="aspectFit"
                     class="poster-cat-img"
-                    :class="{ 'is-revealed': revealPhase === 'revealed' }"
                 />
                 <view v-if="actionParticles.length" class="pet-action-effects">
                     <text
@@ -52,36 +48,9 @@
                     >{{ particle.char }}</text>
                 </view>
             </view>
-            <text v-if="revealPhase === 'revealed'" class="pet-action-label">
+            <text class="pet-action-label">
                 {{ currentActionLabel }}
             </text>
-            <!-- 拆盲盒：抖动 → 闪光 -->
-            <view v-if="revealPhase !== 'revealed'" class="rarity-reveal">
-                <view v-if="revealPhase === 'box'" class="rarity-box">
-                    <text class="rarity-box-gift">🎁</text>
-                    <text class="rarity-box-q">?</text>
-                </view>
-                <view v-if="revealPhase === 'flash'" class="rarity-flash" :class="{ 'is-rare': isShiny }"></view>
-            </view>
-            <!-- 稀有度标签 -->
-            <view
-                v-if="isShiny && revealPhase === 'revealed' && rarity"
-                class="rarity-tag"
-                :class="'rarity-' + rarity.toLowerCase()"
-            >
-                <text class="rarity-tag-label">{{ rarity }}</text>
-                <text class="rarity-tag-title">{{ title }}</text>
-            </view>
-            <!-- 异色闪光星星（揭晓后） -->
-            <view v-if="isShiny && revealPhase === 'revealed'" class="shiny-sparks">
-                <text
-                    v-for="(s, i) in sparkStars"
-                    :key="i"
-                    class="spark-star"
-                    :class="'st' + ((i % 5) + 1)"
-                    :style="s.style"
-                >{{ s.char }}</text>
-            </view>
         </view>
 
         <!-- 诊断书抬头（人格化） -->
@@ -116,9 +85,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onBeforeUnmount, getCurrentInstance } from "vue";
+import { computed, ref, onBeforeUnmount, getCurrentInstance } from "vue";
 import { themeConfetti } from "@/data/release-themes";
-import { useCatGenerator, svgToDataUrl } from "@/composables/use-cat-generator";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import {
     applyPetAction,
     buildDesktopPetSvg,
@@ -126,6 +95,7 @@ import {
     getPetAction,
     getPetActions,
     getPetPalette,
+    svgToDataUrl,
     type PetAction,
     type PetVisual,
 } from "@/data/desktop-pets";
@@ -136,41 +106,14 @@ const props = defineProps<{
     personaName?: string;
     personaPrescription?: string;
     confettiTheme?: string;
-    forceShiny?: boolean;
-    forceRare?: boolean;
 }>();
 
 // 海报主文：有人格处方时用处方（诊断书），否则回落到随机治愈语
 const displayMessage = computed(() => props.personaPrescription || props.message);
 
-const { pet, genome, randomize, isShiny, rarity, title, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
-
-watch(() => props.forceShiny, (v) => {
-    setForceShiny(v ?? false);
-});
-
-// ===== 拆盲盒揭示：抖动 → 闪光 → 揭晓 =====
-type RevealPhase = "box" | "flash" | "revealed";
-const revealPhase = ref<RevealPhase>("revealed");
-
-function startReveal() {
-    revealPhase.value = "box";
-    setTimeout(() => { revealPhase.value = "flash"; }, 750);
-    setTimeout(() => { revealPhase.value = "revealed"; }, 1200);
-}
-
-onMounted(() => {
-    randomize();
-    let forceRare = props.forceRare;
-    try {
-        if (uni.getStorageSync("force_rare") === "1") forceRare = true;
-    } catch { /* 静默 */ }
-    if (forceRare) {
-        // 调试：强制 UR 稀有猫（霓虹缅因）
-        genome.value = { ...genome.value, schemeIdx: 8 };
-    }
-    startReveal();
-});
+// 宠物伴侣：海报展示今日值班小队的主角
+const petTeam = getDailyPetTeam();
+const pet = computed<PetVisual>(() => petTeam.lead.visual);
 
 const activeAction = ref<PetAction>("idle");
 const actionParticleKey = ref(0);
@@ -231,7 +174,6 @@ function spawnPetParticles(kind?: string) {
 }
 
 function triggerPetAction(action?: PetAction) {
-    if (revealPhase.value !== "revealed") return;
     clearPetActionTimer();
 
     const available = getPetActions(pet.value.species).filter((item) => item.id !== "idle");
@@ -254,32 +196,6 @@ function triggerPetAction(action?: PetAction) {
 }
 
 onBeforeUnmount(clearPetActionTimer);
-
-// 异色闪光星星
-const STAR_CHARS = ["✦", "✧", "✦", "✨", "✧", "✦", "★", "✧", "✦", "⚝", "✧", "✦"];
-const STAR_POSITIONS = [
-  { l: -2, t: 5 }, { l: 28, t: -2 }, { l: 58, t: 3 }, { l: 87, t: -1 },
-  { l: -2, t: 28 }, { l: 94, t: 14 }, { l: -1, t: 52 }, { l: 95, t: 42 },
-  { l: 4, t: 78 }, { l: 88, t: 74 }, { l: 22, t: 96 }, { l: 68, t: 95 },
-];
-const sparkStars = computed(() =>
-  STAR_CHARS.map((ch, i) => {
-    const pos = STAR_POSITIONS[i];
-    const size = 12 + ((i * 5) % 10);
-    const dur = (1.8 + ((i * 0.37) % 2.2)).toFixed(2);
-    const del = (i * 0.19).toFixed(2);
-    return {
-      char: ch,
-      style: {
-        left: pos.l + "%",
-        top: pos.t + "%",
-        fontSize: size + "px",
-        "--dur": dur + "s",
-        "--del": del + "s",
-      },
-    };
-  }),
-);
 
 function colorWithAlpha(hex: string, alpha: number): string {
     const normalized = hex.replace("#", "");
@@ -707,115 +623,6 @@ async function savePoster() {
     100% { transform: translateY(-120rpx) scale(1.08); opacity: 0; }
 }
 
-/* ===== 拆盲盒揭示 ===== */
-.rarity-reveal {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 4;
-}
-.rarity-box {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    animation: rarityBoxOpen 0.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-}
-.rarity-box-gift {
-    font-size: 84rpx;
-    line-height: 1;
-    animation: rarityGiftBounce 0.35s ease-in-out infinite alternate;
-}
-.rarity-box-q {
-    font-size: 44rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    line-height: 1;
-    margin-top: 8rpx;
-    animation: rarityQPulse 0.7s ease-in-out infinite;
-}
-.rarity-flash {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff 0%, #f7f7f3 42%, transparent 72%);
-    animation: rarityFlash 0.45s ease-out forwards;
-}
-.rarity-flash.is-rare {
-    background: radial-gradient(circle, #fff 0%, #ffe9a8 42%, #ffb84d 66%, transparent 82%);
-}
-.poster-cat-img.is-revealed {
-    animation: rarityReveal 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-.rarity-tag {
-    position: absolute;
-    top: -8rpx;
-    right: -8rpx;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2rpx;
-    padding: 8rpx 14rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 rgba(0, 0, 0, 0.35);
-    z-index: 6;
-    animation: rarityTagDrop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both;
-}
-.rarity-tag-label {
-    font-size: 26rpx;
-    font-weight: 900;
-    color: #fff;
-    letter-spacing: 2rpx;
-    line-height: 1;
-    text-shadow: 0 1rpx 0 rgba(0, 0, 0, 0.2);
-}
-.rarity-tag-title {
-    font-size: 18rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-    line-height: 1;
-}
-.rarity-sr { background: #6db1ff; }
-.rarity-ssr { background: #ffb84d; }
-.rarity-ur { background: #c98bff; }
-
-@keyframes rarityBoxOpen {
-    0% { transform: rotate(0deg) scale(1); opacity: 1; }
-    12% { transform: rotate(-8deg) scale(1); }
-    28% { transform: rotate(8deg) scale(1.04); }
-    44% { transform: rotate(-6deg) scale(1.08); }
-    60% { transform: rotate(4deg) scale(1.12); }
-    78% { transform: rotate(0deg) scale(1.25); opacity: 1; }
-    100% { transform: scale(1.45); opacity: 0; }
-}
-@keyframes rarityGiftBounce {
-    from { transform: translateY(0); }
-    to { transform: translateY(-14rpx); }
-}
-@keyframes rarityQPulse {
-    0%, 100% { opacity: 0.35; transform: scale(1); }
-    50% { opacity: 1; transform: scale(1.18); }
-}
-@keyframes rarityFlash {
-    0% { opacity: 0; transform: scale(0.2); }
-    25% { opacity: 1; transform: scale(1.5); }
-    100% { opacity: 0; transform: scale(2.4); }
-}
-@keyframes rarityReveal {
-    0% { opacity: 0; transform: scale(0.15) translateY(70rpx); }
-    50% { opacity: 1; transform: scale(1.22) translateY(-18rpx); }
-    72% { transform: scale(0.92) translateY(5rpx); }
-    88% { transform: scale(1.04) translateY(-2rpx); }
-    100% { opacity: 1; transform: scale(1) translateY(0); }
-}
-@keyframes rarityTagDrop {
-    0% { opacity: 0; transform: translateY(-46rpx) scale(0.4); }
-    60% { opacity: 1; transform: translateY(6rpx) scale(1.08); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
 /* ── 诊断书抬头（人格化） ── */
 .poster-head {
     position: relative;
@@ -1012,34 +819,6 @@ async function savePoster() {
     }
 }
 
-/* ── 异色闪光星星 ── */
-.shiny-sparks {
-    position: absolute;
-    top: -14px;
-    left: -14px;
-    width: calc(100% + 28px);
-    height: calc(100% + 28px);
-    pointer-events: none;
-    z-index: 6;
-    overflow: visible;
-}
-.spark-star {
-    position: absolute;
-    opacity: 0;
-    animation: sparkleTwinkle var(--dur) ease-in-out infinite;
-    animation-delay: var(--del);
-}
-.st1 { animation: sparkleTwinkle 2s ease-in-out infinite; }
-.st2 { animation: sparkleTwinkle 2.2s ease-in-out infinite; }
-.st3 { animation: sparkleTwinkle 1.8s ease-in-out infinite; }
-.st4 { animation: sparkleTwinkle 2.5s ease-in-out infinite; }
-.st5 { animation: sparkleTwinkle 2.1s ease-in-out infinite; }
-@keyframes sparkleTwinkle {
-    0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
-    25% { opacity: 1; transform: scale(1.15) rotate(60deg); }
-    50% { opacity: 0.2; transform: scale(0.6) rotate(120deg); }
-    75% { opacity: 0.85; transform: scale(1.05) rotate(180deg); }
-}
 /* 保存海报按钮状态 + 隐藏 canvas */
 .poster-wrap { display: flex; flex-direction: column; width: 100%; }
 .poster-save {
@@ -1065,14 +844,7 @@ async function savePoster() {
 @media (prefers-reduced-motion: reduce) {
     .pet-motion,
     .pet-particle,
-    .rarity-box,
-    .rarity-box-gift,
-    .rarity-box-q,
-    .rarity-flash,
-    .poster-cat-img.is-revealed,
-    .rarity-tag,
-    .confetti-p,
-    .spark-star {
+    .confetti-p {
         animation: none !important;
     }
 }

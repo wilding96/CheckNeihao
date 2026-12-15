@@ -96,7 +96,6 @@
                 :persona-name="personaName"
                 :persona-prescription="personaPrescription"
                 :confetti-theme="combo.theme.id"
-                :force-shiny="isCatSpecialUnlocked"
             />
             <view v-if="showShareBar" class="rs-share-bar">
                 <text class="rs-share-bar-text">· · · · · · · · · · · · · · ·</text>
@@ -113,7 +112,6 @@
                     :persona-name="personaName"
                     :persona-prescription="personaPrescription"
                     :confetti-theme="combo.theme.id"
-                    :force-shiny="isCatSpecialUnlocked"
                 />
             </view>
         </view>
@@ -173,7 +171,6 @@ defineEmits<{
 const { has: hasUnlock } = useUnlocks();
 const { combo, randomize } = useRelease();
 const { trackRelease } = useAnalytics();
-const isCatSpecialUnlocked = computed(() => hasUnlock("cat-special"));
 const petTeam = getDailyPetTeam();
 const resultPetAction = computed<PetAction>(() => {
     if (props.scoreMoodClass === "score-fever") return "sleep";

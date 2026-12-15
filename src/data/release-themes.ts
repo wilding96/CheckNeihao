@@ -9,16 +9,9 @@ export interface ReleaseTheme {
   err: string;
 }
 
-// ===== 猫咪元数据 =====
-export interface CatMeta {
-  id: string;
-  label: string;
-}
-
 // ===== 随机组合结果 =====
 export interface ReleaseCombo {
   theme: ReleaseTheme;
-  cat: CatMeta;
   msg: string;
 }
 
@@ -77,13 +70,6 @@ export const themes: ReleaseTheme[] = [
     fwHint: ["涓流充电", "快充模式", "⚡ 满电"],
     err: "[E] 电量焦虑已消除",
   },
-];
-
-export const cats: CatMeta[] = [
-  { id: "v1", label: "死鱼眼黑猫" },
-  { id: "v2", label: "圆眼红围脖" },
-  { id: "v3", label: "歪头大眼睛" },
-  { id: "v4", label: "仰头翻肚猫" },
 ];
 
 export const msgs: string[] = [

@@ -10,7 +10,7 @@
     "type-check": "vue-tsc --noEmit",
     "test:share": "node --test tests/page-share.test.mjs",
     "test:tabbar": "node --test tests/tabbar.test.mjs",
-    "test:cats": "node --test tests/desktop-pets.test.mjs tests/cat-generator.test.mjs tests/pet-companion-ui.test.mjs",
+    "test:cats": "node --test tests/desktop-pets.test.mjs tests/pet-companion-ui.test.mjs",
     "test:mood": "node --test tests/mood-cards.test.mjs"
   },
   "dependencies": {

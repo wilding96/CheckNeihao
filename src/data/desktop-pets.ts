@@ -1,5 +1,3 @@
-import type { CatGenome } from "./cat-genepool";
-
 export type PetSpecies = "cat" | "pig" | "bear";
 export type PetEyes =
   | "normal"
@@ -129,17 +127,6 @@ const COAT_NAMES: Record<string, string> = {
   polar: "北极熊",
 };
 
-const RARE_COAT_NAMES = [
-  "异色·虎斑",
-  "异色·三花",
-  "异色·缅因",
-  "异色·美短",
-  "异色·暹罗",
-  "异色·奶牛",
-  "异色·金吉拉",
-  "异色·玳瑁",
-];
-
 const COATS_BY_SPECIES: Record<PetSpecies, string[]> = {
   cat: ["orange", "calico", "cow", "tabby", "tuxedo"],
   pig: ["pink", "cream"],
@@ -259,89 +246,6 @@ const BASE_PALETTES: Record<string, Record<string, string>> = {
   },
 };
 
-const RARE_CAT_PALETTES: Record<string, string>[] = [
-  {
-    body: "#FFF0D0",
-    bodyDark: "#8B5E20",
-    accent: "#D49030",
-    belly: "#E8B860",
-    nose: "#FFF8E8",
-    eye: "#3A2008",
-    whisker: "#C88028",
-    blush: "#EAB8AA",
-  },
-  {
-    body: "#FFFFFF",
-    bodyDark: "#1A1A1A",
-    accent: "#D49030",
-    belly: "#F5E0C0",
-    nose: "#FFF8F0",
-    eye: "#2A2A2A",
-    whisker: "#C06020",
-    blush: "#F0B693",
-  },
-  {
-    body: "#F5E6C8",
-    bodyDark: "#5C3A1E",
-    accent: "#A0693D",
-    belly: "#E8CBA0",
-    nose: "#F0E0C8",
-    eye: "#2A1508",
-    whisker: "#C8914A",
-    blush: "#E8A060",
-  },
-  {
-    body: "#F0F0F0",
-    bodyDark: "#4A4A4A",
-    accent: "#A8A8A0",
-    belly: "#D0D0C8",
-    nose: "#E8E8E0",
-    eye: "#1A1A1A",
-    whisker: "#B8B0A0",
-    blush: "#EAB8AA",
-  },
-  {
-    body: "#F5E8D0",
-    bodyDark: "#4A3020",
-    accent: "#C8B8A0",
-    belly: "#F0E0D0",
-    nose: "#FAF0E0",
-    eye: "#1A0A05",
-    whisker: "#8B6548",
-    blush: "#F0B693",
-  },
-  {
-    body: "#FFFFFF",
-    bodyDark: "#1A1A1A",
-    accent: "#3A3A3A",
-    belly: "#F0F0E8",
-    nose: "#F8F8F8",
-    eye: "#0A0A0A",
-    whisker: "#606060",
-    blush: "#FFD3D6",
-  },
-  {
-    body: "#FFF8F0",
-    bodyDark: "#8B7858",
-    accent: "#C8B898",
-    belly: "#EDE0D0",
-    nose: "#F8F0E8",
-    eye: "#2A2018",
-    whisker: "#B8A080",
-    blush: "#F0B693",
-  },
-  {
-    body: "#F0D0B0",
-    bodyDark: "#4A2010",
-    accent: "#C08040",
-    belly: "#E8C8A8",
-    nose: "#F8E8D8",
-    eye: "#1A0800",
-    whisker: "#A06030",
-    blush: "#E8A060",
-  },
-];
-
 export const PET_ACTIONS: PetActionDefinition[] = [
   { id: "idle", label: "待机", duration: 0 },
   { id: "heart", label: "比心", eyes: "hearts", mouth: "smile", duration: 1400, effect: "hearts" },
@@ -354,47 +258,6 @@ export const PET_ACTIONS: PetActionDefinition[] = [
   { id: "mud_roll", label: "泥坑打滚", eyes: "happy", mouth: "smile", duration: 1700, effect: "mud", species: "pig" },
   { id: "back_scratch", label: "蹭背", eyes: "happy", mouth: "smile", duration: 1550, effect: "scratch", species: "bear" },
 ];
-
-function mod(value: number, size: number): number {
-  return ((Math.trunc(value) % size) + size) % size;
-}
-
-function finite(value: number, fallback = 0): number {
-  return Number.isFinite(value) ? value : fallback;
-}
-
-export function petVisualFromGenome(genome: CatGenome): PetVisual {
-  const srcIdx = finite(genome.srcIdx);
-  const morphIdx = finite(genome.morphIdx);
-  const schemeIdx = finite(genome.schemeIdx);
-  const strength = finite(genome.strength, 1);
-  const seed = Math.abs(
-    srcIdx * 37 +
-      morphIdx * 53 +
-      Math.round(strength * 10) * 17 +
-      schemeIdx * 29 +
-      (genome.mirror ? 11 : 0),
-  );
-  const isRareCat = schemeIdx >= 6;
-  const speciesRoll = isRareCat ? 0 : seed % 10;
-  const species: PetSpecies =
-    speciesRoll < 6 ? "cat" : speciesRoll < 8 ? "pig" : "bear";
-  const rareIndex = isRareCat ? mod(schemeIdx - 6, RARE_CAT_PALETTES.length) : 0;
-  const coats = COATS_BY_SPECIES[species];
-  const coatSeed = Math.abs(
-    srcIdx * 7 + morphIdx * 11 + schemeIdx * 13 + Math.round(strength * 3),
-  );
-  const coat = isRareCat
-    ? `rare-cat-${rareIndex}`
-    : coats[coatSeed % coats.length];
-
-  return {
-    species,
-    coat,
-    eyes: EYE_STYLES[(seed + morphIdx * 3) % EYE_STYLES.length],
-    mouth: MOUTH_STYLES[(seed + srcIdx * 2 + schemeIdx) % MOUTH_STYLES.length],
-  };
-}
 
 export function randomPetVisual(species?: PetSpecies): PetVisual {
   const speciesPool: PetSpecies[] = ["cat", "pig", "bear"];
@@ -434,17 +297,16 @@ export function getPetSpeciesName(species: PetSpecies): string {
 }
 
 export function getPetCoatName(coat: string): string {
-  if (coat.startsWith("rare-cat-")) {
-    return RARE_COAT_NAMES[mod(Number(coat.slice("rare-cat-".length)), RARE_COAT_NAMES.length)];
-  }
   return COAT_NAMES[coat] ?? coat;
 }
 
 export function getPetPalette(visual: PetVisual): Record<string, string> {
-  if (visual.coat.startsWith("rare-cat-")) {
-    return RARE_CAT_PALETTES[mod(Number(visual.coat.slice("rare-cat-".length)), RARE_CAT_PALETTES.length)];
-  }
   return BASE_PALETTES[visual.coat] ?? BASE_PALETTES.orange;
+}
+
+/** 把 SVG 字符串转为 data URL（可在 <image :src> 中使用） */
+export function svgToDataUrl(svg: string): string {
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 function resolvePaint(paint: PaintToken | undefined, palette: Record<string, string>): string {
@@ -658,7 +520,7 @@ export function getPetShapes(visual: PetVisual): PetShape[] {
         { kind: "path", d: "M 88 70 Q 94 68, 96 76", stroke: "bodyDark", strokeWidth: 3, strokeLinecap: "round", opacity: 0.5 },
       );
     }
-    if (visual.coat === "calico" || visual.coat.startsWith("rare-cat-")) {
+    if (visual.coat === "calico") {
       shapes.push(
         {
           kind: "path",

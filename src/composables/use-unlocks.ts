@@ -4,7 +4,6 @@
  * 纯 localStorage 实现。用户在连续签到达到里程碑时自动解锁对应奖励。
  *
  * 里程碑:
- *   3 天 — 限定猫咪配色
  *   7 天 — 专属释放主题
  *   14 天 — 解锁 MIX 混题模式
  *   30 天 — 大师勋章（可分享）
@@ -25,13 +24,6 @@ interface UnlockItem {
 }
 
 const UNLOCKS: UnlockItem[] = [
-  {
-    key: "cat-special",
-    name: "异色猫咪",
-    description: "解锁限定猫咪配色，释放海报出现稀有花色",
-    icon: "🐱",
-    unlockedAt: 3,
-  },
   {
     key: "theme-exclusive",
     name: "专属释放主题",

@@ -2,11 +2,11 @@ import {
     applyPetAction,
     buildDesktopPetSvg,
     randomPetVisual,
+    svgToDataUrl,
     type PetAction,
     type PetSpecies,
     type PetVisual,
 } from "@/data/desktop-pets";
-import { svgToDataUrl } from "@/composables/use-cat-generator";
 
 const STORAGE_KEY = "neihao_daily_pet_team_v1";
 const DAY_MS = 86400000;
