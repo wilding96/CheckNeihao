@@ -778,14 +778,13 @@ page {
     width: 120rpx;
     height: 64rpx;
     opacity: 0.5;
-    background-image:
-        conic-gradient(
-            rgba(26, 26, 26, 0.16) 0 25%,
-            transparent 0 50%,
-            rgba(26, 26, 26, 0.16) 0 75%,
-            transparent 0
-        );
-    background-size: 16rpx 16rpx;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(26, 26, 26, 0.16) 0,
+        rgba(26, 26, 26, 0.16) 8rpx,
+        transparent 8rpx,
+        transparent 16rpx
+    );
     pointer-events: none;
 }
 
@@ -1276,14 +1275,13 @@ page {
     width: 96rpx;
     height: 56rpx;
     opacity: 0.35;
-    background-image:
-        conic-gradient(
-            #3fe05a 0 25%,
-            transparent 0 50%,
-            #3fe05a 0 75%,
-            transparent 0
-        );
-    background-size: 14rpx 14rpx;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        #3fe05a 0,
+        #3fe05a 7rpx,
+        transparent 7rpx,
+        transparent 14rpx
+    );
     pointer-events: none;
 }
 
