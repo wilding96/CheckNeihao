@@ -241,3 +241,24 @@ test("卡页接入倾斜反光、处方笺与分享图入口", () => {
     assert.match(posterComponent, /canvasToTempFilePath/);
     assert.match(posterComponent, /saveImageToPhotosAlbum/);
 });
+
+test("宠物点击区不撑满整卡，展柜与抽卡页统一浅暖色", () => {
+    const cardComponent = read("src/components/mood-card.vue");
+    const galleryPage = read("src/pages/mood-card/gallery.vue");
+    const drawPage = read("src/pages/mood-card/index.vue");
+
+    const petRule = cardComponent.match(/\.mood-card__pet\s*\{([^}]*)\}/);
+    assert.ok(petRule);
+    assert.doesNotMatch(petRule[1], /width:\s*100%/);
+    assert.match(petRule[1], /flex:\s*1/);
+    assert.match(cardComponent, /@click\.stop="pokePet"/);
+
+    assert.doesNotMatch(galleryPage, /#211a2d|#2a2232|#372d34/);
+    const galleryPageRule = galleryPage.match(/\.gallery-page\s*\{([^}]*)\}/);
+    assert.ok(galleryPageRule);
+    assert.match(galleryPageRule[1], /#f7efe6/);
+    assert.match(galleryPageRule[1], /#f1e8e9/);
+    assert.match(galleryPageRule[1], /#e9e2ec/);
+    assert.ok(drawPage.includes("#f7efe6"));
+    assert.doesNotMatch(galleryPage, /\.preview\s*\{[^}]*rgba\(17,\s*12,\s*23/);
+});

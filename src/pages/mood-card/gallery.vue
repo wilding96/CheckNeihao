@@ -266,9 +266,9 @@ onShareAppMessage(() => ({
     box-sizing: border-box;
     overflow: hidden;
     background:
-        radial-gradient(circle at 50% 4%, rgba(255, 196, 150, 0.16) 0%, rgba(255, 196, 150, 0) 42%),
-        linear-gradient(180deg, #211a2d 0%, #2a2232 48%, #372d34 100%);
-    color: #fff8ee;
+        radial-gradient(circle at 50% 12%, #fffaf0 0%, rgba(255, 250, 240, 0) 46%),
+        linear-gradient(160deg, #f7efe6 0%, #f1e8e9 48%, #e9e2ec 100%);
+    color: #2c2722;
 }
 
 .gallery-glow {
@@ -282,13 +282,13 @@ onShareAppMessage(() => ({
 .gallery-glow--top {
     top: -260rpx;
     right: -220rpx;
-    background: radial-gradient(circle, rgba(227, 144, 196, 0.22) 0%, rgba(227, 144, 196, 0) 70%);
+    background: radial-gradient(circle, rgba(255, 210, 168, 0.55) 0%, rgba(255, 210, 168, 0) 70%);
 }
 
 .gallery-glow--bottom {
     bottom: -300rpx;
     left: -240rpx;
-    background: radial-gradient(circle, rgba(116, 144, 238, 0.22) 0%, rgba(116, 144, 238, 0) 70%);
+    background: radial-gradient(circle, rgba(196, 190, 240, 0.45) 0%, rgba(196, 190, 240, 0) 70%);
 }
 
 .gallery-header {
@@ -300,7 +300,7 @@ onShareAppMessage(() => ({
 .eyebrow {
     font-size: 20rpx;
     letter-spacing: 5rpx;
-    color: rgba(255, 248, 238, 0.5);
+    color: #9b8d80;
 }
 
 .title {
@@ -315,7 +315,7 @@ onShareAppMessage(() => ({
     display: block;
     margin-top: 12rpx;
     font-size: 23rpx;
-    color: rgba(255, 248, 238, 0.58);
+    color: #a79a8d;
 }
 
 .gallery-stage {
@@ -335,7 +335,7 @@ onShareAppMessage(() => ({
     width: 760rpx;
     height: 900rpx;
     transform: translateX(-50%);
-    background: radial-gradient(ellipse at 50% 20%, rgba(255, 214, 170, 0.2) 0%, rgba(255, 214, 170, 0) 62%);
+    background: radial-gradient(ellipse at 50% 20%, rgba(255, 214, 170, 0.32) 0%, rgba(255, 214, 170, 0) 62%);
     pointer-events: none;
 }
 
@@ -404,7 +404,7 @@ onShareAppMessage(() => ({
     height: 640rpx;
     transform: translateX(-50%);
     border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(255, 222, 186, 0.24) 0%, rgba(255, 222, 186, 0) 68%);
+    background: radial-gradient(ellipse, rgba(255, 244, 228, 0.7) 0%, rgba(255, 244, 228, 0) 68%);
     opacity: 0;
     transition: opacity 0.45s ease;
     pointer-events: none;
@@ -422,7 +422,7 @@ onShareAppMessage(() => ({
     height: 54rpx;
     transform: translateX(-50%);
     border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0) 70%);
+    background: radial-gradient(ellipse, rgba(88, 64, 54, 0.2) 0%, rgba(88, 64, 54, 0) 70%);
     pointer-events: none;
 }
 
@@ -435,13 +435,13 @@ onShareAppMessage(() => ({
     transform: translateX(-50%);
     background: linear-gradient(
         90deg,
-        rgba(255, 222, 186, 0) 0%,
-        rgba(255, 222, 186, 0.58) 22%,
-        rgba(255, 222, 186, 0.82) 50%,
-        rgba(255, 222, 186, 0.58) 78%,
-        rgba(255, 222, 186, 0) 100%
+        rgba(196, 140, 100, 0) 0%,
+        rgba(196, 140, 100, 0.34) 22%,
+        rgba(196, 140, 100, 0.52) 50%,
+        rgba(196, 140, 100, 0.34) 78%,
+        rgba(196, 140, 100, 0) 100%
     );
-    box-shadow: 0 0 30rpx rgba(255, 208, 160, 0.45);
+    box-shadow: 0 0 30rpx rgba(255, 208, 160, 0.4);
     pointer-events: none;
 }
 
@@ -459,14 +459,14 @@ onShareAppMessage(() => ({
     padding: 4rpx 18rpx;
     font-size: 48rpx;
     line-height: 1;
-    color: rgba(255, 248, 238, 0.5);
+    color: rgba(44, 39, 34, 0.45);
 }
 
 .nav-counter {
     min-width: 74rpx;
     font-size: 21rpx;
     letter-spacing: 2rpx;
-    color: rgba(255, 248, 238, 0.46);
+    color: rgba(44, 39, 34, 0.42);
     text-align: center;
 }
 
@@ -496,7 +496,7 @@ onShareAppMessage(() => ({
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: rgba(255, 248, 238, 0.58);
+    color: #8c7f73;
     text-align: center;
 }
 
@@ -508,11 +508,12 @@ onShareAppMessage(() => ({
     height: 88rpx;
     margin-top: 36rpx;
     padding: 0;
-    border: 2rpx solid rgba(255, 248, 238, 0.3);
+    border: 2rpx solid rgba(44, 39, 34, 0.26);
     border-radius: 999rpx;
-    background: rgba(255, 248, 238, 0.08);
-    color: #fff8ee;
+    background: rgba(255, 255, 255, 0.55);
+    color: #2c2722;
     font-size: 27rpx;
+    box-shadow: 0 12rpx 26rpx rgba(88, 64, 54, 0.1);
 }
 
 .empty-button::after {
@@ -531,12 +532,12 @@ onShareAppMessage(() => ({
 .footer-hint {
     font-size: 21rpx;
     letter-spacing: 1rpx;
-    color: rgba(255, 248, 238, 0.42);
+    color: #8c7f73;
 }
 
 .reset-link {
     font-size: 21rpx;
-    color: rgba(255, 248, 238, 0.42);
+    color: #8c7f73;
     text-decoration: underline;
     text-underline-offset: 6rpx;
 }
@@ -552,7 +553,9 @@ onShareAppMessage(() => ({
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: rgba(17, 12, 23, 0.9);
+    background:
+        radial-gradient(circle at 50% 12%, #fffaf0 0%, rgba(255, 250, 240, 0) 46%),
+        linear-gradient(160deg, rgba(247, 239, 230, 0.96) 0%, rgba(241, 232, 233, 0.96) 48%, rgba(233, 226, 236, 0.96) 100%);
 }
 
 .preview-card {
@@ -566,17 +569,18 @@ onShareAppMessage(() => ({
 
 .preview-save {
     padding: 14rpx 38rpx;
-    border: 2rpx solid rgba(255, 248, 238, 0.34);
+    border: 2rpx solid rgba(44, 39, 34, 0.26);
     border-radius: 999rpx;
-    background: rgba(255, 248, 238, 0.1);
+    background: rgba(255, 255, 255, 0.72);
     font-size: 24rpx;
     letter-spacing: 1rpx;
-    color: #fff8ee;
+    color: #2c2722;
+    box-shadow: 0 12rpx 26rpx rgba(88, 64, 54, 0.1);
 }
 
 .preview-hint {
     margin-top: 26rpx;
     font-size: 22rpx;
-    color: rgba(255, 248, 238, 0.46);
+    color: #8c7f73;
 }
 </style>

@@ -1400,17 +1400,16 @@ const cardStyle = computed(() => ({
     flex: 1;
     align-items: center;
     justify-content: center;
-    width: 100%;
     filter: drop-shadow(0 12rpx 18rpx rgba(120, 90, 72, 0.18));
     cursor: pointer;
 }
 
 .mood-card--egg .mood-card__pet {
-    padding-right: 10%;
+    margin-right: 10%;
 }
 
 .mood-card--egg .mood-card__pet--duo {
-    padding-right: 0;
+    margin-right: 0;
     gap: 4rpx;
 }
 
