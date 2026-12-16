@@ -3,7 +3,7 @@
         <view class="tnb-inner" :class="{ 'tnb-inner--stacked': stacked }" :style="innerStyle">
             <!-- 堆叠报头：VOL + 日期一行、大标题独占一行（首页用） -->
             <template v-if="stacked">
-                <view class="tnb-meta">
+                <view class="tnb-meta" :style="capsuleStyle">
                     <view class="tnb-meta-left">
                         <slot name="left">
                             <text v-if="leftText" class="tnb-left-text">{{ leftText }}</text>
@@ -40,7 +40,7 @@
                     <text v-if="subtitle" class="tnb-subtitle">{{ subtitle }}</text>
                 </view>
 
-                <view class="tnb-right">
+                <view class="tnb-right" :style="capsuleStyle">
                     <slot name="right">
                         <text v-if="tag" class="tnb-tag">{{ tag }}</text>
                     </slot>
@@ -127,6 +127,10 @@ onMounted(measureTopBar);
 
 const rootStyle = computed(() => ({
     paddingTop: `${statusBarHeight.value}px`,
+}));
+
+// 胶囊避让放在内容行而非根节点：让 .tnb-inner 保持满宽，底部黑线通栏
+const capsuleStyle = computed(() => ({
     paddingRight: `${capsuleInset.value}px`,
 }));
 
@@ -201,6 +205,7 @@ function onBack() {
     text-align: left;
     line-height: 1.15;
     padding-top: 2rpx;
+    font-size: 52rpx;
 }
 
 .tnb-left {

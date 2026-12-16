@@ -93,7 +93,7 @@
                             />
                         </view>
                         <!-- 戳一戳提示：位于宠物脚下，不遮挡宠物本体 -->
-                        <view class="mood-poke-hint">
+                        <view class="mood-poke-hint" @click.stop="pokeLead">
                             <text>{{ pokeHint }}</text>
                         </view>
                         <!-- 明日值班：并入情绪天气卡片右下角的小头像胶囊 -->
@@ -717,16 +717,23 @@ page {
     left: 50%;
     bottom: 8rpx;
     transform: translateX(-50%);
-    padding: 4rpx 16rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44rpx;
+    padding: 6rpx 20rpx;
     border: 2rpx solid #1a1a1a;
     background: #fffdf6;
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
-    font-size: 18rpx;
+    font-size: 20rpx;
     font-weight: 800;
     letter-spacing: 1rpx;
     color: #1a1a1a;
-    pointer-events: none;
+    box-sizing: border-box;
     z-index: 2;
+}
+.mood-poke-hint:active {
+    opacity: 0.72;
 }
 .mood-next {
     position: absolute;
@@ -772,7 +779,7 @@ page {
     box-shadow: 6rpx 6rpx 0 #1a1a1a;
     border-radius: 8rpx;
     overflow: hidden;
-    padding: 32rpx 28rpx 20rpx;
+    padding: 32rpx 28rpx 24rpx;
     margin-bottom: 20rpx;
     background: linear-gradient(180deg, #fff3d1 0%, #fbe3a6 100%);
     transition: background 0.4s ease;
@@ -1018,7 +1025,7 @@ page {
 .mood-stage-shadow {
     position: absolute;
     left: 50%;
-    bottom: 60rpx;
+    bottom: 72rpx;
     width: 180rpx;
     height: 30rpx;
     margin-left: -90rpx;
@@ -1029,7 +1036,7 @@ page {
     position: relative;
     z-index: 1;
     /* 上抬宠物，给底部「戳一戳」提示与「明日值班」胶囊留出空间，避免遮挡 */
-    margin-bottom: 76rpx;
+    margin-bottom: 88rpx;
 }
 
 /* 天气底部 dock（5 个选项不再各自带黑框） */
