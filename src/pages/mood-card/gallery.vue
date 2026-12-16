@@ -6,40 +6,118 @@
         <view class="gallery-header">
             <text class="eyebrow">NEI HAO · COLLECTION</text>
             <text class="title">我的展柜</text>
-            <text class="count">
-                {{ cards.length ? `已收藏 ${cards.length} 张` : "还没有收藏" }}
-            </text>
+            <text class="count">{{ headerCount }}</text>
         </view>
 
-        <view
-            v-if="cards.length"
-            class="gallery-stage"
-            @touchstart="onTouchStart"
-            @touchend="onTouchEnd"
-        >
-            <view class="stage-light" />
-            <view class="coverflow">
-                <view
-                    v-for="(card, index) in cards"
-                    :key="card.id"
-                    class="cover-card"
-                    :class="coverClass(index)"
-                    @click="handleCardClick(index)"
-                >
-                    <view class="slide-halo" />
-                    <MoodCardView :card="card" side="front" :width="500" />
-                    <view class="card-ground-shadow" />
+        <template v-if="cards.length">
+            <view class="mode-switch">
+                <view class="mode-switch__track">
+                    <text
+                        class="mode-switch__item"
+                        :class="{ 'is-active': viewMode === 'wall' }"
+                        @click="switchMode('wall')"
+                    >图鉴墙</text>
+                    <text
+                        class="mode-switch__item"
+                        :class="{ 'is-active': viewMode === 'stage' }"
+                        @click="switchMode('stage')"
+                    >展台</text>
                 </view>
             </view>
-            <view class="shelf" />
-            <view class="stage-nav">
-                <text class="nav-arrow" @click.stop="prevCard">‹</text>
-                <text class="nav-counter">
-                    {{ activeIndex + 1 }} / {{ cards.length }}
-                </text>
-                <text class="nav-arrow" @click.stop="nextCard">›</text>
+
+            <view v-if="viewMode === 'wall'" class="wall">
+                <view class="wall-grid">
+                    <view
+                        v-for="card in cards"
+                        :key="card.id"
+                        class="wall-slot"
+                        @click="openPreview(card)"
+                    >
+                        <MoodCardView
+                            :card="card"
+                            side="front"
+                            :width="wallCardWidth"
+                        />
+                    </view>
+                    <view
+                        v-for="n in emptySlotCount"
+                        :key="`empty-${n}`"
+                        class="wall-slot wall-slot--empty"
+                    >
+                        <text class="wall-slot__hint">待收集</text>
+                    </view>
+                </view>
             </view>
-        </view>
+
+            <template v-else>
+                <view class="filter-row">
+                    <view
+                        v-for="option in filterOptions"
+                        :key="option.value"
+                        class="filter-chip"
+                        :class="{
+                            'filter-chip--active':
+                                filterKind === option.value,
+                        }"
+                        @click="setFilter(option.value)"
+                    >
+                        <text class="filter-chip__label">{{
+                            option.label
+                        }}</text>
+                        <text class="filter-chip__count">{{
+                            option.count
+                        }}</text>
+                    </view>
+                </view>
+
+                <view
+                    v-if="stageCards.length"
+                    class="gallery-stage"
+                    @touchstart="onTouchStart"
+                    @touchend="onTouchEnd"
+                >
+                    <view class="stage-light" />
+                    <view class="coverflow">
+                        <view
+                            v-for="(card, index) in stageCards"
+                            :key="card.id"
+                            class="cover-card"
+                            :class="coverClass(index)"
+                            @click="handleCardClick(index)"
+                        >
+                            <view class="slide-halo" />
+                            <MoodCardView
+                                :card="card"
+                                side="front"
+                                :width="500"
+                            />
+                            <view class="card-ground-shadow" />
+                        </view>
+                    </view>
+                    <view class="shelf" />
+                    <view class="stage-nav">
+                        <text class="nav-arrow" @click.stop="prevCard"
+                            >‹</text
+                        >
+                        <text class="nav-counter">
+                            {{ activeIndex + 1 }} / {{ stageCards.length }}
+                        </text>
+                        <text class="nav-arrow" @click.stop="nextCard"
+                            >›</text
+                        >
+                    </view>
+                </view>
+
+                <view v-else class="stage-empty">
+                    <text class="stage-empty__title"
+                        >这种卡还没有收藏</text
+                    >
+                    <text class="stage-empty__copy"
+                        >换个筛选看看，或者先回首页抽一张。</text
+                    >
+                </view>
+            </template>
+        </template>
 
         <view v-else class="empty-state">
             <view class="empty-card">
@@ -51,7 +129,7 @@
         </view>
 
         <view class="gallery-footer">
-            <text class="footer-hint">左右滑动 · 点卡片查看 · 点宠物逗它</text>
+            <text class="footer-hint">{{ footerHint }}</text>
             <text v-if="cards.length" class="reset-link" @click="resetDemo">
                 重新演示
             </text>
@@ -84,41 +162,108 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
 import MoodCardPoster from "@/components/mood-card-poster.vue";
-import type { MoodCard } from "@/data/mood-cards";
+import type { MoodCard, MoodCardKind } from "@/data/mood-cards";
 import {
     loadMoodCards,
     patchStoredMoodCard,
     resetMoodCards,
 } from "@/composables/use-mood-cards";
 
+type GalleryFilter = "all" | MoodCardKind;
+
 const cards = ref<MoodCard[]>([]);
+const viewMode = ref<"wall" | "stage">("wall");
+const filterKind = ref<GalleryFilter>("all");
 const activeIndex = ref(0);
 const previewCard = ref<MoodCard | null>(null);
 const previewSide = ref<"front" | "back">("front");
 const savingPreview = ref(false);
 const posterRef = ref<any>(null);
+
+const wallCardWidth = 210;
+const emptySlotCount = 3;
+
+const stageCards = computed<MoodCard[]>(() =>
+    filterKind.value === "all"
+        ? cards.value
+        : cards.value.filter((card) => card.kind === filterKind.value),
+);
+
+const kindCounts = computed(() => ({
+    normal: cards.value.filter((card) => card.kind === "normal").length,
+    egg: cards.value.filter((card) => card.kind === "egg").length,
+    duo: cards.value.filter((card) => card.kind === "duo").length,
+}));
+
+const filterOptions = computed<
+    Array<{ value: GalleryFilter; label: string; count: number }>
+>(() => [
+    { value: "all", label: "全部", count: cards.value.length },
+    { value: "normal", label: "普通", count: kindCounts.value.normal },
+    { value: "egg", label: "彩蛋", count: kindCounts.value.egg },
+    { value: "duo", label: "DUO", count: kindCounts.value.duo },
+]);
+
+const headerCount = computed(() => {
+    if (!cards.value.length) return "还没有收藏";
+    if (viewMode.value === "stage") {
+        return `已收藏 ${cards.value.length} 张`;
+    }
+    return `已收藏 ${cards.value.length} 张 · 普通 ${kindCounts.value.normal} / 彩蛋 ${kindCounts.value.egg} / DUO ${kindCounts.value.duo}`;
+});
+
+const footerHint = computed(() => {
+    if (!cards.value.length) return "左右滑动 · 点卡片查看 · 点宠物逗它";
+    return viewMode.value === "wall"
+        ? "点卡片查看 · 点宠物逗它 · 虚线槽待收集"
+        : "左右滑动 · 点卡片查看 · 点宠物逗它";
+});
+
 let positioned = false;
 let touchStartX = 0;
 let touchStartY = 0;
 let swipeTriggered = false;
 let lastFlipAt = 0;
 
+function clampActiveIndex() {
+    const max = stageCards.value.length - 1;
+    if (activeIndex.value > max) activeIndex.value = max < 0 ? 0 : max;
+    if (activeIndex.value < 0) activeIndex.value = 0;
+}
+
+function switchMode(mode: "wall" | "stage") {
+    viewMode.value = mode;
+}
+
+function setFilter(value: GalleryFilter) {
+    filterKind.value = value;
+}
+
+watch(filterKind, () => {
+    activeIndex.value = 0;
+    clampActiveIndex();
+});
+
+watch(
+    () => stageCards.value.length,
+    () => clampActiveIndex(),
+);
+
 function refresh() {
     const next = loadMoodCards();
     cards.value = next;
 
-    if (!next.length) {
-        activeIndex.value = 0;
+    if (!positioned) {
+        activeIndex.value = stageCards.value.length
+            ? stageCards.value.length - 1
+            : 0;
         positioned = true;
-    } else if (!positioned) {
-        activeIndex.value = next.length - 1;
-        positioned = true;
-    } else if (activeIndex.value >= next.length) {
-        activeIndex.value = next.length - 1;
+    } else {
+        clampActiveIndex();
     }
 
     if (
@@ -138,18 +283,18 @@ function coverClass(index: number) {
 }
 
 function selectCard(index: number) {
-    if (index < 0 || index >= cards.value.length) return;
+    if (index < 0 || index >= stageCards.value.length) return;
     activeIndex.value = index;
 }
 
 function prevCard() {
     const next = activeIndex.value - 1;
-    selectCard(next < 0 ? cards.value.length - 1 : next);
+    selectCard(next < 0 ? stageCards.value.length - 1 : next);
 }
 
 function nextCard() {
     const next = activeIndex.value + 1;
-    selectCard(next >= cards.value.length ? 0 : next);
+    selectCard(next >= stageCards.value.length ? 0 : next);
 }
 
 function onTouchStart(event: TouchEvent) {
@@ -178,14 +323,13 @@ function onTouchEnd(event: TouchEvent) {
 function handleCardClick(index: number) {
     if (swipeTriggered) return;
     if (index === activeIndex.value) {
-        openPreview(index);
+        openPreview(stageCards.value[index]);
         return;
     }
     selectCard(index);
 }
 
-function openPreview(index: number) {
-    const card = cards.value[index];
+function openPreview(card: MoodCard) {
     if (!card) return;
     previewCard.value = card;
     previewSide.value = "front";
@@ -582,5 +726,139 @@ onShareAppMessage(() => ({
     margin-top: 26rpx;
     font-size: 22rpx;
     color: #8c7f73;
+}
+
+.mode-switch {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    padding: 4rpx 44rpx 18rpx;
+}
+
+.mode-switch__track {
+    display: flex;
+    padding: 5rpx;
+    border: 2rpx solid rgba(44, 39, 34, 0.18);
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.mode-switch__item {
+    padding: 12rpx 34rpx;
+    border-radius: 999rpx;
+    font-size: 25rpx;
+    letter-spacing: 2rpx;
+    color: #8c7f73;
+    transition: background 0.25s ease, color 0.25s ease;
+}
+
+.mode-switch__item.is-active {
+    background: #2c2722;
+    color: #f7efe6;
+}
+
+.filter-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14rpx;
+    justify-content: center;
+    padding: 0 44rpx 16rpx;
+}
+
+.filter-chip {
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+    padding: 10rpx 22rpx;
+    border: 2rpx solid rgba(44, 39, 34, 0.16);
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.filter-chip--active {
+    border-color: #cc4b37;
+    background: rgba(204, 75, 55, 0.12);
+}
+
+.filter-chip__label {
+    font-size: 24rpx;
+    letter-spacing: 1rpx;
+    color: #2c2722;
+}
+
+.filter-chip__count {
+    font-size: 20rpx;
+    color: #a79a8d;
+}
+
+.filter-chip--active .filter-chip__label,
+.filter-chip--active .filter-chip__count {
+    color: #b8462f;
+}
+
+.wall {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.wall-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18rpx;
+    padding: 10rpx 40rpx 30rpx;
+}
+
+.wall-slot {
+    position: relative;
+    width: 210rpx;
+    height: 280rpx;
+    flex-shrink: 0;
+}
+
+.wall-slot--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2rpx dashed rgba(140, 127, 115, 0.5);
+    border-radius: 24rpx;
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.wall-slot__hint {
+    font-size: 22rpx;
+    letter-spacing: 2rpx;
+    color: #b3a79a;
+}
+
+.stage-empty {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 60rpx;
+}
+
+.stage-empty__title {
+    font-size: 34rpx;
+    font-weight: 600;
+    color: #2c2722;
+}
+
+.stage-empty__copy {
+    margin-top: 14rpx;
+    font-size: 24rpx;
+    line-height: 1.7;
+    color: #8c7f73;
+    text-align: center;
 }
 </style>
