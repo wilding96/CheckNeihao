@@ -105,6 +105,7 @@ import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
 import { installDevTools } from "@/utils/dev-mock";
+import { recordAnswerCompletion } from "@/composables/use-home-stats";
 import {
     requestDailyReminder,
     subscribeResultMessage,
@@ -279,6 +280,8 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
         idx,
         opt.score,
     );
+    // 首页「内耗值 / 今日已答」统计：每日一题单题 0-30 分换算为百分比
+    recordAnswerCompletion(Math.round((opt.score / 30) * 100));
     streak.value = getStreak();
     currentStreak.value = getStreak();
     trackDailyAnswer(opt.score, currentQuestion.value?.sceneName ?? "");

@@ -98,6 +98,7 @@ import { scenes as sceneList } from "@/data/questions";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
+import { recordAnswerCompletion } from "@/composables/use-home-stats";
 import TopNavBar from "@/components/top-nav-bar.vue";
 import AnswerCard from "@/components/answer-card.vue";
 
@@ -263,6 +264,13 @@ const goToResult = () => {
     };
     trackQuizComplete(activeSceneId.value, totalScore.value, currentQuestions.value.length);
     uni.setStorageSync("quizResult", data);
+    // 首页「内耗值 / 今日已答」统计：答题完成时写入（与结果页 sceneScore 同口径）
+    const questionCount = currentQuestions.value.length;
+    const neihaoPercent =
+        questionCount > 0
+            ? Math.round((totalScore.value / (questionCount * 30)) * 100)
+            : 0;
+    recordAnswerCompletion(neihaoPercent);
     uni.navigateTo({
         url: "/pages/result/index",
     });

@@ -81,9 +81,9 @@
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "不内耗",
-        "iconPath": "static/tabbar/calm.png",
-        "selectedIconPath": "static/tabbar/calm-active.png"
+        "text": "实验室",
+        "iconPath": "static/tabbar/lab.png",
+        "selectedIconPath": "static/tabbar/lab-active.png"
       },
       {
         "pagePath": "pages/mood-card/index",

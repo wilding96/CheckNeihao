@@ -175,17 +175,22 @@ function renderIcon(drawShapes) {
     return PNG.sync.write(png);
 }
 
-function drawCalm({ strokeCircle, drawLine }, color) {
-    strokeCircle(40.5, 38, 22, 6, color);
-    drawLine(29, 36, 33, 33.5, 4.5, color);
-    drawLine(33, 33.5, 37, 36, 4.5, color);
-    drawLine(44, 36, 48, 33.5, 4.5, color);
-    drawLine(48, 33.5, 52, 36, 4.5, color);
-    drawLine(30, 42, 34, 46, 4.5, color);
-    drawLine(34, 46, 39, 48, 4.5, color);
-    drawLine(39, 48, 43, 48, 4.5, color);
-    drawLine(43, 48, 47, 46, 4.5, color);
-    drawLine(47, 46, 51, 42, 4.5, color);
+function drawFlask({ strokeCircle, drawLine }, color) {
+    // 瓶口
+    drawLine(32, 19, 49, 19, 5, color);
+    // 瓶颈
+    drawLine(32, 19, 32, 31, 5, color);
+    drawLine(49, 19, 49, 31, 5, color);
+    // 瓶身斜边（三角烧瓶）
+    drawLine(32, 31, 20, 57, 5, color);
+    drawLine(49, 31, 61, 57, 5, color);
+    // 瓶底
+    drawLine(20, 57, 61, 57, 5, color);
+    // 液面
+    drawLine(24, 48, 57, 48, 4.5, color);
+    // 气泡
+    strokeCircle(34, 53, 3, 3, color);
+    strokeCircle(47, 53, 2.4, 3, color);
 }
 
 function drawMoodCard({ strokeRoundedRect, strokeCircle, drawLine }, color) {
@@ -224,7 +229,7 @@ function saveIcon(name, iconDrawer, active) {
 }
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
-saveIcon("calm", drawCalm, false);
-saveIcon("calm", drawCalm, true);
+saveIcon("lab", drawFlask, false);
+saveIcon("lab", drawFlask, true);
 saveIcon("mood-card", drawMoodCard, false);
 saveIcon("mood-card", drawMoodCard, true);
