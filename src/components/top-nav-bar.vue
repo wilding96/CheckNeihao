@@ -1,32 +1,51 @@
 <template>
     <view class="tnb" :style="rootStyle">
-        <view class="tnb-inner" :style="innerStyle">
-            <view class="tnb-left">
-                <view
-                    v-if="showBack"
-                    class="tnb-back"
-                    hover-class="tnb-back--pressed"
-                    :hover-stay-time="60"
-                    @click="onBack"
-                >
-                    <text class="tnb-back-arrow">←</text>
-                    <text class="tnb-back-text">{{ backText }}</text>
+        <view class="tnb-inner" :class="{ 'tnb-inner--stacked': stacked }" :style="innerStyle">
+            <!-- 堆叠报头：VOL + 日期一行、大标题独占一行（首页用） -->
+            <template v-if="stacked">
+                <view class="tnb-meta">
+                    <view class="tnb-meta-left">
+                        <slot name="left">
+                            <text v-if="leftText" class="tnb-left-text">{{ leftText }}</text>
+                        </slot>
+                        <text v-if="subtitle" class="tnb-meta-date">{{ subtitle }}</text>
+                    </view>
+                    <view class="tnb-meta-right">
+                        <slot name="right">
+                            <text v-if="tag" class="tnb-tag">{{ tag }}</text>
+                        </slot>
+                    </view>
                 </view>
-                <slot v-else name="left">
-                    <text v-if="leftText" class="tnb-left-text">{{ leftText }}</text>
-                </slot>
-            </view>
+                <text class="tnb-title tnb-title--lg tnb-title--stacked">{{ title }}</text>
+            </template>
+            <template v-else>
+                <view class="tnb-left">
+                    <view
+                        v-if="showBack"
+                        class="tnb-back"
+                        hover-class="tnb-back--pressed"
+                        :hover-stay-time="60"
+                        @click="onBack"
+                    >
+                        <text class="tnb-back-arrow">←</text>
+                        <text class="tnb-back-text">{{ backText }}</text>
+                    </view>
+                    <slot v-else name="left">
+                        <text v-if="leftText" class="tnb-left-text">{{ leftText }}</text>
+                    </slot>
+                </view>
 
-            <view class="tnb-center">
-                <text class="tnb-title" :class="{ 'tnb-title--lg': large }">{{ title }}</text>
-                <text v-if="subtitle" class="tnb-subtitle">{{ subtitle }}</text>
-            </view>
+                <view class="tnb-center">
+                    <text class="tnb-title" :class="{ 'tnb-title--lg': large }">{{ title }}</text>
+                    <text v-if="subtitle" class="tnb-subtitle">{{ subtitle }}</text>
+                </view>
 
-            <view class="tnb-right">
-                <slot name="right">
-                    <text v-if="tag" class="tnb-tag">{{ tag }}</text>
-                </slot>
-            </view>
+                <view class="tnb-right">
+                    <slot name="right">
+                        <text v-if="tag" class="tnb-tag">{{ tag }}</text>
+                    </slot>
+                </view>
+            </template>
         </view>
     </view>
 </template>
@@ -43,6 +62,7 @@ const props = withDefaults(
         backText?: string;
         showBack?: boolean;
         large?: boolean;
+        stacked?: boolean;
     }>(),
     {
         title: "",
@@ -52,6 +72,7 @@ const props = withDefaults(
         backText: "返回",
         showBack: true,
         large: false,
+        stacked: false,
     },
 );
 
@@ -109,9 +130,11 @@ const rootStyle = computed(() => ({
     paddingRight: `${capsuleInset.value}px`,
 }));
 
-const innerStyle = computed(() => ({
-    height: `${navHeight.value}px`,
-}));
+const innerStyle = computed(() =>
+    props.stacked
+        ? { minHeight: `${navHeight.value}px` }
+        : { height: `${navHeight.value}px` },
+);
 
 function onBack() {
     if (!props.showBack) return;
@@ -135,6 +158,49 @@ function onBack() {
     padding: 0 32rpx;
     border-bottom: 3rpx solid #1a1a1a;
     box-sizing: border-box;
+}
+
+/* ===== 堆叠报头（首页）：VOL + 日期一行，大标题独占一行 ===== */
+.tnb-inner--stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2rpx;
+    padding: 12rpx 32rpx 14rpx;
+}
+
+.tnb-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12rpx;
+    min-height: 36rpx;
+    min-width: 0;
+}
+
+.tnb-meta-left {
+    display: flex;
+    align-items: baseline;
+    gap: 12rpx;
+    min-width: 0;
+    flex: 1;
+}
+
+.tnb-meta-date {
+    font-size: 18rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    color: #666;
+    white-space: nowrap;
+}
+
+.tnb-meta-right {
+    flex-shrink: 0;
+}
+
+.tnb-title--stacked {
+    text-align: left;
+    line-height: 1.15;
+    padding-top: 2rpx;
 }
 
 .tnb-left {

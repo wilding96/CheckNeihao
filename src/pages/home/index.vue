@@ -6,6 +6,7 @@
             :subtitle="shortDateLabel"
             :show-back="false"
             large
+            stacked
         >
             <template #left>
                 <text class="home-vol">VOL.{{ issueNo }}</text>
@@ -90,9 +91,10 @@
                                 :action="activePetAction"
                                 :size="230"
                             />
-                            <view class="mood-poke-hint">
-                                <text>{{ pokeHint }}</text>
-                            </view>
+                        </view>
+                        <!-- 戳一戳提示：位于宠物脚下，不遮挡宠物本体 -->
+                        <view class="mood-poke-hint">
+                            <text>{{ pokeHint }}</text>
                         </view>
                         <!-- 明日值班：并入情绪天气卡片右下角的小头像胶囊 -->
                         <view class="mood-next" @click.stop="onNextDutyTap">
@@ -713,7 +715,7 @@ page {
 .mood-poke-hint {
     position: absolute;
     left: 50%;
-    bottom: 6rpx;
+    bottom: 8rpx;
     transform: translateX(-50%);
     padding: 4rpx 16rpx;
     border: 2rpx solid #1a1a1a;
@@ -724,11 +726,12 @@ page {
     letter-spacing: 1rpx;
     color: #1a1a1a;
     pointer-events: none;
+    z-index: 2;
 }
 .mood-next {
     position: absolute;
     right: 8rpx;
-    bottom: 6rpx;
+    bottom: 8rpx;
     z-index: 5;
     display: flex;
     align-items: center;
@@ -997,7 +1000,7 @@ page {
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    height: 260rpx;
+    height: 320rpx;
     width: 100%;
     margin-bottom: 12rpx;
 }
@@ -1015,7 +1018,7 @@ page {
 .mood-stage-shadow {
     position: absolute;
     left: 50%;
-    bottom: 12rpx;
+    bottom: 60rpx;
     width: 180rpx;
     height: 30rpx;
     margin-left: -90rpx;
@@ -1025,6 +1028,8 @@ page {
 .mood-stage-pet {
     position: relative;
     z-index: 1;
+    /* 上抬宠物，给底部「戳一戳」提示与「明日值班」胶囊留出空间，避免遮挡 */
+    margin-bottom: 76rpx;
 }
 
 /* 天气底部 dock（5 个选项不再各自带黑框） */
