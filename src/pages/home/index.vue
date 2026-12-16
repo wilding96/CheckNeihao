@@ -57,6 +57,10 @@
                         <text class="hero-wordmark-mark hero-wordmark-mark--2">!</text>
                     </view>
                 </view>
+                <view class="hero-wordmark-sweeps" aria-hidden="true">
+                    <view class="hero-wordmark-sweep hero-wordmark-sweep--1"></view>
+                    <view class="hero-wordmark-sweep hero-wordmark-sweep--2"></view>
+                </view>
                 <text class="hero-wordmark-sub">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
             </view>
 
@@ -69,10 +73,10 @@
                     <text class="hero-bubble-text">{{ speechText }}</text>
                 </view>
 
-                <!-- 粉色吉祥物（新主角）+ 戳一戳提示 + 明日值班 -->
+                <!-- 粉色吉祥物（新主角，随情绪天气换表情/动作）+ 戳一戳提示 + 明日值班 -->
                 <view class="hero-stage">
                     <view class="hero-mascot" @click.stop="pokeLead">
-                        <HomeMascot :size="230" :poke-nonce="pokeNonce" />
+                        <HomeMascot :size="230" :poke-nonce="pokeNonce" :expression="mascotExpression" />
                     </view>
                     <view class="hero-poke-hint" @click.stop="pokeLead">
                         <text>{{ pokeHint }}</text>
@@ -97,48 +101,35 @@
                     <text class="hero-start-text">开始实验</text>
                     <text class="hero-start-arrow">›</text>
                 </view>
-            </view>
 
-            <!-- 今日值班（原猫/猪/熊主角继续用于情绪天气，hero 变体保留） -->
-            <view class="hero-duty">
-                <view class="hero-duty-pet">
-                    <PetMascot
-                        :visual="petTeam.lead.visual"
-                        variant="hero"
-                        :action="petAction"
-                        :size="120"
-                    />
-                </view>
-                <text class="hero-duty-name">今日值班 · {{ leadName }}</text>
-            </view>
-
-            <!-- 情绪天气 dock（选完收起）+ 已选态 / 重新选择 -->
-            <view v-if="dockVisible" class="dock">
-                <view
-                    v-for="m in moods"
-                    :key="m.key"
-                    class="mood-option"
-                    :class="{
-                        'mood-option--sel': selectedMoodKey === m.key,
-                        'mood-option--dark': selectedMoodKey === m.key && m.dark,
-                    }"
-                    :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
-                    @click="selectMood(m.key)"
-                >
-                    <text class="mood-option-ico">{{ m.icon }}</text>
-                    <text class="mood-option-label">{{ m.label }}</text>
-                </view>
-            </view>
-            <view class="mood-meta">
-                <template v-if="!dockVisible && selectedMood">
-                    <view class="mood-chip mood-chip--red">今天 · {{ selectedMood.label }}</view>
-                    <view class="mood-chip">连续 {{ streak }} 天</view>
-                    <view class="mood-reselect" @click="startReselect">
-                        <text class="mood-reselect-ico">↺</text>
-                        <text>重新选择</text>
+                <!-- 情绪天气 dock（选完收起）+ 已选态 / 重新选择（收进卡面内） -->
+                <view v-if="dockVisible" class="dock">
+                    <view
+                        v-for="m in moods"
+                        :key="m.key"
+                        class="mood-option"
+                        :class="{
+                            'mood-option--sel': selectedMoodKey === m.key,
+                            'mood-option--dark': selectedMoodKey === m.key && m.dark,
+                        }"
+                        :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
+                        @click="selectMood(m.key)"
+                    >
+                        <text class="mood-option-ico">{{ m.icon }}</text>
+                        <text class="mood-option-label">{{ m.label }}</text>
                     </view>
-                </template>
-                <text v-else class="mood-meta-hint">点一下，不用答题</text>
+                </view>
+                <view class="mood-meta">
+                    <template v-if="!dockVisible && selectedMood">
+                        <view class="mood-chip mood-chip--accent">今天 · {{ selectedMood.label }}</view>
+                        <view class="mood-chip">连续 {{ streak }} 天</view>
+                        <view class="mood-reselect" @click="startReselect">
+                            <text class="mood-reselect-ico">↺</text>
+                            <text>重新选择</text>
+                        </view>
+                    </template>
+                    <text v-else class="mood-meta-hint">点一下，不用答题</text>
+                </view>
             </view>
         </view>
 
@@ -272,7 +263,7 @@ import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
 import { getTodayAnswerCount, getLatestNeihaoValue } from "@/composables/use-home-stats";
 import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
-import { artSrc, robotSvg, homeIcon } from "@/data/home-art";
+import { artSrc, robotSvg, homeIcon, type MascotExpression } from "@/data/home-art";
 import RewardModal from "@/components/reward-modal.vue";
 import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
@@ -320,6 +311,12 @@ const speechText = computed(
     () => pokeLine.value || selectedMood.value?.reply || "今天，内耗几分？",
 );
 const petAction = computed<PetAction>(() => selectedMood.value?.petAction ?? "idle");
+const mascotExpression = computed<MascotExpression>(() => {
+    const action = petAction.value;
+    return action === "happy" || action === "wave" || action === "sleep" || action === "heart"
+        ? action
+        : "idle";
+});
 const moodHeroClass = computed(() => `hero-card--${selectedMoodKey.value ?? "default"}`);
 
 // 未选 / 重新选择时展开 dock，选完后收起
@@ -348,7 +345,6 @@ function startReselect() {
 restoreTodayMood();
 
 const petTeam = getDailyPetTeam();
-const leadName = getPetCoatName(petTeam.lead.visual.coat);
 
 // ===== 明日值班预告（右下角小头像胶囊） =====
 const DAY_MS = 86400000;
@@ -738,6 +734,29 @@ page {
     letter-spacing: 2rpx;
     color: #8a6f4d;
 }
+/* 词标标题下方两道黄色扫笔下划线 */
+.hero-wordmark-sweeps {
+    display: flex;
+    align-items: flex-start;
+    gap: 10rpx;
+    height: 18rpx;
+    margin: 6rpx 0 6rpx;
+}
+.hero-wordmark-sweep {
+    height: 14rpx;
+    border-radius: 4rpx;
+    background: #ffd23b;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
+    transform: skewX(-24deg);
+}
+.hero-wordmark-sweep--1 {
+    width: 96rpx;
+}
+.hero-wordmark-sweep--2 {
+    width: 56rpx;
+    margin-top: 4rpx;
+}
 
 /* 黄色卡面 */
 .hero-card {
@@ -937,36 +956,17 @@ page {
     line-height: 1;
 }
 
-/* 今日值班（猫/猪/熊主角继续用于情绪天气） */
-.hero-duty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12rpx;
-    margin: 12rpx 0 4rpx;
-}
-.hero-duty-pet {
-    width: 120rpx;
-    height: 110rpx;
-    flex-shrink: 0;
-}
-.hero-duty-name {
-    font-size: 20rpx;
-    font-weight: 800;
-    color: #8a6f4d;
-    letter-spacing: 1rpx;
-}
-
-/* ===== 天气 dock ===== */
+/* ===== 天气 dock（收进 hero-card 内） ===== */
 .dock {
     display: flex;
     gap: 8rpx;
     width: 100%;
     background: rgba(255, 255, 255, 0.92);
     border: 3rpx solid #1a1a1a;
-    border-radius: 24rpx;
+    border-radius: 20rpx;
     padding: 10rpx;
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
+    margin-top: 20rpx;
+    box-shadow: 0 3rpx 0 rgba(26, 26, 26, 0.12);
     box-sizing: border-box;
 }
 .mood-option {
@@ -1044,9 +1044,9 @@ page {
         transform: translateY(0);
     }
 }
-.mood-chip--red {
-    background: #cc4b37;
-    color: #ffffff;
+.mood-chip--accent {
+    background: #ffd23b;
+    color: #1a1a1a;
 }
 .mood-reselect {
     display: inline-flex;
@@ -1352,21 +1352,20 @@ page {
 /* ===== 六场景宫格 ===== */
 .scene-grid {
     display: flex;
-    flex-wrap: wrap;
-    gap: 12rpx;
+    gap: 8rpx;
     padding: 24rpx 32rpx 0;
 }
 .scene-card {
     position: relative;
-    flex: 1 1 30%;
+    flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     border: 3rpx solid #1a1a1a;
-    border-radius: 999rpx;
-    padding: 18rpx 8rpx;
+    border-radius: 14rpx;
+    padding: 16rpx 2rpx;
     box-shadow: 0 3rpx 0 rgba(26, 26, 26, 0.14);
     box-sizing: border-box;
 }
@@ -1568,8 +1567,7 @@ page {
 @media (prefers-reduced-motion: reduce) {
     .hero-bubble,
     .mood-chip,
-    .mood-reselect,
-    .hm__img--bounce {
+    .mood-reselect {
         animation: none !important;
     }
 }

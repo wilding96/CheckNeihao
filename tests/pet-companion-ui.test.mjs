@@ -100,7 +100,8 @@ test("第一批页面统一使用共享宠物组件和今日小队", () => {
         assert.match(source, /PetMascot/);
         assert.match(source, /getDailyPetTeam/);
     }
-    assert.match(home, /variant="hero"/);
+    assert.match(home, /HomeMascot/);
+    assert.match(home, /variant="badge"/);
     assert.match(answer, /今日陪答员/);
     assert.match(result, /观察员/);
 });

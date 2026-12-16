@@ -16,8 +16,43 @@ export function artSrc(svg: string): string {
     return svgToDataUrl(svg);
 }
 
-/** 粉色吉祥物（新主角，主姿态） */
-export function mascotSvg(): string {
+/** 粉色吉祥物表情（随情绪天气切换，也承接戳一戳弹跳） */
+export type MascotExpression = "idle" | "happy" | "wave" | "sleep" | "heart";
+
+function mascotEye(cx: number, expression: MascotExpression): string {
+    const rim = `<ellipse cx="${cx}" cy="102" rx="15" ry="19" fill="#FFFFFF" stroke="${OUTLINE}" stroke-width="7"/>`;
+    if (expression === "sleep") {
+        return `${rim}<path d="M ${cx - 9} 104 Q ${cx} 109, ${cx + 9} 104" stroke="${OUTLINE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+    }
+    if (expression === "happy") {
+        return `${rim}<path d="M ${cx} 95 L ${cx + 3} 100 L ${cx + 8} 103 L ${cx + 3} 106 L ${cx} 111 L ${cx - 3} 106 L ${cx - 8} 103 L ${cx - 3} 100 Z" fill="#FFD23B" stroke="#B47A30" stroke-width="1.2"/>`;
+    }
+    if (expression === "heart") {
+        return `${rim}<path d="M ${cx} 99 C ${cx - 2.6} 96.5, ${cx - 5.8} 97, ${cx - 5.8} 100.3 C ${cx - 5.8} 104, ${cx} 108.5, ${cx} 108.5 C ${cx} 108.5, ${cx + 5.8} 104, ${cx + 5.8} 100.3 C ${cx + 5.8} 97, ${cx + 2.6} 96.5, ${cx} 99 Z" fill="#E54F6B"/>`;
+    }
+    if (expression === "wave") {
+        return `${rim}<path d="M ${cx - 7.5} 105 Q ${cx} 94, ${cx + 7.5} 105" stroke="${OUTLINE}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
+    }
+    // idle（默认）：黑瞳 + 高光
+    return `${rim}<ellipse cx="${cx}" cy="103" rx="10" ry="14" fill="${INK}"/><circle cx="${cx - 4}" cy="94" r="4.4" fill="#FFFFFF"/><circle cx="${cx + 3}" cy="108" r="1.8" fill="#FFFFFF"/>`;
+}
+
+function mascotMouth(expression: MascotExpression): string {
+    if (expression === "sleep") {
+        return `<ellipse cx="100" cy="130" rx="4.5" ry="3.5" stroke="${OUTLINE}" stroke-width="4" fill="none"/>`;
+    }
+    if (expression === "happy" || expression === "heart" || expression === "wave") {
+        return `<path d="M88 128 Q 100 139, 112 128" stroke="${OUTLINE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+    }
+    return `<path d="M88 128 Q 94 134, 100 128 Q 106 134, 112 128" stroke="${OUTLINE}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+}
+
+/** 粉色吉祥物（新主角，主姿态，按表情切换眼睛/嘴巴） */
+export function mascotSvg(expression: MascotExpression = "idle"): string {
+    const zzz =
+        expression === "sleep"
+            ? `<path d="M128 60 L138 60 L128 68 L138 68" stroke="${OUTLINE}" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+            : "";
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
 <g stroke="${OUTLINE}" stroke-width="8" stroke-linejoin="round">
 <ellipse cx="62" cy="58" rx="26" ry="28" fill="#F5A4BE"/>
@@ -29,19 +64,14 @@ export function mascotSvg(): string {
 <path d="M95 46 Q 97 34, 100 46" stroke="${OUTLINE}" stroke-width="6" stroke-linecap="round" fill="none"/>
 <path d="M102 46 Q 105 36, 108 46" stroke="${OUTLINE}" stroke-width="6" stroke-linecap="round" fill="none"/>
 <ellipse cx="100" cy="150" rx="34" ry="30" fill="#FFE4EE"/>
-<ellipse cx="78" cy="102" rx="15" ry="19" fill="#FFFFFF" stroke="${OUTLINE}" stroke-width="7"/>
-<ellipse cx="122" cy="102" rx="15" ry="19" fill="#FFFFFF" stroke="${OUTLINE}" stroke-width="7"/>
-<ellipse cx="78" cy="103" rx="10" ry="14" fill="${INK}"/>
-<ellipse cx="122" cy="103" rx="10" ry="14" fill="${INK}"/>
-<circle cx="74" cy="94" r="4.4" fill="#FFFFFF"/>
-<circle cx="118" cy="94" r="4.4" fill="#FFFFFF"/>
-<circle cx="81" cy="108" r="1.8" fill="#FFFFFF"/>
-<circle cx="125" cy="108" r="1.8" fill="#FFFFFF"/>
-<path d="M88 128 Q 94 134, 100 128 Q 106 134, 112 128" stroke="${OUTLINE}" stroke-width="5" fill="none" stroke-linecap="round"/>
+${mascotEye(78, expression)}
+${mascotEye(122, expression)}
+${mascotMouth(expression)}
 <ellipse cx="62" cy="126" rx="13" ry="7" fill="#FF9DB4" opacity="0.75"/>
 <ellipse cx="138" cy="126" rx="13" ry="7" fill="#FF9DB4" opacity="0.75"/>
 <ellipse cx="70" cy="168" rx="15" ry="11" fill="#F5A4BE" stroke="${OUTLINE}" stroke-width="7"/>
 <ellipse cx="130" cy="168" rx="15" ry="11" fill="#F5A4BE" stroke="${OUTLINE}" stroke-width="7"/>
+${zzz}
 </svg>`;
 }
 
