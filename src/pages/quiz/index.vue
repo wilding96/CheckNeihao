@@ -26,14 +26,13 @@
             </view>
         </view>
 
-        <view class="quiz-area animate-fade">
-            <!-- 顶部轻量栏 -->
-            <view class="qz-top-bar">
-                <text class="qz-back" @click="backToHome">← 返回</text>
-                <text class="qz-scene-tag">专栏 · {{ isMixMode ? currentQuestion?.sceneShort ?? '混题' : currentSceneShort }}</text>
-                <text class="qz-progress">P.{{ currentIndex + 1 }}/{{ currentQuestions.length }}</text>
-            </view>
+        <TopNavBar
+            :title="'专栏 · ' + (isMixMode ? currentQuestion?.sceneShort ?? '混题' : currentSceneShort)"
+            :tag="'P.' + (currentIndex + 1) + '/' + currentQuestions.length"
+            @back="backToHome"
+        />
 
+        <view class="quiz-area animate-fade">
             <!-- 轻量进度条 -->
             <view class="qz-progress-line">
                 <view
@@ -99,6 +98,7 @@ import { scenes as sceneList } from "@/data/questions";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import AnswerCard from "@/components/answer-card.vue";
 
 const { trackQuizComplete } = useAnalytics();
@@ -362,8 +362,9 @@ page {
    题干/选项/整蛊/粒子样式在 answer-card 组件内
    ======================================== */
 .gq-container {
-    padding: 40rpx 48rpx 80rpx;
+    padding: 0 0 80rpx;
     min-height: 100vh;
+    box-sizing: border-box;
     color: #1a1a1a;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
@@ -374,34 +375,8 @@ page {
 .quiz-area {
     display: flex;
     flex-direction: column;
-}
-
-/* 顶部栏 */
-.qz-top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20rpx;
-}
-.qz-back {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999;
-}
-.qz-back:active {
-    color: #1a1a1a;
-}
-.qz-scene-tag {
-    font-size: 22rpx;
-    font-weight: 700;
-    color: #999;
-    letter-spacing: 3rpx;
-}
-.qz-progress {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999;
-    font-family: "Courier New", "Menlo", monospace;
+    padding: 22rpx 48rpx 0;
+    box-sizing: border-box;
 }
 
 /* 轻量进度条 */

@@ -105,7 +105,7 @@ function printRecords() {
 }
 
 export function installDevTools() {
-  if (!isH5 && isDev()) return;
+  if (!isH5 || !isDev()) return;
 
   (window as any).__dev = {
     injectRecords,

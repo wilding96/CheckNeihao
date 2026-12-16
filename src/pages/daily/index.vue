@@ -1,12 +1,13 @@
 <template>
     <view class="gq-container" :style="containerStyle">
+        <TopNavBar
+            :title="dateLabel"
+            subtitle="每日一题"
+            :tag="streak > 1 ? `连续 ${streak} 天` : ''"
+            @back="backToHome"
+        />
+
         <view class="daily-area">
-            <!-- 顶部栏 -->
-            <view class="dz-top-bar">
-                <text class="dz-back" @click="backToHome">← 返回</text>
-                <text class="dz-date">{{ dateLabel }}</text>
-                <text class="dz-streak" v-if="streak > 1">内耗已连续打卡 {{ streak }} 天</text>
-            </view>
 
             <!-- 题目区（共享答题交互组件） -->
             <view class="dz-block" v-if="currentQuestion && !isDone">
@@ -29,6 +30,16 @@
 
             <!-- ★ 答题完成 → 共享结果组件 -->
             <view v-if="isDone" class="daily-result-area animate-fade">
+                <!-- 每日诊断卡：洞察 + 毒舌 -->
+                <view class="dz-diag-card">
+                    <view class="dz-diag-top">
+                        <text class="dz-diag-label">今日诊断</text>
+                        <text class="dz-diag-scene">{{ currentQuestion?.sceneShort }}</text>
+                    </view>
+                    <text class="dz-diag-insight">「{{ diagnosisInsight }}」</text>
+                    <text v-if="diagnosisRoast" class="dz-diag-roast">{{ diagnosisRoast }}</text>
+                </view>
+
                 <ResultSection
                     header-label="今日检测"
                     :header-right="'// 每日一题 · ' + dateLabel"
@@ -41,12 +52,19 @@
                     :persona-name="dailyPersona.name"
                     :persona-prescription="dailyPersona.prescription"
                     :is-daily="true"
+                    :hide-verdict="true"
                 >
                     <template #footer>
                         <view v-if="streak > 0" class="rs-streak-bar">
                             <text class="rs-streak-text">精神内耗已连续打卡 {{ streak }} 天</text>
                         </view>
                         <view class="rs-footer">
+                            <!-- #ifdef MP-WEIXIN -->
+                            <view class="rs-btn rs-btn-subscribe" @click="onSubscribeReminder">
+                                <text class="rs-subscribe-bell">🔔</text>
+                                <text>{{ subscribeLabel }}</text>
+                            </view>
+                            <!-- #endif -->
                             <view class="rs-btn rs-btn-back" @click="backToHome">← 返回首页</view>
                             <view class="rs-btn rs-btn-retry" @click="onShare">分享给朋友</view>
                         </view>
@@ -87,8 +105,14 @@ import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
 import { installDevTools } from "@/utils/dev-mock";
-import { tryRequestDailyReminderOnCheckin } from "@/utils/subscribe-message";
+import {
+    requestDailyReminder,
+    subscribeResultMessage,
+    type SubscribeResult,
+} from "@/utils/subscribe-message";
+import { registerDailyReminder } from "@/utils/reminder-cloud";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR } from "@/data/scene-colors";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import ResultSection from "@/components/result-section.vue";
 import AnswerCard from "@/components/answer-card.vue";
 import RewardModal from "@/components/reward-modal.vue";
@@ -127,6 +151,7 @@ const streak = ref(0);
 const currentStreak = ref(0);
 const showRewardModal = ref(false);
 const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
+const subscribeStatus = ref<SubscribeResult | "">("");
 
 // 页面背景：随当天题目的场景变色（斜纹水印见样式）
 const containerStyle = ref("background-color:#f9f8f6;");
@@ -134,6 +159,12 @@ const containerStyle = ref("background-color:#f9f8f6;");
 const dateLabel = computed(() => {
     const d = new Date();
     return `${d.getMonth() + 1}月${d.getDate()}日`;
+});
+
+const subscribeLabel = computed(() => {
+    if (subscribeStatus.value === "accepted") return "已开启 · 明天提醒你";
+    if (subscribeStatus.value === "rejected") return "重新订阅每日提醒";
+    return "订阅每日打卡提醒";
 });
 
 // ═══ 人格化结果（与结果页共用同一数据源） ═══
@@ -164,6 +195,21 @@ const optionalDiagnosis = computed(() => {
         return currentQuestion.value.aDiagnosis;
     }
     return "";
+});
+
+// ═══ 每日诊断：毒舌 + 洞察（每日一题的核心交付） ═══
+const diagnosisInsight = computed(() => {
+    if (selectedOptionIndex.value === 0 && currentQuestion.value?.aDiagnosis) {
+        return currentQuestion.value.aDiagnosis;
+    }
+    return dailyPersona.value.title;
+});
+
+const diagnosisRoast = computed(() => {
+    const idx = selectedOptionIndex.value;
+    if (idx === null || idx === undefined) return "";
+    const opt = currentQuestion.value?.options?.[idx];
+    return opt?.feedback ?? "";
 });
 
 const rewardMilestones = computed(() =>
@@ -245,9 +291,6 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
     }
     newUnlockItems.value = justUnlocked.map(u => ({ name: u.name, icon: u.icon }));
 
-    // 订阅提醒预留（模板未配置时为 no-op，每天最多请求一次）
-    tryRequestDailyReminderOnCheckin();
-
     // 视觉过渡：延迟进入结果态，再弹奖励弹窗
     setTimeout(() => {
         isDone.value = true;
@@ -255,6 +298,16 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
             showRewardModal.value = true;
         }, 400);
     }, 1200);
+};
+
+// ===== 订阅每日提醒 =====
+const onSubscribeReminder = async () => {
+    const result = await requestDailyReminder();
+    subscribeStatus.value = result;
+    uni.showToast({ title: subscribeResultMessage(result), icon: "none" });
+    if (result === "accepted") {
+        registerDailyReminder(streak.value);
+    }
 };
 
 // ===== 导航 =====
@@ -301,9 +354,10 @@ page {
    答题交互样式在 answer-card 组件内
    ======================================== */
 .gq-container {
-    padding: 32rpx 48rpx 80rpx;
+    padding: 0 0 80rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
+    box-sizing: border-box;
     color: #1a1a1a;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
@@ -320,32 +374,9 @@ page {
     transition: background-color 0.6s ease;
 }
 
-/* 顶部 */
-.dz-top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40rpx;
-}
-.dz-back {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999;
-}
-.dz-back:active {
-    color: #1a1a1a;
-}
-.dz-date {
-    font-size: 22rpx;
-    font-weight: 700;
-    color: #999;
-    letter-spacing: 2rpx;
-}
-.dz-streak {
-    font-size: 20rpx;
-    font-weight: 700;
-    color: #cc4b37;
-    letter-spacing: 1rpx;
+.daily-area {
+    padding: 22rpx 48rpx 0;
+    box-sizing: border-box;
 }
 
 /* 场景芯片 */
@@ -366,6 +397,49 @@ page {
 /* 题目区 */
 .dz-block {
     position: relative;
+}
+
+/* ── 每日诊断卡 ── */
+.dz-diag-card {
+    background: #1a1a1a;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    padding: 40rpx 36rpx;
+    margin-bottom: 32rpx;
+}
+.dz-diag-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20rpx;
+}
+.dz-diag-label {
+    font-size: 20rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #ff8a70;
+}
+.dz-diag-scene {
+    font-size: 20rpx;
+    color: #888;
+    letter-spacing: 2rpx;
+}
+.dz-diag-insight {
+    display: block;
+    font-size: 40rpx;
+    font-weight: 900;
+    color: #f9f8f6;
+    letter-spacing: 2rpx;
+    line-height: 1.4;
+    margin-bottom: 16rpx;
+}
+.dz-diag-roast {
+    display: block;
+    font-size: 24rpx;
+    color: #aaa;
+    line-height: 1.7;
+    border-left: 4rpx solid #cc4b37;
+    padding-left: 20rpx;
 }
 
 /* ── 结果区（共享组件容器） ── */
@@ -421,6 +495,23 @@ page {
     text-underline-offset: 4rpx;
 }
 .rs-btn-retry:active { opacity: 0.5; }
+.rs-btn-subscribe {
+    background: #1a1a1a;
+    color: #f9f8f6;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 3rpx 3rpx 0 #cc4b37;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    gap: 10rpx;
+}
+.rs-btn-subscribe:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 1rpx 1rpx 0 #cc4b37;
+}
+.rs-subscribe-bell {
+    font-size: 24rpx;
+    line-height: 1;
+}
 
 .dz-tomorrow {
     font-size: 20rpx;

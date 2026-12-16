@@ -1,19 +1,30 @@
 /**
- * subscribe-message — 订阅消息预留接口
+ * subscribe-message — 每日打卡提醒订阅消息
  *
- * 上线启用步骤：
- *  1. 微信公众平台 → 功能 → 订阅消息 → 选用「每日打卡提醒」类模板
- *  2. 把模板 ID 填入下方 SUBSCRIBE_TEMPLATES.dailyReminder
- *  3. 无需改其他代码；未配置模板时本模块为纯 no-op
+ * 已配置微信「签到提醒」模板（编号 513）。
+ * 模板字段（服务端 subscribeMessage.send 需按此填数据）：
+ *  - 签到奖励      thing10  → 示例：连续打卡奖励已解锁
+ *  - 累计签到天数  number6  → getStreak() 连续天数
+ *  - 活动名称      thing1   → 示例：NEI HAO · 每日一题
+ *  - 时间          time4    → 提醒时间，格式「2026年10月20日 15:30」
  *
- * 注意：requestSubscribeMessage 必须由用户点击行为触发，
- * 当前调用点在每日一题打卡提交后的处理流程中。
+ * 注意：
+ *  - requestSubscribeMessage 必须由用户点击行为触发（本模块由结果页按钮调用）
+ *  - 微信订阅消息为「一次性」：每次 accept 只允许服务端推送一条消息，
+ *    真正推送由微信云开发完成：见 /cloudfunctions 与 @/utils/reminder-cloud。
  */
 
 const SUBSCRIBE_TEMPLATES = {
-    /** TODO: 填写「每日打卡提醒」订阅消息模板 ID */
-    dailyReminder: "",
+    /** 微信「签到提醒」模板 ID（编号 513） */
+    dailyReminder: "nYTN9ulBnKmUxEjBgJNHYfEqtgAWUJyhcrKRgvQ3JAY",
 } as const;
+
+/** 订阅结果状态 */
+export type SubscribeResult =
+    | "accepted"     // 用户同意订阅
+    | "rejected"     // 用户拒绝或关闭授权
+    | "disabled"     // 尚未配置模板 ID
+    | "unsupported"; // 平台不支持 / 调用异常
 
 /** 是否已配置模板（未配置时所有调用静默跳过） */
 export function isSubscribeEnabled(): boolean {
@@ -22,51 +33,65 @@ export function isSubscribeEnabled(): boolean {
 
 /**
  * 请求订阅「每日打卡提醒」。
- * 未配置模板 / 用户拒绝 / 平台不支持时返回 false，不影响主流程。
+ * 返回明确结果，调用方据此给用户反馈。
  */
-export function requestDailyReminder(): Promise<boolean> {
-    const templateId = SUBSCRIBE_TEMPLATES.dailyReminder;
-    if (!templateId) return Promise.resolve(false);
-    return new Promise<boolean>((resolve) => {
+export function requestDailyReminder(): Promise<SubscribeResult> {
+    return requestTemplateSubscription(SUBSCRIBE_TEMPLATES.dailyReminder);
+}
+
+function requestTemplateSubscription(
+    templateId: string,
+): Promise<SubscribeResult> {
+    if (!templateId) return Promise.resolve("disabled");
+    return new Promise<SubscribeResult>((resolve) => {
         try {
             const ua = uni as any;
-            if (typeof ua.requestSubscribeMessage !== "function") {
-                resolve(false);
+            const wxRequester =
+                typeof wx !== "undefined" &&
+                typeof wx.requestSubscribeMessage === "function"
+                    ? wx.requestSubscribeMessage.bind(wx)
+                    : null;
+            const requester =
+                wxRequester ||
+                (typeof ua.requestSubscribeMessage === "function"
+                    ? ua.requestSubscribeMessage.bind(ua)
+                    : null);
+            if (!requester) {
+                resolve("unsupported");
                 return;
             }
-            ua.requestSubscribeMessage({
+            requester({
                 tmplIds: [templateId],
                 success: (res: any) => {
-                    resolve(res[templateId] === "accept");
+                    console.info(
+                        "[subscribe-message] result",
+                        templateId,
+                        res[templateId],
+                    );
+                    resolve(res[templateId] === "accept" ? "accepted" : "rejected");
                 },
-                fail: () => resolve(false),
+                fail: (error: any) => {
+                    console.warn("[subscribe-message]", templateId, error);
+                    resolve("unsupported");
+                },
             });
-        } catch {
-            resolve(false);
+        } catch (error) {
+            console.warn("[subscribe-message] request failed", error);
+            resolve("unsupported");
         }
     });
 }
 
-/** 记录「今天已请求过」，避免每次打卡都弹订阅授权 */
-export function markSubscribeAskedToday() {
-    try {
-        uni.setStorageSync("subscribe_asked_date", new Date().toDateString());
-    } catch {
-        /* 静默 */
+/** 订阅结果 → 用户提示文案（供页面复用） */
+export function subscribeResultMessage(result: SubscribeResult): string {
+    switch (result) {
+        case "accepted":
+            return "已开启提醒，明天记得来打卡";
+        case "rejected":
+            return "已取消，想开随时再点";
+        case "unsupported":
+            return "当前环境暂不支持订阅消息";
+        case "disabled":
+            return "提醒功能即将上线";
     }
-}
-
-export function hasAskedSubscribeToday(): boolean {
-    try {
-        return uni.getStorageSync("subscribe_asked_date") === new Date().toDateString();
-    } catch {
-        return false;
-    }
-}
-
-/** 打卡提交后调用：每天最多请求一次订阅授权 */
-export function tryRequestDailyReminderOnCheckin() {
-    if (hasAskedSubscribeToday()) return;
-    markSubscribeAskedToday();
-    requestDailyReminder();
 }

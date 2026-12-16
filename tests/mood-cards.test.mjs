@@ -1,0 +1,262 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { extname, resolve as resolvePath } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = resolvePath(import.meta.dirname, "..");
+
+registerHooks({
+    resolve(specifier, context, nextResolve) {
+        if (!specifier.startsWith("@/")) {
+            return nextResolve(specifier, context);
+        }
+        const target = resolvePath(root, "src", specifier.slice(2));
+        const url = pathToFileURL(
+            extname(target) ? target : `${target}.ts`,
+        ).href;
+        return nextResolve(url, context);
+    },
+});
+
+const {
+    DAILY_CARD_POOLS,
+    MOOD_CARD_PRESCRIPTIONS,
+    MOOD_CARD_TEMPLATES,
+    TUTORIAL_CARD_PRESETS,
+    formatMoodCardEdition,
+    formatMoodCardSerial,
+    getMoodCardPreset,
+    isSecretMoodCardKind,
+    parseMoodCardSequence,
+    resolveMoodCardKind,
+    shouldTriggerDuo,
+} = await import("../src/data/mood-cards.ts");
+
+const { loadMoodCards, patchStoredMoodCard } = await import(
+    "../src/composables/use-mood-cards.ts"
+);
+
+function read(path) {
+    return readFileSync(resolvePath(root, path), "utf8");
+}
+
+test("教程卡固定为准点下班和偷偷开心", () => {
+    assert.equal(TUTORIAL_CARD_PRESETS.normal.name, "准点下班");
+    assert.equal(TUTORIAL_CARD_PRESETS.egg.name, "偷偷开心");
+});
+
+test("普通卡文案池有 10 张且内容完整", () => {
+    const pool = DAILY_CARD_POOLS.normal;
+    assert.equal(pool.length, 10);
+    assert.equal(new Set(pool.map((item) => item.name)).size, pool.length);
+    for (const preset of pool) {
+        assert.ok(preset.name.length > 0);
+        assert.ok(preset.message.length > 0);
+        assert.ok(preset.energy > 0);
+    }
+});
+
+test("每日卡文案按日期稳定轮换", () => {
+    const date = new Date(2026, 11, 10);
+    const first = getMoodCardPreset("normal", "daily", date);
+    const second = getMoodCardPreset("normal", "daily", date);
+    assert.equal(first.name, second.name);
+
+    const names = new Set();
+    for (let offset = 0; offset < DAILY_CARD_POOLS.normal.length; offset += 1) {
+        const next = new Date(2026, 11, 10 + offset);
+        names.add(getMoodCardPreset("normal", "daily", next).name);
+    }
+    assert.equal(names.size, DAILY_CARD_POOLS.normal.length);
+});
+
+test("教程抽卡不受日期轮换影响", () => {
+    assert.equal(
+        getMoodCardPreset("normal", "tutorial", new Date(2026, 0, 1)).name,
+        "准点下班",
+    );
+    assert.equal(
+        getMoodCardPreset("normal", "tutorial", new Date(2027, 5, 20)).name,
+        "准点下班",
+    );
+});
+
+test("DUO 双宠彩蛋卡模板与文案池完整", () => {
+    assert.equal(MOOD_CARD_TEMPLATES.duo.kind, "duo");
+    assert.ok(MOOD_CARD_TEMPLATES.duo.frontImage.includes("front-egg"));
+    assert.ok(TUTORIAL_CARD_PRESETS.duo.name.length > 0);
+    const pool = DAILY_CARD_POOLS.duo;
+    assert.ok(pool.length > 0);
+    for (const preset of pool) {
+        assert.ok(preset.name.length > 0);
+        assert.ok(preset.message.length > 0);
+        assert.ok(preset.energy > 0);
+    }
+    const date = new Date(2026, 11, 15);
+    assert.equal(
+        getMoodCardPreset("duo", "daily", date).name,
+        getMoodCardPreset("duo", "daily", date).name,
+    );
+});
+
+test("DUO 触发：累计抽卡满 5 次或深夜 23 点后", () => {
+    const noon = new Date(2026, 11, 15, 12, 0);
+    const late = new Date(2026, 11, 15, 23, 0);
+    const almostLate = new Date(2026, 11, 15, 22, 59);
+
+    assert.equal(shouldTriggerDuo(4, noon), false);
+    assert.equal(shouldTriggerDuo(5, noon), true);
+    assert.equal(shouldTriggerDuo(6, noon), true);
+    assert.equal(shouldTriggerDuo(4, almostLate), false);
+    assert.equal(shouldTriggerDuo(4, late), true);
+
+    assert.equal(
+        resolveMoodCardKind(5, noon, () => 0.99),
+        "duo",
+    );
+    assert.equal(
+        resolveMoodCardKind(4, noon, () => 0.01),
+        "egg",
+    );
+    assert.equal(
+        resolveMoodCardKind(4, noon, () => 0.99),
+        "normal",
+    );
+});
+
+test("卡面编号与限量编号：DUO 使用独立序列前缀", () => {
+    assert.equal(
+        formatMoodCardSerial("normal", "2026-12-15", 3),
+        "NH-20261215-03",
+    );
+    assert.equal(
+        formatMoodCardSerial("egg", "2026-12-15", 3),
+        "NH-20261215-03",
+    );
+    assert.equal(
+        formatMoodCardSerial("duo", "2026-12-15", 3),
+        "NH-DUO-20261215-03",
+    );
+    assert.equal(parseMoodCardSequence("NH-DUO-20261215-03"), 3);
+    assert.equal(formatMoodCardEdition("normal", 42), "STANDARD · 042");
+    assert.equal(formatMoodCardEdition("egg", 1), "SECRET · SP-01");
+    assert.equal(formatMoodCardEdition("duo", 2), "SECRET · DUO-02");
+    assert.equal(isSecretMoodCardKind("normal"), false);
+    assert.equal(isSecretMoodCardKind("egg"), true);
+    assert.equal(isSecretMoodCardKind("duo"), true);
+});
+
+test("处方笺为猫、猪、熊都提供物种专属建议", () => {
+    for (const species of ["cat", "pig", "bear"]) {
+        assert.ok(MOOD_CARD_PRESCRIPTIONS[species].length > 0);
+    }
+});
+
+test("DUO 卡片校验要求携带第二只宠物，旧数据兼容", () => {
+    const pet = { species: "cat", coat: "orange", eyes: "normal", mouth: "normal" };
+    const pet2 = { species: "pig", coat: "pink", eyes: "normal", mouth: "normal" };
+    const base = {
+        id: "duo-ok",
+        kind: "duo",
+        source: "daily",
+        name: "双宠同框",
+        message: "两只一起出现。",
+        energy: 96,
+        serial: "NH-DUO-20261215-01",
+        dateKey: "2026-12-15",
+        obtainedAt: 1,
+        pet,
+        pet2,
+    };
+    const legacy = {
+        ...base,
+        id: "legacy-normal",
+        kind: "normal",
+        serial: "NH-20261215-02",
+        pet2: undefined,
+    };
+    const brokenDuo = {
+        ...base,
+        id: "duo-missing-pet2",
+        pet2: undefined,
+    };
+    let stored = [base, legacy, brokenDuo];
+    globalThis.uni = {
+        getStorageSync() {
+            return stored;
+        },
+        setStorageSync(_key, value) {
+            stored = value;
+        },
+        removeStorageSync() {
+            stored = [];
+        },
+    };
+
+    assert.deepEqual(
+        loadMoodCards().map((card) => card.id),
+        ["duo-ok", "legacy-normal"],
+    );
+
+    patchStoredMoodCard("duo-ok", { note: "今天早点睡", stampedAt: 123456 });
+    const afterSave = loadMoodCards().find((card) => card.id === "duo-ok");
+    assert.equal(afterSave.note, "今天早点睡");
+    assert.equal(afterSave.stampedAt, 123456);
+
+    patchStoredMoodCard("duo-ok", { note: "", stampedAt: 0 });
+    const afterClear = loadMoodCards().find((card) => card.id === "duo-ok");
+    assert.equal(afterClear.note, undefined);
+    assert.equal(afterClear.stampedAt, undefined);
+});
+
+test("卡页接入倾斜反光、处方笺与分享图入口", () => {
+    const indexPage = read("src/pages/mood-card/index.vue");
+    const cardComponent = read("src/components/mood-card.vue");
+    const tiltComposable = read("src/composables/use-card-tilt.ts");
+    const posterComponent = read("src/components/mood-card-poster.vue");
+
+    assert.match(indexPage, /useCardTilt/);
+    assert.match(indexPage, /onShow\([\s\S]*startTilt\(\)/);
+    assert.match(indexPage, /onHide\(stopTilt\)/);
+    assert.match(indexPage, /MoodCardPoster/);
+    assert.match(indexPage, /resolveMoodCardKind/);
+
+    assert.match(tiltComposable, /onAccelerometerChange/);
+    assert.match(tiltComposable, /offAccelerometerChange/);
+    assert.match(tiltComposable, /stopAccelerometer/);
+    assert.match(tiltComposable, /--glare-x/);
+    assert.match(tiltComposable, /--rx/);
+
+    assert.match(cardComponent, /MOOD_CARD_PRESCRIPTIONS/);
+    assert.match(cardComponent, /rx-note-zone/);
+    assert.match(cardComponent, /mood-card__species-badge/);
+    assert.match(cardComponent, /mood-card__holo-edge/);
+    assert.match(cardComponent, /mood-card__corner/);
+    assert.match(cardComponent, /formatMoodCardEdition/);
+    assert.match(cardComponent, /@longpress/);
+
+    assert.match(posterComponent, /今日情绪鉴定/);
+    assert.match(posterComponent, /canvasToTempFilePath/);
+    assert.match(posterComponent, /saveImageToPhotosAlbum/);
+});
+
+test("宠物点击区不撑满整卡，展柜与抽卡页统一浅暖色", () => {
+    const cardComponent = read("src/components/mood-card.vue");
+    const galleryPage = read("src/pages/mood-card/gallery.vue");
+    const drawPage = read("src/pages/mood-card/index.vue");
+
+    const petRule = cardComponent.match(/\.mood-card__pet\s*\{([^}]*)\}/);
+    assert.ok(petRule);
+    assert.doesNotMatch(petRule[1], /width:\s*100%/);
+    assert.match(petRule[1], /flex:\s*1/);
+    assert.match(cardComponent, /@click\.stop="pokePet"/);
+
+    assert.doesNotMatch(galleryPage, /#211a2d|#2a2232|#372d34/);
+    const galleryPageRule = galleryPage.match(/\.gallery-page\s*\{([^}]*)\}/);
+    assert.ok(galleryPageRule);
+    assert.match(galleryPageRule[1], /#f9f8f6/);
+    assert.ok(drawPage.includes("#f9f8f6"));
+    assert.doesNotMatch(galleryPage, /\.preview\s*\{[^}]*rgba\(17,\s*12,\s*23/);
+});

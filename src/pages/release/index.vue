@@ -1,101 +1,148 @@
 <template>
     <view class="rl-page">
-        <!-- 顶部栏 -->
-        <view class="rl-top-bar">
-            <text class="rl-back" @click="goBack">← 返回</text>
-            <text class="rl-title">只想释放</text>
-            <text class="rl-tag">纯属解压</text>
-        </view>
+        <!-- 通用顶栏 -->
+        <TopNavBar title="只想释放" tag="纯属解压" @back="goBack" />
 
-        <!-- 选机制 -->
-        <view v-if="phase === 'pick'" class="rl-pick">
-            <!-- 假装内耗：三档风格背景（高内耗 = 发烧抖动，与结果页同语言） -->
-            <view class="rl-score-box" :class="scoreBoxClass">
-                <text class="rl-score-label">假装你有这么多内耗</text>
-                <text class="rl-score-num">{{ score }}%</text>
-                <text class="rl-score-reshuffle" @click="reshuffleScore">换一个 →</text>
+        <view class="rl-body">
+            <!-- 选机制 -->
+            <view v-if="phase === 'pick'" class="rl-pick">
+                <!-- 纸质压力滑块：三档情绪色，可滑动或点选 -->
+                <view class="rl-score-box" :class="scoreBoxClass">
+                    <view class="rl-score-head">
+                        <text class="rl-score-label">假装你有这么多内耗</text>
+                        <text class="rl-score-band">{{ scoreBandLabel }}</text>
+                    </view>
+                    <view class="rl-score-display">
+                        <text class="rl-score-num">{{ score }}%</text>
+                        <text class="rl-score-reshuffle" @click="reshuffleScore">换一个 →</text>
+                    </view>
+                    <view
+                        id="rlRuler"
+                        class="rl-ruler"
+                        @touchstart="onRulerTouchStart"
+                        @touchmove.stop.prevent="onRulerTouchMove"
+                        @touchend="onRulerTouchEnd"
+                        @touchcancel="onRulerTouchEnd"
+                    >
+                        <view class="rl-ruler-ticks"></view>
+                        <view
+                            class="rl-ruler-fill"
+                            :style="{ width: score + '%' }"
+                        ></view>
+                        <view
+                            class="rl-ruler-thumb"
+                            :style="{ left: score + '%' }"
+                        >
+                            <view class="rl-ruler-thumb-flag"></view>
+                        </view>
+                    </view>
+                    <view class="rl-ruler-scale">
+                        <text>0</text>
+                        <text>25</text>
+                        <text>50</text>
+                        <text>75</text>
+                        <text>100</text>
+                    </view>
+                    <view class="rl-presets">
+                        <view
+                            v-for="preset in SCORE_PRESETS"
+                            :key="preset.label"
+                            class="rl-preset"
+                            :class="[
+                                `rl-preset--${preset.tone}`,
+                                { 'is-active': score === preset.value },
+                            ]"
+                            @click="setPreset(preset.value)"
+                        >
+                            <text class="rl-preset-label">{{ preset.label }}</text>
+                            <text class="rl-preset-value">{{ preset.value }}%</text>
+                        </view>
+                    </view>
+                </view>
+
+                <text class="rl-section-label">选一个释放器</text>
+                <view class="rl-mech-grid">
+                    <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'campfire' }"
+                        :style="{ background: MECH_BG.campfire }"
+                        @click="select('campfire')"
+                    >
+                        <text class="rl-mech-icon">🔥</text>
+                        <text class="rl-mech-name">篝火</text>
+                        <text class="rl-mech-desc">烧个干净</text>
+                    </view>
+                    <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'bubbles' }"
+                        :style="{ background: MECH_BG.bubbles }"
+                        @click="select('bubbles')"
+                    >
+                        <text class="rl-mech-icon">🫧</text>
+                        <text class="rl-mech-name">泡泡纸</text>
+                        <text class="rl-mech-desc">逐个捏爆</text>
+                    </view>
+                    <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'tub' }"
+                        :style="{ background: MECH_BG.tub }"
+                        @click="select('tub')"
+                    >
+                        <text class="rl-mech-icon">🛁</text>
+                        <text class="rl-mech-name">水槽</text>
+                        <text class="rl-mech-desc">拔塞放掉</text>
+                    </view>
+                    <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'puppy' }"
+                        :style="{ background: MECH_BG.puppy }"
+                        @click="select('puppy')"
+                    >
+                        <text class="rl-mech-icon">🐶</text>
+                        <text class="rl-mech-name">摸狗狗</text>
+                        <text class="rl-mech-desc">摸摸狗头</text>
+                    </view>
+                    <view
+                        class="rl-mech rl-mech-random"
+                        :style="{ background: DEFAULT_BG }"
+                        @click="selectRandom"
+                    >
+                        <text class="rl-mech-icon">🎲</text>
+                        <text class="rl-mech-name">随机</text>
+                        <text class="rl-mech-desc">交给运气</text>
+                    </view>
+                </view>
+
+                <view v-if="selectedMech" class="rl-start" @click="confirmStart">
+                    <text>开始释放 →</text>
+                </view>
             </view>
 
-            <text class="rl-section-label">选一个释放器</text>
-            <view class="rl-mech-grid">
-                <view
-                    class="rl-mech"
-                    :class="{ 'is-active': selectedMech === 'campfire' }"
-                    :style="{ background: MECH_BG.campfire }"
-                    @click="select('campfire')"
-                >
-                    <text class="rl-mech-icon">🔥</text>
-                    <text class="rl-mech-name">篝火</text>
-                    <text class="rl-mech-desc">烧个干净</text>
-                </view>
-                <view
-                    class="rl-mech"
-                    :class="{ 'is-active': selectedMech === 'bubbles' }"
-                    :style="{ background: MECH_BG.bubbles }"
-                    @click="select('bubbles')"
-                >
-                    <text class="rl-mech-icon">🫧</text>
-                    <text class="rl-mech-name">泡泡纸</text>
-                    <text class="rl-mech-desc">逐个捏爆</text>
-                </view>
-                <view
-                    class="rl-mech"
-                    :class="{ 'is-active': selectedMech === 'tub' }"
-                    :style="{ background: MECH_BG.tub }"
-                    @click="select('tub')"
-                >
-                    <text class="rl-mech-icon">🛁</text>
-                    <text class="rl-mech-name">水槽</text>
-                    <text class="rl-mech-desc">拔塞放掉</text>
-                </view>
-                <view
-                    class="rl-mech"
-                    :class="{ 'is-active': selectedMech === 'puppy' }"
-                    :style="{ background: MECH_BG.puppy }"
-                    @click="select('puppy')"
-                >
-                    <text class="rl-mech-icon">🐶</text>
-                    <text class="rl-mech-name">摸狗狗</text>
-                    <text class="rl-mech-desc">摸摸狗头</text>
-                </view>
-                <view
-                    class="rl-mech rl-mech-random"
-                    :style="{ background: DEFAULT_BG }"
-                    @click="selectRandom"
-                >
-                    <text class="rl-mech-icon">🎲</text>
-                    <text class="rl-mech-name">随机</text>
-                    <text class="rl-mech-desc">交给运气</text>
-                </view>
+            <!-- 释放中 -->
+            <view v-else-if="phase === 'playing'" class="rl-play">
+                <ReleaseMachine
+                    :score="score"
+                    :mechanism="mechanism"
+                    @cleared="onCleared"
+                />
             </view>
 
-            <view v-if="selectedMech" class="rl-start" @click="confirmStart">
-                <text>开始释放 →</text>
+            <!-- 治愈海报 -->
+            <view v-else-if="phase === 'healing' && combo" class="rl-heal">
+                <ReleasePoster
+                    :message="combo.msg"
+                    :confetti-theme="combo.theme.id"
+                />
+                <view class="rl-again" @click="reset">再来一次</view>
             </view>
-        </view>
-
-        <!-- 释放中 -->
-        <view v-else-if="phase === 'playing'" class="rl-play">
-            <ReleaseMachine
-                :score="score"
-                :mechanism="mechanism"
-                @cleared="onCleared"
-            />
-        </view>
-
-        <!-- 治愈海报 -->
-        <view v-else-if="phase === 'healing' && combo" class="rl-heal">
-            <ReleasePoster
-                :message="combo.msg"
-                :confetti-theme="combo.theme.id"
-            />
-            <view class="rl-again" @click="reset">再来一次</view>
         </view>
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, getCurrentInstance } from "vue";
+import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
 import { useRelease } from "@/composables/use-release";
@@ -108,7 +155,17 @@ const selectedMech = ref<Mech | null>(null);
 const score = ref(70);
 const { combo, randomize } = useRelease();
 
-// 三种机制风格背景（与 release-machine 视觉一致）
+// 预设档位：低 20% / 中 55% / 高 90%（保留三档情绪色）
+const SCORE_PRESETS = [
+    { label: "低", value: 20, tone: "low" },
+    { label: "中", value: 55, tone: "mid" },
+    { label: "高", value: 90, tone: "high" },
+] as const;
+
+const clampScore = (value: number) =>
+    Math.min(100, Math.max(0, Math.round(value)));
+
+// 三档背景（与 release-machine 视觉一致）
 const MECH_BG: Record<Mech, string> = {
     campfire:
         "radial-gradient(ellipse at 80% 0%, rgba(255,180,100,0.22) 0%, transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(255,80,40,0.14) 0%, transparent 50%), linear-gradient(135deg, #fffaf4 0%, #fff3e0 100%)",
@@ -122,7 +179,7 @@ const MECH_BG: Record<Mech, string> = {
 const DEFAULT_BG =
     "radial-gradient(ellipse at 50% 0%, rgba(204,75,55,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
 
-// 假装内耗档位：低/中/高三档背景（高分档带抖动）
+// 假装内耗档位：低/中/高三档情绪色（纸质底，不再用深色渐变块）
 const scoreBoxClass = computed(() => {
     const s = score.value;
     if (s >= 70) return "rl-score-fever";
@@ -130,13 +187,72 @@ const scoreBoxClass = computed(() => {
     return "rl-score-faded";
 });
 
-onMounted(() => {
-    score.value = 10 + Math.floor(Math.random() * 86); // 10 ~ 95（三档都能摇到）
+const scoreBandLabel = computed(() => {
+    const s = score.value;
+    if (s >= 70) return "压力 · 高";
+    if (s >= 40) return "压力 · 中";
+    return "压力 · 低";
 });
 
-const reshuffleScore = () => {
+// ===== 纸质刻度尺滑动交互 =====
+const instance = getCurrentInstance();
+let rulerLeft = 0;
+let rulerWidth = 0;
+let rulerTouching = false;
+
+function measureRuler() {
+    try {
+        const query = uni.createSelectorQuery() as any;
+        if (instance) query.in(instance.proxy as any);
+        query
+            .select("#rlRuler")
+            .boundingClientRect((rect: any) => {
+                if (rect && rect.width > 0) {
+                    rulerLeft = rect.left;
+                    rulerWidth = rect.width;
+                }
+            })
+            .exec();
+    } catch {
+        // 非小程序端量不到时退回点选/点击位置
+    }
+}
+
+function updateScoreFromClientX(clientX: number) {
+    if (!rulerWidth) return;
+    const ratio = (clientX - rulerLeft) / rulerWidth;
+    score.value = clampScore(ratio * 100);
+}
+
+function onRulerTouchStart(event: any) {
+    rulerTouching = true;
+    measureRuler();
+    const touch = event.touches && event.touches[0];
+    if (touch) updateScoreFromClientX(touch.clientX);
+}
+
+function onRulerTouchMove(event: any) {
+    if (!rulerTouching) return;
+    const touch = event.touches && event.touches[0];
+    if (touch) updateScoreFromClientX(touch.clientX);
+}
+
+function onRulerTouchEnd() {
+    rulerTouching = false;
+}
+
+function setPreset(value: number) {
+    score.value = value;
+}
+
+function reshuffleScore() {
     score.value = 10 + Math.floor(Math.random() * 86);
-};
+}
+
+onMounted(() => {
+    score.value = 10 + Math.floor(Math.random() * 86); // 10 ~ 95（三档都能摇到）
+    measureRuler();
+});
 
 const select = (m: Mech) => {
     selectedMech.value = m;
@@ -170,6 +286,15 @@ const goBack = () => {
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });
 };
+
+onShareAppMessage(() => ({
+    title: "不想答题？来捏个泡泡，把内耗放掉",
+    path: "/pages/release/index",
+}));
+
+onShareTimeline(() => ({
+    title: "不想答题？来捏个泡泡，把内耗放掉",
+}));
 </script>
 
 <style>
@@ -180,7 +305,6 @@ page {
 
 <style scoped>
 .rl-page {
-    padding: 32rpx 48rpx 80rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
@@ -188,88 +312,42 @@ page {
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
 }
-
-/* 顶部 */
-.rl-top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40rpx;
-}
-.rl-back {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999;
-}
-.rl-back:active {
-    color: #1a1a1a;
-}
-.rl-title {
-    font-size: 28rpx;
-    font-weight: 900;
-    letter-spacing: 4rpx;
-}
-.rl-tag {
-    font-size: 18rpx;
-    font-weight: 700;
-    color: #cc4b37;
-    letter-spacing: 1rpx;
-    border: 2rpx solid #cc4b37;
-    padding: 2rpx 12rpx;
+.rl-body {
+    padding: 28rpx 48rpx 80rpx;
 }
 
-/* 分数盒子（三档内耗风格：低-灰调 / 中-霓虹 / 高-发烧抖动） */
+/* 纸质刻度尺 / 压力滑块（低-灰调 / 中-墨紫 / 高-砖红微颤，三档情绪色） */
 .rl-score-box {
     display: flex;
     flex-direction: column;
-    align-items: center;
     border: 2rpx solid #1a1a1a;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    padding: 32rpx 24rpx;
+    padding: 28rpx 24rpx 24rpx;
     margin-bottom: 40rpx;
-    transition: background 0.3s ease;
-    background: linear-gradient(135deg, #e4e3df, #f0efe9);
+    transition: background-color 0.3s ease;
+    background: #fffdf6;
 }
-.rl-score-box.rl-score-faded .rl-score-num,
-.rl-score-box.rl-score-faded .rl-score-label {
+.rl-score-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12rpx;
+}
+.rl-score-band {
+    padding: 4rpx 12rpx;
+    border: 2rpx solid currentColor;
+    font-size: 18rpx;
+    font-weight: 900;
+    letter-spacing: 1rpx;
+    line-height: 1.3;
     color: #6a6a6a;
 }
-.rl-score-box.rl-score-neon {
-    background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a);
-    animation: rlNeonBreathe 8s ease-in-out infinite;
-}
-.rl-score-box.rl-score-neon .rl-score-num {
-    color: #c8c0ff;
-    text-shadow: 3rpx 0 0 #ff00cc, -3rpx 0 0 #0066ff;
-}
-.rl-score-box.rl-score-neon .rl-score-label {
-    color: #9999cc;
-}
-.rl-score-box.rl-score-fever {
-    background: radial-gradient(ellipse at center, #5a1608 0%, #3a0e05 40%, #0a0100 100%);
-    animation: rlFeverShake 0.15s ease infinite alternate;
-}
-.rl-score-box.rl-score-fever .rl-score-num {
-    color: #ff9980;
-    text-shadow: 4rpx 4rpx 0 rgba(255, 30, 0, 0.4), -2rpx -2rpx 0 rgba(255, 60, 0, 0.3);
-}
-.rl-score-box.rl-score-fever .rl-score-label {
-    color: #cc6a5a;
-}
-.rl-score-box.rl-score-fever .rl-score-reshuffle {
-    color: #ff9980;
-}
-@keyframes rlNeonBreathe {
-    0%, 100% { background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a); }
-    50% { background: linear-gradient(180deg, #12122e, #220a40, #480a30); }
-}
-@keyframes rlFeverShake {
-    0% { transform: translate(0, 0); }
-    20% { transform: translate(-2rpx, 1rpx); }
-    40% { transform: translate(2rpx, -1rpx); }
-    60% { transform: translate(-1rpx, -1rpx); }
-    80% { transform: translate(1rpx, 1rpx); }
-    100% { transform: translate(0, 0); }
+.rl-score-display {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16rpx;
+    margin-top: 8rpx;
 }
 .rl-score-label {
     font-size: 20rpx;
@@ -278,14 +356,14 @@ page {
     font-weight: 700;
 }
 .rl-score-num {
-    font-size: 80rpx;
+    font-size: 76rpx;
     font-weight: 900;
-    line-height: 1.1;
+    line-height: 1.05;
     letter-spacing: -2rpx;
     color: #1a1a1a;
 }
 .rl-score-reshuffle {
-    margin-top: 8rpx;
+    margin-bottom: 12rpx;
     font-size: 22rpx;
     font-weight: 700;
     color: #cc4b37;
@@ -293,6 +371,185 @@ page {
 }
 .rl-score-reshuffle:active {
     opacity: 0.6;
+}
+
+/* 刻度尺 */
+.rl-ruler {
+    position: relative;
+    height: 76rpx;
+    margin-top: 16rpx;
+    touch-action: none;
+}
+.rl-ruler-ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 16rpx;
+    height: 24rpx;
+    background-image: repeating-linear-gradient(
+        90deg,
+        #1a1a1a 0,
+        #1a1a1a 2rpx,
+        transparent 2rpx,
+        transparent 20rpx
+    );
+    opacity: 0.45;
+}
+.rl-ruler::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14rpx;
+    height: 4rpx;
+    background: #1a1a1a;
+}
+.rl-ruler-fill {
+    position: absolute;
+    left: 0;
+    bottom: 14rpx;
+    height: 4rpx;
+    background: #6a6a6a;
+    max-width: 100%;
+    transition: background-color 0.3s ease;
+}
+.rl-ruler-thumb {
+    position: absolute;
+    bottom: 0;
+    width: 0;
+    height: 100%;
+    transform: translateX(-50%);
+    transition: left 0.12s linear;
+}
+.rl-ruler-thumb-flag {
+    position: absolute;
+    left: -12rpx;
+    bottom: 6rpx;
+    width: 24rpx;
+    height: 44rpx;
+    border: 2rpx solid #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    background: #6a6a6a;
+}
+.rl-ruler-thumb-flag::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4rpx;
+    height: 20rpx;
+    margin: -10rpx 0 0 -2rpx;
+    background: #fffdf6;
+}
+.rl-ruler-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2rpx;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 16rpx;
+    color: #999;
+    letter-spacing: 1rpx;
+}
+.rl-presets {
+    display: flex;
+    gap: 12rpx;
+    margin-top: 22rpx;
+}
+.rl-preset {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8rpx;
+    padding: 14rpx 6rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fff;
+    color: #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    box-sizing: border-box;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.rl-preset:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 0 0 0 #1a1a1a;
+}
+.rl-preset-label {
+    font-size: 22rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+}
+.rl-preset-value {
+    font-size: 18rpx;
+    font-weight: 700;
+    color: #888;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+.rl-preset--low.is-active {
+    background: #6a6a6a;
+    border-color: #1a1a1a;
+    color: #fffdf6;
+}
+.rl-preset--mid.is-active {
+    background: #5b4bb7;
+    border-color: #1a1a1a;
+    color: #fffdf6;
+}
+.rl-preset--high.is-active {
+    background: #cc4b37;
+    border-color: #1a1a1a;
+    color: #fffdf6;
+}
+.rl-preset.is-active .rl-preset-value {
+    color: rgba(255, 253, 246, 0.82);
+}
+
+/* 三档情绪色（纸质底） */
+.rl-score-box.rl-score-faded {
+    background: #f1f0ec;
+}
+.rl-score-box.rl-score-faded .rl-score-num,
+.rl-score-box.rl-score-faded .rl-score-label {
+    color: #6a6a6a;
+}
+.rl-score-box.rl-score-neon {
+    background: #f5f2ff;
+}
+.rl-score-box.rl-score-neon .rl-score-num {
+    color: #5b4bb7;
+    text-shadow: 2rpx 2rpx 0 rgba(91, 75, 183, 0.16);
+}
+.rl-score-box.rl-score-neon .rl-score-label,
+.rl-score-box.rl-score-neon .rl-score-band {
+    color: #5b4bb7;
+}
+.rl-score-box.rl-score-neon .rl-ruler-fill,
+.rl-score-box.rl-score-neon .rl-ruler-thumb-flag {
+    background: #5b4bb7;
+}
+.rl-score-box.rl-score-fever {
+    background: #fff2ec;
+    animation: rlFeverShake 0.15s ease infinite alternate;
+}
+.rl-score-box.rl-score-fever .rl-score-num {
+    color: #cc4b37;
+    text-shadow: 3rpx 3rpx 0 rgba(204, 75, 55, 0.2);
+}
+.rl-score-box.rl-score-fever .rl-score-label,
+.rl-score-box.rl-score-fever .rl-score-band,
+.rl-score-box.rl-score-fever .rl-score-reshuffle {
+    color: #cc4b37;
+}
+.rl-score-box.rl-score-fever .rl-ruler-fill,
+.rl-score-box.rl-score-fever .rl-ruler-thumb-flag {
+    background: #cc4b37;
+}
+@keyframes rlFeverShake {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(-1rpx, 1rpx); }
+    50% { transform: translate(1rpx, -1rpx); }
+    75% { transform: translate(-1rpx, -1rpx); }
+    100% { transform: translate(1rpx, 1rpx); }
 }
 
 /* 机制选择 */
@@ -372,14 +629,14 @@ page {
 
 /* 释放中 */
 .rl-play {
-    padding-top: 20rpx;
+    padding-top: 8rpx;
 }
 
 /* 治愈海报 */
 .rl-heal {
     display: flex;
     flex-direction: column;
-    padding-top: 20rpx;
+    padding-top: 8rpx;
 }
 .rl-again {
     margin-top: 16rpx;
@@ -397,5 +654,12 @@ page {
     opacity: 0.85;
     transform: translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #cc4b37;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rl-score-box.rl-score-fever,
+    .rl-start {
+        animation: none !important;
+    }
 }
 </style>

@@ -59,11 +59,26 @@
                 <text class="ac-fb-text">{{ systemFeedback }}</text>
             </view>
         </view>
+
+        <!-- 今日陪答员：只随答题状态反馈，不增加额外操作 -->
+        <view class="ac-companion" aria-hidden="true">
+            <text class="ac-companion-tip">{{ companionTip }}</text>
+            <PetMascot
+                :visual="petTeam.lead.visual"
+                variant="companion"
+                :size="68"
+                :action="companionAction"
+            />
+        </view>
     </view>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
 import type { Particle } from "@/composables/use-answer-interaction";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import type { PetAction } from "@/data/desktop-pets";
+import PetMascot from "@/components/pet-mascot.vue";
 
 interface AnswerOption {
     letter: string;
@@ -72,7 +87,7 @@ interface AnswerOption {
     feedback: string;
 }
 
-defineProps<{
+const props = defineProps<{
     question: { title: string; options: AnswerOption[] };
     selectedOptionIndex: number | null;
     clickAttempt: number;
@@ -85,6 +100,25 @@ defineProps<{
 defineEmits<{
     (e: "option-click", idx: number, opt: AnswerOption): void;
 }>();
+
+const petTeam = getDailyPetTeam();
+
+const companionAction = computed<PetAction>(() => {
+    if (props.clickAttempt === 1 && props.currentTrick > 0) return "shy";
+    if (props.selectedOptionIndex === 0) return "sleep";
+    if (props.selectedOptionIndex !== null) return "happy";
+    return "idle";
+});
+
+const companionTip = computed(() => {
+    if (props.clickAttempt === 1 && props.currentTrick > 0) {
+        return "它替你愣了一下";
+    }
+    if (props.selectedOptionIndex === 0) return "先坐一会儿";
+    if (props.selectedOptionIndex === 3) return "跳过也算答案";
+    if (props.selectedOptionIndex !== null) return "这题记下了";
+    return "今日陪答员";
+});
 </script>
 
 <style scoped>
@@ -240,24 +274,24 @@ defineEmits<{
     animation: acFlickOut 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 @keyframes acFlickOut {
-    /* 弹飞：甩出屏幕右侧，回弹后停在右缘只露一个角 */
+    /* 弹飞：小幅向右甩出并回弹，选项 A 至少 70% 留在屏内 */
     0% { transform: translateX(0); }
-    25% { transform: translateX(640rpx) rotate(6deg); opacity: 0.9; }
-    45% { transform: translateX(520rpx) rotate(4deg); }
-    60% { transform: translateX(580rpx) rotate(5deg); }
-    75% { transform: translateX(540rpx) rotate(3deg); }
-    100% { transform: translateX(555rpx) rotate(3deg); opacity: 0.95; }
+    25% { transform: translateX(150rpx) rotate(3deg); opacity: 0.92; }
+    45% { transform: translateX(122rpx) rotate(2deg); }
+    60% { transform: translateX(138rpx) rotate(2deg); }
+    75% { transform: translateX(128rpx) rotate(1deg); }
+    100% { transform: translateX(132rpx) rotate(1deg); opacity: 0.95; }
 }
 
 .ac-option.trick-dodge {
     animation: acDodgeCorner 0.5s ease forwards;
 }
 @keyframes acDodgeCorner {
-    /* 缩角：缩小并滑到屏幕右缘，只露一个角躲着 */
+    /* 缩角：小幅右滑并轻微缩小，只露一个角躲着 */
     0% { transform: translate(0, 0) scale(1); }
-    30% { transform: translate(150rpx, 0) scale(0.92); }
-    60% { transform: translate(320rpx, 0) scale(0.85); }
-    100% { transform: translate(410rpx, 0) scale(0.8); }
+    30% { transform: translate(48rpx, 0) scale(0.97); }
+    60% { transform: translate(104rpx, 0) scale(0.93); }
+    100% { transform: translate(140rpx, 0) scale(0.9); }
 }
 
 .ac-option.trick-shake {
@@ -428,6 +462,25 @@ defineEmits<{
     letter-spacing: 0.5rpx;
 }
 
+.ac-companion {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: 10rpx;
+    margin-top: 22rpx;
+}
+
+.ac-companion-tip {
+    margin-bottom: 12rpx;
+    padding: 6rpx 12rpx;
+    border: 1rpx solid rgba(26, 26, 26, 0.16);
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.62);
+    color: #746e68;
+    font-size: 17rpx;
+    letter-spacing: 1rpx;
+}
+
 /* 题目末尾"再点一次"提示（内嵌题目文字流，随句子同行渲染） */
 .ac-retap-badge {
     display: inline-block;
@@ -442,7 +495,26 @@ defineEmits<{
     letter-spacing: 2rpx;
     line-height: 1.5;
     vertical-align: middle;
-    animation: acRetapBreathe 1.2s ease-in-out infinite;
+    animation:
+        acRetapBounce 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+        acRetapBreathe 1.2s ease-in-out 0.4s infinite;
+}
+/* 整蛊触发瞬间先弹一次 scale(1.15)，随后回到轻微呼吸 */
+@keyframes acRetapBounce {
+    0% {
+        transform: scale(0.6);
+        opacity: 0.4;
+    }
+    45% {
+        transform: scale(1.15);
+        opacity: 1;
+    }
+    70% {
+        transform: scale(0.96);
+    }
+    100% {
+        transform: scale(1);
+    }
 }
 @keyframes acRetapBreathe {
     0%,

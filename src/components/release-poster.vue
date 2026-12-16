@@ -1,71 +1,112 @@
 <template>
     <view class="poster-wrap">
+        <view
+            v-if="saving"
+            class="poster-saving-mask"
+            @touchmove.stop.prevent
+            @click.stop
+        >
+            <view class="poster-saving-box">
+                <view class="poster-saving-spin"></view>
+                <text class="poster-saving-text">正在生成海报…</text>
+                <text class="poster-saving-sub">印刷装帧中 · 请稍候</text>
+            </view>
+        </view>
         <view class="poster">
-        <!-- 噪点颗粒层 -->
-        <view class="poster-noise"></view>
+            <!-- 上下撕票齿（纯 radial-gradient，零图片） -->
+            <view class="poster-teeth poster-teeth--top"></view>
+            <view class="poster-teeth poster-teeth--bottom"></view>
 
-        <!-- 裁切标记（印刷四角） -->
-        <view class="poster-trim poster-trim-tl"></view>
-        <view class="poster-trim poster-trim-tr"></view>
-        <view class="poster-trim poster-trim-bl"></view>
-        <view class="poster-trim poster-trim-br"></view>
+            <!-- 噪点颗粒层 -->
+            <view class="poster-noise"></view>
 
-        <!-- 彩纸层 -->
-        <view class="confetti-layer">
-            <text
-                v-for="(e, i) in confettiParticles"
-                :key="i"
-                class="confetti-p"
-                :class="'c' + ((i % 9) + 1)"
-                :style="{
-                    fontSize: e.size + 'rpx',
-                    left: e.left + '%',
-                    animationDelay: e.delay + 's',
-                }"
-            >
-                {{ e.char }}
-            </text>
-        </view>
+            <!-- 右上角朱砂印章：已阅 / RELEASED -->
+            <view class="poster-stamp" aria-hidden="true">
+                <text class="poster-stamp-cn">已阅</text>
+                <text class="poster-stamp-en">RELEASED</text>
+            </view>
 
-        <!-- 猫（右侧放大）+ 背景底色 -->
-        <view class="poster-cat" :style="catBgStyle">
-            <image :src="catSvg" mode="aspectFit" class="poster-cat-img" />
-            <!-- 异色闪光星星 -->
-            <view v-if="isShiny" class="shiny-sparks">
+            <!-- 彩纸层 -->
+            <view class="confetti-layer">
                 <text
-                    v-for="(s, i) in sparkStars"
+                    v-for="(e, i) in confettiParticles"
                     :key="i"
-                    class="spark-star"
-                    :class="'st' + ((i % 5) + 1)"
-                    :style="s.style"
-                >{{ s.char }}</text>
+                    class="confetti-p"
+                    :class="'c' + ((i % 9) + 1)"
+                    :style="{
+                        fontSize: e.size + 'rpx',
+                        left: e.left + '%',
+                        animationDelay: e.delay + 's',
+                    }"
+                >
+                    {{ e.char }}
+                </text>
             </view>
-        </view>
 
-        <!-- 诊断书抬头（人格化） -->
-        <view v-if="personaName" class="poster-head">
-            <text class="poster-head-kicker">NEI HAO · 内耗诊断书</text>
-            <text class="poster-head-stamp">已确诊 · 「{{ personaName }}」</text>
-        </view>
+            <!-- 小票抬头 -->
+            <view class="receipt-head">
+                <text class="receipt-head-title">内耗实验室</text>
+                <text class="receipt-head-sub">NEI HAO LAB · 情绪回收小票</text>
+                <text class="receipt-head-no">{{ ticketNo }}</text>
+            </view>
 
-        <!-- 治愈主文 -->
-        <text v-if="personaPrescription" class="poster-rx-label">今日处方</text>
-        <text class="poster-text">{{ displayMessage }}</text>
+            <view class="receipt-rule"></view>
 
-        <!-- 底部：二维码(左下) + 截屏保存(下方) -->
-        <view class="poster-footer">
-            <view class="poster-qr-group">
-                <view class="poster-qr">
+            <!-- 确诊人格（保留诊断信息） -->
+            <view v-if="personaName" class="receipt-persona">
+                <text class="receipt-persona-label">确诊人格</text>
+                <text class="receipt-persona-name">「{{ personaName }}」</text>
+            </view>
+
+            <!-- 治愈主文 -->
+            <text v-if="personaPrescription" class="poster-rx-label">今日处方</text>
+            <text class="poster-text">{{ displayMessage }}</text>
+
+            <!-- 宠物（戳一戳互动） -->
+            <view
+                class="poster-pet is-interactive"
+                :style="petBgStyle"
+                @click="triggerPetAction()"
+            >
+                <view class="pet-motion" :class="'action-' + activeAction">
                     <image
-                        :src="qrSrc"
+                        :src="petSvg"
                         mode="aspectFit"
-                        class="poster-qr-img"
+                        class="poster-pet-img"
                     />
+                    <view v-if="actionParticles.length" class="pet-action-effects">
+                        <text
+                            v-for="(particle, i) in actionParticles"
+                            :key="actionParticleKey + '-' + i"
+                            class="pet-particle"
+                            :style="particle.style"
+                        >{{ particle.char }}</text>
+                    </view>
                 </view>
-                <text class="poster-hint">长按识别 · 一起测测</text>
+                <text class="pet-action-label">
+                    {{ currentActionLabel }}
+                </text>
             </view>
-        </view>
-        <canvas type="2d" id="posterCanvas" class="poster-canvas"></canvas>
+
+            <!-- 底部伪条形码 + 编号 -->
+            <view class="receipt-barcode"></view>
+            <text class="receipt-serial">{{ ticketNo }}</text>
+
+            <!-- 底部：二维码(左下) -->
+            <view class="poster-footer">
+                <view class="poster-qr-group">
+                    <view class="poster-qr">
+                        <image
+                            :src="qrSrc"
+                            mode="aspectFit"
+                            class="poster-qr-img"
+                        />
+                    </view>
+                    <text class="poster-hint">长按识别 · 一起测测</text>
+                </view>
+            </view>
+
+            <canvas type="2d" id="posterCanvas" class="poster-canvas"></canvas>
         </view>
         <view class="poster-save" :class="{ 'is-saving': saving }" @click="savePoster">
             <text>{{ saving ? '保存中…' : '保存海报' }}</text>
@@ -74,9 +115,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, getCurrentInstance } from "vue";
+import { computed, ref, onBeforeUnmount, getCurrentInstance } from "vue";
 import { themeConfetti } from "@/data/release-themes";
-import { useCatGenerator, drawCatToCanvas } from "@/composables/use-cat-generator";
+import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import {
+    applyPetAction,
+    buildDesktopPetSvg,
+    drawDesktopPetToCanvas,
+    getPetAction,
+    getPetActions,
+    getPetPalette,
+    svgToDataUrl,
+    type PetAction,
+    type PetVisual,
+} from "@/data/desktop-pets";
 import qrSrc from "@/static/erweima.jpg";
 
 const props = defineProps<{
@@ -84,62 +136,110 @@ const props = defineProps<{
     personaName?: string;
     personaPrescription?: string;
     confettiTheme?: string;
-    forceShiny?: boolean;
 }>();
 
 // 海报主文：有人格处方时用处方（诊断书），否则回落到随机治愈语
 const displayMessage = computed(() => props.personaPrescription || props.message);
 
-const { svg, genome, randomize, isShiny, setForceShiny } = useCatGenerator(undefined, props.forceShiny ?? false);
+// 宠物伴侣：海报展示今日值班小队的主角
+const petTeam = getDailyPetTeam();
+const pet = computed<PetVisual>(() => petTeam.lead.visual);
 
-watch(() => props.forceShiny, (v) => {
-    setForceShiny(v ?? false);
-});
+const activeAction = ref<PetAction>("idle");
+const actionParticleKey = ref(0);
+const actionParticles = ref<Array<{ char: string; style: Record<string, string> }>>([]);
+let actionTimer: ReturnType<typeof setTimeout> | undefined;
 
-onMounted(() => {
-    randomize();
-});
-
-const catSvg = computed(() => svg.value);
-
-// 异色闪光星星
-const STAR_CHARS = ["✦", "✧", "✦", "✨", "✧", "✦", "★", "✧", "✦", "⚝", "✧", "✦"];
-const STAR_POSITIONS = [
-  { l: -2, t: 5 }, { l: 28, t: -2 }, { l: 58, t: 3 }, { l: 87, t: -1 },
-  { l: -2, t: 28 }, { l: 94, t: 14 }, { l: -1, t: 52 }, { l: 95, t: 42 },
-  { l: 4, t: 78 }, { l: 88, t: 74 }, { l: 22, t: 96 }, { l: 68, t: 95 },
-];
-const sparkStars = computed(() =>
-  STAR_CHARS.map((ch, i) => {
-    const pos = STAR_POSITIONS[i];
-    const size = 12 + ((i * 5) % 10);
-    const dur = (1.8 + ((i * 0.37) % 2.2)).toFixed(2);
-    const del = (i * 0.19).toFixed(2);
-    return {
-      char: ch,
-      style: {
-        left: pos.l + "%",
-        top: pos.t + "%",
-        fontSize: size + "px",
-        "--dur": dur + "s",
-        "--del": del + "s",
-      },
-    };
-  }),
+const actionVisual = computed<PetVisual>(() =>
+    applyPetAction(pet.value, activeAction.value),
+);
+const petSvg = computed(() => svgToDataUrl(buildDesktopPetSvg(actionVisual.value)));
+const currentActionLabel = computed(() =>
+    activeAction.value === "idle" ? "轻点互动" : getPetAction(activeAction.value).label,
 );
 
-// 猫背景色：从当前配色中选一个柔和色
-const catBgStyle = computed(() => {
-    const paleColors = [
-        "rgba(235,159,39,0.12)",
-        "rgba(154,153,149,0.12)",
-        "rgba(248,236,210,0.18)",
-        "rgba(58,41,22,0.06)",
-        "rgba(212,160,86,0.12)",
-        "rgba(240,160,48,0.15)",
-    ];
-    const color = paleColors[Math.floor(Math.random() * paleColors.length)];
-    return { backgroundColor: color };
+function clearPetActionTimer() {
+    if (actionTimer) {
+        clearTimeout(actionTimer);
+        actionTimer = undefined;
+    }
+}
+
+function spawnPetParticles(kind?: string) {
+    actionParticles.value = [];
+    if (!kind) return;
+
+    const sets: Record<string, string[]> = {
+        hearts: ["❤", "♡", "❤"],
+        stars: ["✦", "✧", "★"],
+        sparkles: ["✦", "✧", "·"],
+        anger: ["!", "!", "•"],
+        sleep: ["Z", "z", "💤"],
+        mud: ["•", "·", "●"],
+        scratch: ["✦", "♡", "·"],
+    };
+    const colors: Record<string, string> = {
+        hearts: "#e65b72",
+        stars: "#c08a28",
+        sparkles: "#8c745c",
+        anger: "#d55a3f",
+        sleep: "#746f8f",
+        mud: "#9a6a3e",
+        scratch: "#b2784a",
+    };
+    const chars = sets[kind] ?? sets.sparkles;
+    const count = kind === "sleep" ? 3 : 6;
+    actionParticleKey.value += 1;
+    actionParticles.value = Array.from({ length: count }, (_, i) => ({
+        char: chars[i % chars.length],
+        style: {
+            left: `${36 + Math.random() * 34}%`,
+            top: `${42 + Math.random() * 28}%`,
+            color: colors[kind] ?? colors.sparkles,
+            fontSize: `${15 + Math.floor(Math.random() * 11)}px`,
+            animationDelay: `${i * 0.06}s`,
+            animationDuration: `${0.9 + Math.random() * 0.45}s`,
+        },
+    }));
+}
+
+function triggerPetAction(action?: PetAction) {
+    clearPetActionTimer();
+
+    const available = getPetActions(pet.value.species).filter((item) => item.id !== "idle");
+    const nextAction =
+        action ??
+        available[Math.floor(Math.random() * available.length)]?.id ??
+        "happy";
+    const definition = getPetAction(nextAction);
+    if (definition.species && definition.species !== pet.value.species) return;
+
+    activeAction.value = nextAction;
+    spawnPetParticles(definition.effect);
+    if (definition.duration > 0) {
+        actionTimer = setTimeout(() => {
+            activeAction.value = "idle";
+            actionParticles.value = [];
+            actionTimer = undefined;
+        }, definition.duration);
+    }
+}
+
+onBeforeUnmount(clearPetActionTimer);
+
+function colorWithAlpha(hex: string, alpha: number): string {
+    const normalized = hex.replace("#", "");
+    if (normalized.length !== 6) return `rgba(235,159,39,${alpha})`;
+    const r = parseInt(normalized.slice(0, 2), 16);
+    const g = parseInt(normalized.slice(2, 4), 16);
+    const b = parseInt(normalized.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+}
+
+// 宠物背景色：跟随当前毛色
+const petBgStyle = computed(() => {
+    const body = getPetPalette(pet.value).body || "#EB9F27";
+    return { backgroundColor: colorWithAlpha(body, 0.14) };
 });
 
 const confettiParticles = computed(() => {
@@ -156,186 +256,316 @@ const confettiParticles = computed(() => {
 const instance = getCurrentInstance();
 const saving = ref(false);
 
-function wrapText(ctx: any, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
-  const lines: string[] = [];
-  let line = "";
-  for (const ch of text) {
-    if (ctx.measureText(line + ch).width > maxWidth && line) {
-      lines.push(line);
-      line = ch;
-    } else {
-      line += ch;
+// ===== 小票编号（动态日期 + 物种码 + 三位流水） =====
+const SPECIES_CODE: Record<string, string> = { cat: "CAT", pig: "PIG", bear: "BEAR" };
+const DAY_MS = 86400000;
+
+function pad2(value: number): string {
+    return String(value).padStart(2, "0");
+}
+
+function dayIndexOf(date: Date): number {
+    return Math.floor(
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS,
+    );
+}
+
+const ticketNo = computed(() => {
+    const d = new Date();
+    const ymd = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    const code = SPECIES_CODE[pet.value.species] ?? "CAT";
+    const serial = String(dayIndexOf(d) % 1000).padStart(3, "0");
+    return `NO.${ymd}-${code}-${serial}`;
+});
+
+function splitText(ctx: any, text: string, maxWidth: number): string[] {
+    const lines: string[] = [];
+    for (const raw of String(text).split("\n")) {
+        let line = "";
+        for (const ch of raw) {
+            if (ctx.measureText(line + ch).width > maxWidth && line) {
+                lines.push(line);
+                line = ch;
+            } else {
+                line += ch;
+            }
+        }
+        lines.push(line);
     }
-  }
-  if (line) lines.push(line);
-  for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], x, y + i * lineHeight);
-  }
+    return lines;
 }
 
 function loadImage(canvas: any, src: string): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const img = canvas.createImage();
-    img.onload = () => resolve(img);
-    img.onerror = (e: any) => reject(e);
-    img.src = src;
-  });
+    return new Promise((resolve, reject) => {
+        const img = canvas.createImage();
+        img.onload = () => resolve(img);
+        img.onerror = (e: any) => reject(e);
+        img.src = src;
+    });
 }
 
-function drawTrimMarks(ctx: any, s: number, w: number, h: number) {
-  const len = 24 * s;
-  const off = 8 * s;
-  ctx.strokeStyle = "#1a1a1a";
-  ctx.lineWidth = 3 * s;
-  ctx.beginPath();
-  ctx.moveTo(off, off + len); ctx.lineTo(off, off); ctx.lineTo(off + len, off);
-  ctx.moveTo(w - off - len, off); ctx.lineTo(w - off, off); ctx.lineTo(w - off, off + len);
-  ctx.moveTo(off, h - off - len); ctx.lineTo(off, h - off); ctx.lineTo(off + len, h - off);
-  ctx.moveTo(w - off - len, h - off); ctx.lineTo(w - off, h - off); ctx.lineTo(w - off, h - off - len);
-  ctx.stroke();
+// ── 撕票齿：上下各一排深色半圆（与 DOM 的 radial-gradient 一致） ──
+function drawReceiptTeeth(ctx: any, paperW: number, paperH: number, toothR: number) {
+    ctx.fillStyle = "#1a1a1a";
+    const gap = toothR * 2;
+    for (let x = toothR; x < paperW; x += gap) {
+        ctx.beginPath();
+        ctx.arc(x, 0, toothR, 0, Math.PI, false);
+        ctx.closePath();
+        ctx.fill();
+    }
+    for (let x = toothR; x < paperW; x += gap) {
+        ctx.beginPath();
+        ctx.arc(x, paperH, toothR, Math.PI, 2 * Math.PI, false);
+        ctx.closePath();
+        ctx.fill();
+    }
 }
 
-async function drawPoster(ctx: any, canvas: any, W: number, H: number) {
-  const s = W / 750;
-  const padX = 40 * s;
-  const padTop = 64 * s;
-  const padBottom = 40 * s;
-  const shadow = 8 * s;
+// ── 虚线分隔条 ──
+function drawDashedRule(ctx: any, s: number, paperW: number, y: number) {
+    ctx.strokeStyle = "#1a1a1a";
+    ctx.lineWidth = 2 * s;
+    ctx.setLineDash([10 * s, 8 * s]);
+    ctx.beginPath();
+    ctx.moveTo(40 * s, y);
+    ctx.lineTo(paperW - 40 * s, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+}
 
-  ctx.fillStyle = "#1a1a1a";
-  ctx.fillRect(shadow, shadow, W - shadow, H - shadow);
+// ── 伪条形码：宽度不等的竖条循环 ──
+function drawBarcode(ctx: any, x: number, y: number, w: number, h: number) {
+    const pattern = [4, 2, 3, 1, 4, 1, 2, 3, 1, 4, 2, 3, 1, 4, 2, 1, 3, 4, 1, 2, 4, 1, 3, 2];
+    ctx.fillStyle = "#1a1a1a";
+    let bx = x;
+    let i = 0;
+    while (bx < x + w - 2) {
+        const bw = Math.max(1, pattern[i % pattern.length]);
+        ctx.fillRect(bx, y, bw, h);
+        bx += bw + 2;
+        i += 1;
+    }
+}
 
-  ctx.fillStyle = "#f9f8f6";
-  ctx.fillRect(0, 0, W - shadow, H - shadow);
+// ── 右上角朱砂印章 ──
+function drawStamp(ctx: any, s: number, paperW: number) {
+    const cx = paperW - 96 * s;
+    const cy = 92 * s;
+    const size = 128 * s;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((-12 * Math.PI) / 180);
 
-  ctx.strokeStyle = "#1a1a1a";
-  ctx.lineWidth = 2 * s;
-  ctx.strokeRect(1 * s, 1 * s, W - shadow - 2 * s, H - shadow - 2 * s);
+    ctx.strokeStyle = "#d93829";
+    ctx.lineWidth = 3 * s;
+    ctx.strokeRect(-size / 2, -size / 2, size, size);
 
-  drawTrimMarks(ctx, s, W - shadow, H - shadow);
+    ctx.lineWidth = 1.5 * s;
+    const inset = 8 * s;
+    ctx.strokeRect(-size / 2 + inset, -size / 2 + inset, size - inset * 2, size - inset * 2);
 
-  ctx.textBaseline = "top";
+    ctx.fillStyle = "#d93829";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 " + Math.round(40 * s) + "px sans-serif";
+    ctx.fillText("已阅", 0, -8 * s);
+    ctx.font = "700 " + Math.round(16 * s) + "px monospace";
+    ctx.fillText("RELEASED", 0, 28 * s);
 
-  const catSize = 340 * s;
-  const catCx = (W - shadow) - padX - catSize / 2;
-  const catCy = (H - shadow) / 2;
-  const catBg = (catBgStyle.value && catBgStyle.value.backgroundColor) || "rgba(235,159,39,0.12)";
-  ctx.globalAlpha = 0.85;
-  ctx.fillStyle = catBg;
-  ctx.beginPath();
-  ctx.arc(catCx, catCy, catSize / 2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+    ctx.restore();
+}
 
-  try {
-    const pad = 60 * s;
-    drawCatToCanvas(ctx, genome.value, catCx - catSize / 2 + pad, catCy - catSize / 2 + pad, catSize - pad * 2, catSize - pad * 2);
-  } catch { /* 猫绘制失败不阻断 */ }
+async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: PetVisual) {
+    const s = W / 750;
+    const shadow = 8 * s;
+    const paperW = W - shadow;
+    const paperH = H - shadow;
+    const padX = 40 * s;
+    const padBottom = 48 * s;
+    const toothR = 12 * s;
+    const cx = paperW / 2;
 
-  ctx.fillStyle = "#888";
-  ctx.font = "bold " + Math.round(20 * s) + "px sans-serif";
-  ctx.fillText("NEI HAO · 内耗诊断书", padX, padTop);
+    // 纸底 + 硬偏移阴影（与 App 视觉一致）
+    ctx.fillStyle = "#1a1a1a";
+    ctx.fillRect(shadow, shadow, paperW, paperH);
+    ctx.fillStyle = "#fffdf6";
+    ctx.fillRect(0, 0, paperW, paperH);
 
-  if (props.personaName) {
-    ctx.fillStyle = "#cc4b37";
-    ctx.font = "bold " + Math.round(32 * s) + "px sans-serif";
-    ctx.fillText("已确诊 · 「" + props.personaName + "」", padX, padTop + 30 * s);
-  }
+    drawReceiptTeeth(ctx, paperW, paperH, toothR);
 
-  ctx.fillStyle = "#333";
-  ctx.font = "italic " + Math.round(30 * s) + "px sans-serif";
-  const textMaxW = (W - shadow) - padX - 180 * s - 20 * s;
-  wrapText(ctx, displayMessage.value, padX, padTop + 96 * s, textMaxW, 44 * s);
+    // 底部固定块（自下而上排）：二维码 → 编号 → 条形码
+    const qrSize = 110 * s;
+    const qrX = padX;
+    const qrY = paperH - padBottom - qrSize;
+    const serialY = qrY - 34 * s;
+    const barcodeH = 60 * s;
+    const barcodeY = serialY - 16 * s - barcodeH;
 
-  const qrSize = 120 * s;
-  const qrX = padX;
-  const qrY = (H - shadow) - padBottom - qrSize;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(qrX, qrY, qrSize, qrSize);
-  ctx.strokeStyle = "#1a1a1a";
-  ctx.lineWidth = 2 * s;
-  ctx.strokeRect(qrX, qrY, qrSize, qrSize);
+    ctx.textBaseline = "top";
+    ctx.textAlign = "center";
+    let y = 56 * s;
 
-  try {
-    const img = await loadImage(canvas, qrSrc);
-    ctx.drawImage(img, qrX + 6 * s, qrY + 6 * s, qrSize - 12 * s, qrSize - 12 * s);
-  } catch { /* QR 缺失不阻断 */ }
+    ctx.fillStyle = "#1a1a1a";
+    ctx.font = "900 " + Math.round(44 * s) + "px sans-serif";
+    ctx.fillText("内耗实验室", cx, y);
+    y += 58 * s;
 
-  ctx.fillStyle = "#888";
-  ctx.font = Math.round(20 * s) + "px sans-serif";
-  ctx.fillText("扫码 · 一起测测", qrX, qrY + qrSize + 10 * s);
+    ctx.fillStyle = "#666";
+    ctx.font = "700 " + Math.round(20 * s) + "px monospace";
+    ctx.fillText("NEI HAO LAB · 情绪回收小票", cx, y);
+    y += 32 * s;
+
+    ctx.fillStyle = "#999";
+    ctx.font = Math.round(18 * s) + "px monospace";
+    ctx.fillText(ticketNo.value, cx, y);
+    y += 30 * s;
+
+    drawDashedRule(ctx, s, paperW, y);
+    y += 26 * s;
+
+    ctx.textAlign = "left";
+    if (props.personaName) {
+        ctx.fillStyle = "#d93829";
+        ctx.font = "900 " + Math.round(28 * s) + "px sans-serif";
+        ctx.fillText("确诊人格 · 「" + props.personaName + "」", padX, y);
+        y += 46 * s;
+    }
+    if (props.personaPrescription) {
+        ctx.fillStyle = "#d93829";
+        ctx.font = "900 " + Math.round(18 * s) + "px monospace";
+        ctx.fillText("今日处方", padX, y);
+        y += 32 * s;
+    }
+
+    ctx.fillStyle = "#333";
+    ctx.font = Math.round(28 * s) + "px sans-serif";
+    const lineH = 46 * s;
+    const textMaxW = paperW - padX * 2;
+    for (const ln of splitText(ctx, displayMessage.value, textMaxW)) {
+        ctx.fillText(ln, padX, y);
+        y += lineH;
+    }
+    y += 8 * s;
+
+    // 宠物（居中；空间不足则收缩）
+    let petSize = 180 * s;
+    const maxPetBottom = barcodeY - 16 * s;
+    if (y + petSize > maxPetBottom) {
+        petSize = Math.max(120 * s, maxPetBottom - y);
+    }
+    const petBg = (petBgStyle.value && petBgStyle.value.backgroundColor) || "rgba(235,159,39,0.12)";
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = petBg;
+    ctx.beginPath();
+    ctx.arc(cx, y + petSize / 2, petSize / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    try {
+        const pad = 20 * s;
+        drawDesktopPetToCanvas(ctx, visual, cx - petSize / 2 + pad, y + pad, petSize - pad * 2, petSize - pad * 2);
+    } catch { /* 宠物绘制失败不阻断 */ }
+
+    // 底部：条形码 + 编号 + 二维码
+    drawBarcode(ctx, padX, barcodeY, paperW - padX * 2, barcodeH);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#1a1a1a";
+    ctx.font = "700 " + Math.round(18 * s) + "px monospace";
+    ctx.fillText(ticketNo.value, cx, serialY);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(qrX, qrY, qrSize, qrSize);
+    ctx.strokeStyle = "#1a1a1a";
+    ctx.lineWidth = 2 * s;
+    ctx.strokeRect(qrX, qrY, qrSize, qrSize);
+
+    try {
+        const img = await loadImage(canvas, qrSrc);
+        ctx.drawImage(img, qrX + 6 * s, qrY + 6 * s, qrSize - 12 * s, qrSize - 12 * s);
+    } catch { /* QR 缺失不阻断 */ }
+
+    ctx.fillStyle = "#888";
+    ctx.font = Math.round(18 * s) + "px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("扫码 · 一起测测", qrX, qrY + qrSize + 10 * s);
+
+    // 右上角朱砂印章
+    drawStamp(ctx, s, paperW);
 }
 
 async function savePoster() {
-  if (saving.value) return;
-  saving.value = true;
-  try {
-    const inst = instance;
-    const query = uni.createSelectorQuery() as any;
-    if (inst) query.in(inst.proxy as any);
+    if (saving.value) return;
+    saving.value = true;
+    try {
+        const inst = instance;
+        const query = uni.createSelectorQuery() as any;
+        if (inst) query.in(inst.proxy as any);
 
-    const results: any = await new Promise((resolve, reject) => {
-      query
-        .select("#posterCanvas").fields({ node: true, size: true })
-        .select(".poster").boundingClientRect()
-        .exec((res: any) => {
-          if (res && res[0] && res[0].node && res[1] && res[1].width && res[1].height) {
-            resolve(res);
-          } else {
-            reject(new Error("poster not ready"));
-          }
+        const results: any = await new Promise((resolve, reject) => {
+            query
+                .select("#posterCanvas").fields({ node: true, size: true })
+                .select(".poster").boundingClientRect()
+                .exec((res: any) => {
+                    if (res && res[0] && res[0].node && res[1] && res[1].width && res[1].height) {
+                        resolve(res);
+                    } else {
+                        reject(new Error("poster not ready"));
+                    }
+                });
         });
-    });
 
-    const canvas: any = results[0].node;
-    const posterRect: any = results[1];
-    const W = 750;
-    const ratio = posterRect.height / posterRect.width;
-    const H = Math.max(1, Math.round(W * ratio));
-    canvas.width = W;
-    canvas.height = H;
+        const canvas: any = results[0].node;
+        const posterRect: any = results[1];
+        const W = 750;
+        const ratio = posterRect.height / posterRect.width;
+        const H = Math.max(1, Math.round(W * ratio));
+        canvas.width = W;
+        canvas.height = H;
 
-    const ctx = canvas.getContext("2d");
-    await drawPoster(ctx, canvas, W, H);
+        const ctx = canvas.getContext("2d");
+        const visualForSave: PetVisual = { ...actionVisual.value };
+        await drawPoster(ctx, canvas, W, H, visualForSave);
 
-    const tempFilePath: string = await new Promise((resolve, reject) => {
-      (uni as any).canvasToTempFilePath({
-        canvas,
-        x: 0,
-        y: 0,
-        width: W,
-        height: H,
-        destWidth: W,
-        destHeight: H,
-        success: (r: any) => resolve(r.tempFilePath),
-        fail: (e: any) => reject(e),
-      });
-    });
+        const tempFilePath: string = await new Promise((resolve, reject) => {
+            (uni as any).canvasToTempFilePath({
+                canvas,
+                x: 0,
+                y: 0,
+                width: W,
+                height: H,
+                destWidth: W,
+                destHeight: H,
+                success: (r: any) => resolve(r.tempFilePath),
+                fail: (e: any) => reject(e),
+            });
+        });
 
-    await new Promise<void>((resolve, reject) => {
-      uni.saveImageToPhotosAlbum({
-        filePath: tempFilePath,
-        success: () => resolve(),
-        fail: (e: any) => reject(e),
-      });
-    });
+        await new Promise<void>((resolve, reject) => {
+            uni.saveImageToPhotosAlbum({
+                filePath: tempFilePath,
+                success: () => resolve(),
+                fail: (e: any) => reject(e),
+            });
+        });
 
-    uni.showToast({ title: "已保存到相册", icon: "none" });
-  } catch (e: any) {
-    const msg = (e && e.errMsg) || (e && e.message) || "";
-    if (msg.includes("auth") || msg.includes("authorize") || msg.includes("deny")) {
-      uni.showModal({
-        title: "需要授权",
-        content: "请在设置中允许保存到相册",
-        confirmText: "去设置",
-        success: (r) => { if (r.confirm) uni.openSetting(); },
-      });
-    } else {
-      uni.showToast({ title: "保存失败，请重试", icon: "none" });
+        uni.showToast({ title: "已保存到相册", icon: "none" });
+    } catch (e: any) {
+        const msg = (e && e.errMsg) || (e && e.message) || "";
+        if (msg.includes("auth") || msg.includes("authorize") || msg.includes("deny")) {
+            uni.showModal({
+                title: "需要授权",
+                content: "请在设置中允许保存到相册",
+                confirmText: "去设置",
+                success: (r) => { if (r.confirm) uni.openSetting(); },
+            });
+        } else {
+            uni.showToast({ title: "保存失败，请重试", icon: "none" });
+        }
+    } finally {
+        saving.value = false;
     }
-  } finally {
-    saving.value = false;
-  }
 }
 </script>
 
@@ -343,14 +573,75 @@ async function savePoster() {
 .poster {
     position: relative;
     border: 2rpx solid #1a1a1a;
-    padding: 64rpx 40rpx 40rpx;
+    padding: 64rpx 40rpx 44rpx;
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    background: #f9f8f6;
+    background: #fffdf6;
     overflow: hidden;
     animation: posterIn 0.5s ease;
     margin-bottom: 36rpx;
     width: 100%;
     box-sizing: border-box;
+}
+
+/* ── 撕票齿（纯 radial-gradient） ── */
+.poster-teeth {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 16rpx;
+    pointer-events: none;
+    z-index: 7;
+    background-image: radial-gradient(
+        circle at 16rpx 0,
+        #1a1a1a 16rpx,
+        transparent 16.5rpx
+    );
+    background-size: 32rpx 16rpx;
+    background-repeat: repeat-x;
+}
+.poster-teeth--top {
+    top: 0;
+}
+.poster-teeth--bottom {
+    bottom: 0;
+    background-image: radial-gradient(
+        circle at 16rpx 16rpx,
+        #1a1a1a 16rpx,
+        transparent 16.5rpx
+    );
+}
+
+/* ── 右上角朱砂印章 ── */
+.poster-stamp {
+    position: absolute;
+    top: 44rpx;
+    right: 36rpx;
+    z-index: 8;
+    width: 132rpx;
+    height: 132rpx;
+    border: 4rpx solid #d93829;
+    border-radius: 6rpx;
+    box-shadow: inset 0 0 0 3rpx rgba(217, 56, 41, 0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #d93829;
+    transform: rotate(-12deg);
+    opacity: 0.92;
+}
+.poster-stamp-cn {
+    font-size: 40rpx;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 6rpx;
+}
+.poster-stamp-en {
+    margin-top: 6rpx;
+    font-size: 14rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 /* ── 噪点颗粒 ── */
@@ -369,19 +660,6 @@ async function savePoster() {
     mix-blend-mode: multiply;
 }
 
-/* ── 裁切标记（印刷四角） ── */
-.poster-trim {
-    position: absolute;
-    width: 24rpx;
-    height: 24rpx;
-    pointer-events: none;
-    z-index: 6;
-}
-.poster-trim-tl { top: 8rpx; left: 8rpx; border-top: 3rpx solid #1a1a1a; border-left: 3rpx solid #1a1a1a; }
-.poster-trim-tr { top: 8rpx; right: 8rpx; border-top: 3rpx solid #1a1a1a; border-right: 3rpx solid #1a1a1a; }
-.poster-trim-bl { bottom: 8rpx; left: 8rpx; border-bottom: 3rpx solid #1a1a1a; border-left: 3rpx solid #1a1a1a; }
-.poster-trim-br { bottom: 8rpx; right: 8rpx; border-bottom: 3rpx solid #1a1a1a; border-right: 3rpx solid #1a1a1a; }
-
 @keyframes posterIn {
     from {
         opacity: 0;
@@ -393,51 +671,71 @@ async function savePoster() {
     }
 }
 
-/* ── 猫（右侧放大 + 半透明底色） ── */
-.poster-cat {
-    position: absolute;
-    right: 0rpx;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 340rpx;
-    height: 340rpx;
-    opacity: 0.85;
-    pointer-events: none;
-    z-index: 1;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 60rpx;
-}
-.poster-cat-img {
-    width: 100%;
-    height: 100%;
-}
-
-/* ── 诊断书抬头（人格化） ── */
-.poster-head {
+/* ── 小票抬头 ── */
+.receipt-head {
     position: relative;
     z-index: 2;
-    margin-bottom: 20rpx;
-    padding-bottom: 16rpx;
-    border-bottom: 2rpx solid #1a1a1a;
     display: flex;
     flex-direction: column;
-    gap: 6rpx;
-    padding-right: 180rpx;
+    align-items: center;
+    gap: 8rpx;
+    padding: 0 128rpx;
 }
-.poster-head-kicker {
+.receipt-head-title {
+    font-size: 44rpx;
+    font-weight: 900;
+    letter-spacing: 6rpx;
+    line-height: 1.1;
+    color: #1a1a1a;
+}
+.receipt-head-sub {
     font-size: 20rpx;
     font-weight: 700;
-    letter-spacing: 3rpx;
-    color: #888;
+    letter-spacing: 2rpx;
+    color: #666;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
-.poster-head-stamp {
-    font-size: 32rpx;
+.receipt-head-no {
+    font-size: 18rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    color: #999;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+.receipt-rule {
+    height: 2rpx;
+    margin: 22rpx 0 20rpx;
+    background-image: repeating-linear-gradient(
+        90deg,
+        #1a1a1a 0,
+        #1a1a1a 12rpx,
+        transparent 12rpx,
+        transparent 22rpx
+    );
+}
+
+/* ── 确诊人格 ── */
+.receipt-persona {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: baseline;
+    gap: 12rpx;
+    margin-bottom: 14rpx;
+}
+.receipt-persona-label {
+    font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #cc4b37;
+    color: #d93829;
+    flex-shrink: 0;
+}
+.receipt-persona-name {
+    font-size: 30rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
 }
 
 /* ── 今日处方标签 ── */
@@ -445,30 +743,220 @@ async function savePoster() {
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #cc4b37;
+    color: #d93829;
     display: block;
     margin-bottom: 6rpx;
     position: relative;
     z-index: 2;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 /* ── 主文案 ── */
 .poster-text {
-    font-size: 30rpx;
+    font-size: 28rpx;
     font-weight: 400;
-    line-height: 2;
+    line-height: 1.9;
     white-space: pre-line;
     position: relative;
     z-index: 2;
     color: #333;
-    font-style: italic;
-    padding-top: 12rpx;
-    padding-right: 180rpx;
+    padding-top: 10rpx;
 }
 
-/* ── 底部：二维码 + 截屏保存（左下角） ── */
+/* ── 宠物（戳一戳互动） ── */
+.poster-pet {
+    position: relative;
+    z-index: 1;
+    margin: 16rpx auto 0;
+    width: 220rpx;
+    height: 220rpx;
+    pointer-events: none;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.poster-pet.is-interactive {
+    pointer-events: auto;
+}
+.pet-motion {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: 50% 84%;
+}
+.poster-pet-img {
+    width: 100%;
+    height: 100%;
+}
+.pet-action-effects {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+}
+.pet-particle {
+    position: absolute;
+    opacity: 0;
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 2rpx 8rpx rgba(255, 255, 255, 0.75);
+    animation-name: petParticleRise;
+    animation-timing-function: ease-out;
+    animation-fill-mode: forwards;
+}
+.pet-action-label {
+    position: absolute;
+    left: 50%;
+    bottom: -4rpx;
+    transform: translateX(-50%);
+    padding: 5rpx 13rpx;
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.82);
+    color: #806b5e;
+    font-size: 18rpx;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.pet-motion.action-idle {
+    animation: petIdle 3.8s ease-in-out infinite;
+}
+.pet-motion.action-heart {
+    animation: petHeart 1.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pet-motion.action-happy {
+    animation: petHappy 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pet-motion.action-spin {
+    animation: petSpin 1.1s cubic-bezier(0.3, 0.7, 0.25, 1);
+}
+.pet-motion.action-wave {
+    animation: petWave 1.4s ease-in-out;
+}
+.pet-motion.action-shy {
+    animation: petShy 1.5s ease-in-out;
+}
+.pet-motion.action-grumpy {
+    animation: petGrumpy 1.1s ease-in-out;
+}
+.pet-motion.action-sleep {
+    animation: petSleep 2.4s ease-in-out;
+}
+.pet-motion.action-mud_roll {
+    animation: petMudRoll 1.7s cubic-bezier(0.3, 0.7, 0.25, 1);
+}
+.pet-motion.action-back_scratch {
+    animation: petBackScratch 1.55s ease-in-out;
+}
+
+@keyframes petIdle {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-3rpx) scale(1.012); }
+}
+@keyframes petHeart {
+    0%, 100% { transform: scale(1); }
+    22% { transform: scale(0.95); }
+    50% { transform: scale(1.08); }
+    72% { transform: scale(1.02); }
+}
+@keyframes petHappy {
+    0%, 100% { transform: translateY(0) scale(1); }
+    18% { transform: translateY(5rpx) scale(1.03, 0.94); }
+    48% { transform: translateY(-28rpx) scale(0.98, 1.04); }
+    72% { transform: translateY(3rpx) scale(1.04, 0.96); }
+}
+@keyframes petSpin {
+    0% { transform: rotate(0deg) scale(1); }
+    38% { transform: rotate(155deg) scale(0.88); }
+    72% { transform: rotate(320deg) scale(0.92); }
+    100% { transform: rotate(360deg) scale(1); }
+}
+@keyframes petWave {
+    0%, 100% { transform: rotate(0deg) translateY(0); }
+    22% { transform: rotate(-5deg) translateY(-4rpx); }
+    44% { transform: rotate(5deg) translateY(0); }
+    62% { transform: rotate(-4deg) translateY(-3rpx); }
+    80% { transform: rotate(3deg) translateY(0); }
+}
+@keyframes petShy {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    26% { transform: translateY(4rpx) rotate(-4deg) scale(0.98); }
+    58% { transform: translateY(1rpx) rotate(4deg) scale(0.985); }
+}
+@keyframes petGrumpy {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    16% { transform: translateX(-7rpx) rotate(-1deg); }
+    32% { transform: translateX(7rpx) rotate(1deg); }
+    48% { transform: translateX(-5rpx) rotate(-1deg); }
+    64% { transform: translateX(4rpx) rotate(1deg); }
+}
+@keyframes petSleep {
+    0%, 100% { transform: translateY(2rpx) scale(1, 0.985); }
+    50% { transform: translateY(5rpx) scale(1.012, 0.97); }
+}
+@keyframes petMudRoll {
+    0%, 100% { transform: translate(0, 0) rotate(0) scale(1); }
+    22% { transform: translate(-15rpx, 9rpx) rotate(-18deg) scale(1.02, 0.95); }
+    50% { transform: translate(12rpx, 12rpx) rotate(175deg) scale(0.95, 1.02); }
+    76% { transform: translate(-5rpx, 5rpx) rotate(330deg) scale(1.02, 0.96); }
+}
+@keyframes petBackScratch {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    20% { transform: translateX(-17rpx) rotate(-2deg); }
+    40% { transform: translateX(17rpx) rotate(2deg); }
+    60% { transform: translateX(-13rpx) rotate(-1.5deg); }
+    80% { transform: translateX(10rpx) rotate(1.5deg); }
+}
+@keyframes petParticleRise {
+    0% { transform: translateY(10rpx) scale(0.7); opacity: 0; }
+    18% { opacity: 0.95; }
+    100% { transform: translateY(-120rpx) scale(1.08); opacity: 0; }
+}
+
+/* ── 底部伪条形码 + 编号 ── */
+.receipt-barcode {
+    position: relative;
+    z-index: 2;
+    height: 64rpx;
+    margin: 20rpx 0 8rpx;
+    background-image: repeating-linear-gradient(
+        90deg,
+        #1a1a1a 0,
+        #1a1a1a 4rpx,
+        transparent 4rpx,
+        transparent 8rpx,
+        #1a1a1a 8rpx,
+        #1a1a1a 10rpx,
+        transparent 10rpx,
+        transparent 13rpx,
+        #1a1a1a 13rpx,
+        #1a1a1a 18rpx,
+        transparent 18rpx,
+        transparent 20rpx
+    );
+}
+.receipt-serial {
+    position: relative;
+    z-index: 2;
+    display: block;
+    text-align: center;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 18rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    color: #1a1a1a;
+    margin-bottom: 18rpx;
+}
+
+/* ── 底部：二维码 ── */
 .poster-footer {
-    margin-top: 56rpx;
+    position: relative;
+    z-index: 2;
 }
 .poster-qr-group {
     display: flex;
@@ -611,34 +1099,6 @@ async function savePoster() {
     }
 }
 
-/* ── 异色闪光星星 ── */
-.shiny-sparks {
-    position: absolute;
-    top: -14px;
-    left: -14px;
-    width: calc(100% + 28px);
-    height: calc(100% + 28px);
-    pointer-events: none;
-    z-index: 6;
-    overflow: visible;
-}
-.spark-star {
-    position: absolute;
-    opacity: 0;
-    animation: sparkleTwinkle var(--dur) ease-in-out infinite;
-    animation-delay: var(--del);
-}
-.st1 { animation: sparkleTwinkle 2s ease-in-out infinite; }
-.st2 { animation: sparkleTwinkle 2.2s ease-in-out infinite; }
-.st3 { animation: sparkleTwinkle 1.8s ease-in-out infinite; }
-.st4 { animation: sparkleTwinkle 2.5s ease-in-out infinite; }
-.st5 { animation: sparkleTwinkle 2.1s ease-in-out infinite; }
-@keyframes sparkleTwinkle {
-    0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
-    25% { opacity: 1; transform: scale(1.15) rotate(60deg); }
-    50% { opacity: 0.2; transform: scale(0.6) rotate(120deg); }
-    75% { opacity: 0.85; transform: scale(1.05) rotate(180deg); }
-}
 /* 保存海报按钮状态 + 隐藏 canvas */
 .poster-wrap { display: flex; flex-direction: column; width: 100%; }
 .poster-save {
@@ -660,4 +1120,59 @@ async function savePoster() {
 }
 .poster-save.is-saving { opacity: 0.6; pointer-events: none; }
 .poster-canvas { position: fixed; left: -9999px; top: 0; width: 750px; height: 1200px; }
+
+/* 保存遮罩：印刷风边框 Loading，防误触返回 / 重复点击 */
+.poster-saving-mask {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(26, 26, 26, 0.38);
+}
+.poster-saving-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14rpx;
+    padding: 48rpx 56rpx;
+    border: 3rpx solid #1a1a1a;
+    background: #fffdf6;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+}
+.poster-saving-spin {
+    width: 48rpx;
+    height: 48rpx;
+    border: 4rpx solid #1a1a1a;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: posterSavingSpin 0.8s linear infinite;
+}
+.poster-saving-text {
+    font-size: 26rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
+}
+.poster-saving-sub {
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+    color: #888;
+}
+@keyframes posterSavingSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pet-motion,
+    .pet-particle,
+    .confetti-p {
+        animation: none !important;
+    }
+}
 </style>

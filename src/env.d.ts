@@ -1,5 +1,7 @@
 /// <reference types="@dcloudio/types" />
 
+declare const wx: any;
+
 declare module "*.jpg" {
   const src: string;
   export default src;
