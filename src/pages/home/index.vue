@@ -58,7 +58,7 @@
 
         <!-- ========== 首页 ========== -->
         <view class="home-area animate-fade">
-            <!-- ★ 情绪天气首屏（静态版：选中态仅存组件内 ref，刷新即重置） -->
+            <!-- ★ 情绪天气首屏（按天记录，选完收起，可重新选择） -->
             <view class="mood-hero" :class="moodHeroClass">
                 <!-- 装饰层：太阳 / 云 / 雨线 / 闪电（不遮挡点击） -->
                 <view class="mood-deco" aria-hidden="true">
@@ -85,7 +85,7 @@
                             />
                         </view>
                     </view>
-                    <view class="dock">
+                    <view v-if="dockVisible" class="dock">
                         <view
                             v-for="m in moods"
                             :key="m.key"
@@ -102,9 +102,13 @@
                         </view>
                     </view>
                     <view class="mood-meta">
-                        <template v-if="selectedMood">
+                        <template v-if="!dockVisible && selectedMood">
                             <view class="mood-chip mood-chip--red">今天 · {{ selectedMood.label }}</view>
                             <view class="mood-chip">连续 {{ streak }} 天</view>
+                            <view class="mood-reselect" @click="startReselect">
+                                <text class="mood-reselect-ico">↺</text>
+                                <text>重新选择</text>
+                            </view>
                         </template>
                         <text v-else class="mood-meta-hint">点一下，不用答题</text>
                     </view>
@@ -220,6 +224,7 @@ import { useUnlocks } from "@/composables/use-unlocks";
 import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
+import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
 import type { PetAction } from "@/data/desktop-pets";
 import RewardModal from "@/components/reward-modal.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
@@ -239,7 +244,7 @@ interface Scene {
     [key: string]: any;
 }
 
-// ===== 情绪天气首屏（静态版：选中态仅存组件内 ref，刷新即重置） =====
+// ===== 情绪天气首屏（按天记录：当天选中态持久化，跨天自动回到未选） =====
 interface MoodWeather {
     key: string;
     icon: string;
@@ -259,6 +264,7 @@ const moods: MoodWeather[] = [
 ];
 
 const selectedMoodKey = ref<string | null>(null);
+const reselecting = ref(false);
 const selectedMood = computed(
     () => moods.find((m) => m.key === selectedMoodKey.value) ?? null,
 );
@@ -266,9 +272,28 @@ const speechText = computed(() => selectedMood.value?.reply ?? "今天，内耗�
 const petAction = computed<PetAction>(() => selectedMood.value?.petAction ?? "idle");
 const moodHeroClass = computed(() => `mood-hero--${selectedMoodKey.value ?? "default"}`);
 
+// 未选 / 重新选择时展开 dock，选完后收起
+const dockVisible = computed(() => !selectedMoodKey.value || reselecting.value);
+
+function restoreTodayMood() {
+    const key = getTodayMoodKey();
+    const valid = key !== null && moods.some((m) => m.key === key);
+    selectedMoodKey.value = valid ? key : null;
+    reselecting.value = false;
+}
+
 function selectMood(key: string) {
     selectedMoodKey.value = key;
+    reselecting.value = false;
+    setTodayMoodKey(key);
 }
+
+function startReselect() {
+    reselecting.value = true;
+}
+
+// 同步初始化：避免首屏先显示未选态再闪回已选态
+restoreTodayMood();
 
 const petTeam = getDailyPetTeam();
 
@@ -467,6 +492,7 @@ onShow(() => {
     streak.value = getStreak();
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
+    restoreTodayMood();
 });
 
 const goDaily = () => {
@@ -867,7 +893,7 @@ page {
 
 /* 固定高度 meta 行：未选中提示 / 选中 chips 同位置切换，消除跳动 */
 .mood-meta {
-    height: 60rpx;
+    min-height: 60rpx;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -905,6 +931,30 @@ page {
     background: #cc4b37;
     color: #ffffff;
 }
+.mood-reselect {
+    display: inline-flex;
+    align-items: center;
+    gap: 6rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 999rpx;
+    background: #ffffff;
+    color: #cc4b37;
+    padding: 8rpx 18rpx;
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    line-height: 1;
+    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.22);
+    animation: moodChipIn 0.25s ease;
+}
+.mood-reselect:active {
+    transform: translate(1rpx, 1rpx);
+    box-shadow: 0 0 0 rgba(26, 26, 26, 0.22);
+}
+.mood-reselect-ico {
+    font-size: 22rpx;
+    line-height: 1;
+}
 
 /* 减少动态偏好：关闭装饰动画 */
 @media (prefers-reduced-motion: reduce) {
@@ -912,7 +962,8 @@ page {
     .mood-deco-bolt,
     .mood-hero--breeze .mood-deco-cloud,
     .mood-speech,
-    .mood-chip {
+    .mood-chip,
+    .mood-reselect {
         animation: none !important;
     }
 }
