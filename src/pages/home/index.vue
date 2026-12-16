@@ -46,38 +46,30 @@
             @close="dismissReward"
         />
 
-        <!-- ========== Hero：品牌词标 + 黄色卡面 + 粉色吉祥物 ========== -->
+        <!-- ========== Hero：深色渐变顶 → 倾斜黄色卡 ========== -->
         <view class="hero" :style="heroPadding">
-            <!-- 品牌词标 -->
+            <!-- 品牌词标（素材包原图透明化） -->
             <view class="hero-wordmark">
-                <view class="hero-wordmark-line">
-                    <text class="hero-wordmark-main">内耗实验室</text>
-                    <view class="hero-wordmark-marks" aria-hidden="true">
-                        <text class="hero-wordmark-mark hero-wordmark-mark--1">!</text>
-                        <text class="hero-wordmark-mark hero-wordmark-mark--2">!</text>
-                    </view>
-                </view>
-                <view class="hero-wordmark-sweeps" aria-hidden="true">
-                    <view class="hero-wordmark-sweep hero-wordmark-sweep--1"></view>
-                    <view class="hero-wordmark-sweep hero-wordmark-sweep--2"></view>
-                </view>
+                <image class="hero-wordmark-img" :src="WORDMARK_SRC" mode="widthFix" />
                 <text class="hero-wordmark-sub">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
             </view>
 
-            <!-- 黄色卡面（倾斜 + 圆角 + 黑边） -->
-            <view class="hero-card" :class="moodHeroClass">
+            <!-- 黄色卡面（倾斜 + 圆角 + 黑边 + 贴纸阴影） -->
+            <view class="hero-card">
                 <view class="hero-card-checker" aria-hidden="true"></view>
 
-                <!-- 气泡（沿用情绪天气 reply / 戳一戳文案） -->
-                <view class="hero-bubble" :key="speechText">
-                    <text class="hero-bubble-text">{{ speechText }}</text>
+                <!-- 气泡（左）+ 粉色吉祥物（右） -->
+                <view class="hero-card-stage">
+                    <view class="hero-bubble" :key="speechText">
+                        <text class="hero-bubble-text">{{ speechText }}</text>
+                    </view>
+                    <view class="hero-mascot" @click.stop="pokeLead">
+                        <HomeMascot :size="240" :poke-nonce="pokeNonce" :pose="mascotPose" />
+                    </view>
                 </view>
 
-                <!-- 粉色吉祥物（新主角，随情绪天气换表情/动作）+ 戳一戳提示 + 明日值班 -->
-                <view class="hero-stage">
-                    <view class="hero-mascot" @click.stop="pokeLead">
-                        <HomeMascot :size="230" :poke-nonce="pokeNonce" :expression="mascotExpression" />
-                    </view>
+                <!-- 戳一戳提示 + 明日值班 -->
+                <view class="hero-card-foot">
                     <view class="hero-poke-hint" @click.stop="pokeLead">
                         <text>{{ pokeHint }}</text>
                     </view>
@@ -95,11 +87,9 @@
                     </view>
                 </view>
 
-                <!-- 开始实验（黑色胶囊按钮，进每日一题） -->
+                <!-- 开始实验（素材包原图按钮，进每日一题） -->
                 <view class="hero-start" @click="goDaily">
-                    <text class="hero-start-play">▶</text>
-                    <text class="hero-start-text">开始实验</text>
-                    <text class="hero-start-arrow">›</text>
+                    <image class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
                 </view>
 
                 <!-- 情绪天气 dock（选完收起）+ 已选态 / 重新选择（收进卡面内） -->
@@ -133,24 +123,27 @@
             </view>
         </view>
 
-        <!-- ========== 今日选项（3 个真实入口） ========== -->
+        <!-- ========== 今日选项（整块 cream 容器 + 竖分隔线 + 3 入口） ========== -->
         <view class="section">
-            <view class="section-title">
-                <view class="section-pill"><text>今日选项</text></view>
-            </view>
-            <view class="entry-row">
-                <view class="entry" @click="goDaily">
-                    <image class="entry-icon" :src="entryDailySrc" mode="aspectFit" />
-                    <text class="entry-label">每日一题</text>
-                    <view v-if="hasAnswered" class="entry-done"><text>✓</text></view>
+            <view class="today-options">
+                <view class="today-options-head">
+                    <view class="today-options-pill"><text>今日选项</text></view>
+                    <view class="today-options-swap" @click="onSwapEntries">
+                        <text>换一批</text>
+                        <text class="today-options-swap-ico">↻</text>
+                    </view>
                 </view>
-                <view class="entry" @click="goRelease">
-                    <image class="entry-icon" :src="entryRelaxSrc" mode="aspectFit" />
-                    <text class="entry-label">放松一下</text>
-                </view>
-                <view class="entry" @click="startQuiz">
-                    <image class="entry-icon" :src="entryQuizSrc" mode="aspectFit" />
-                    <text class="entry-label">内耗小测</text>
+                <view class="today-options-row">
+                    <template v-for="(entry, i) in orderedEntries" :key="entry.key">
+                        <view v-if="i > 0" class="today-options-divider" aria-hidden="true"></view>
+                        <view class="today-option" @click="onEntryTap(entry.key)">
+                            <view class="today-option-icon-wrap">
+                                <image class="today-option-icon" :src="entry.icon" mode="aspectFit" />
+                                <view v-if="entry.key === 'daily' && hasAnswered" class="entry-done"><text>✓</text></view>
+                            </view>
+                            <text class="today-option-label">{{ entry.label }}</text>
+                        </view>
+                    </template>
                 </view>
             </view>
         </view>
@@ -158,7 +151,7 @@
         <!-- ========== 两张数据卡 ========== -->
         <view class="cards-row">
             <view class="stat-card" @click="goDaily">
-                <image class="stat-card-icon" :src="calendarIconSrc" mode="aspectFit" />
+                <image class="stat-card-icon" :src="HOME_ICON.calendar" mode="aspectFit" />
                 <view class="stat-card-body">
                     <text class="stat-card-title">今日已答 {{ todayAnswerCount }} 题</text>
                     <text class="stat-card-sub">再答一题，击败内耗吧！</text>
@@ -166,7 +159,7 @@
                 <text class="stat-card-chevron">›</text>
             </view>
             <view class="stat-card" @click="startQuiz">
-                <image class="stat-card-icon" :src="flameIconSrc" mode="aspectFit" />
+                <image class="stat-card-icon" :src="HOME_ICON.flame" mode="aspectFit" />
                 <view class="stat-card-body">
                     <text class="stat-card-title">
                         {{ latestNeihao === null ? "内耗值 未测" : `内耗值 ${latestNeihao}%` }}
@@ -184,7 +177,7 @@
 
         <!-- ========== 像素机器人横幅（进每日一题） ========== -->
         <view class="robot-banner" @click="goDaily">
-            <image class="robot-banner-img" :src="robotSrc" mode="aspectFit" />
+            <image class="robot-banner-img" :src="ROBOT_SRC" mode="aspectFit" />
             <view class="robot-banner-body">
                 <text class="robot-banner-title">不想内耗，先来一题！</text>
                 <text class="robot-banner-sub">轻松一下，生活更有趣</text>
@@ -207,7 +200,7 @@
             </view>
         </view>
 
-        <!-- ========== 六场景宫格（category_chips 配色） ========== -->
+        <!-- ========== 六场景宫格 ========== -->
         <view class="scene-grid">
             <view
                 v-for="cell in sceneCells"
@@ -263,7 +256,7 @@ import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
 import { getTodayAnswerCount, getLatestNeihaoValue } from "@/composables/use-home-stats";
 import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
-import { artSrc, robotSvg, homeIcon, type MascotExpression } from "@/data/home-art";
+import { WORDMARK_SRC, START_BUTTON_SRC, ROBOT_SRC, HOME_ICON, type MascotPose } from "@/data/home-art";
 import RewardModal from "@/components/reward-modal.vue";
 import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
@@ -310,14 +303,19 @@ const pokeLine = ref("");
 const speechText = computed(
     () => pokeLine.value || selectedMood.value?.reply || "今天，内耗几分？",
 );
-const petAction = computed<PetAction>(() => selectedMood.value?.petAction ?? "idle");
-const mascotExpression = computed<MascotExpression>(() => {
-    const action = petAction.value;
-    return action === "happy" || action === "wave" || action === "sleep" || action === "heart"
-        ? action
-        : "idle";
+// 天气 → 吉祥物姿态（素材包 4 姿态）
+const MOOD_POSE: Record<string, MascotPose> = {
+    sunny: "star", // 晴朗：抱星星
+    cloudy: "peek", // 阴天：探头
+    rain: "main", // 小雨：正面陪你
+    storm: "main", // 暴雨：正面
+    breeze: "main", // 微风：正面
+};
+const mascotPose = computed<MascotPose>(() => {
+    if (isCombo.value) return "back"; // 连击：转身不理你
+    if (pokeLine.value) return "peek"; // 单次戳：探出头
+    return MOOD_POSE[selectedMoodKey.value ?? ""] ?? "main";
 });
-const moodHeroClass = computed(() => `hero-card--${selectedMoodKey.value ?? "default"}`);
 
 // 未选 / 重新选择时展开 dock，选完后收起
 const dockVisible = computed(() => !selectedMoodKey.value || reselecting.value);
@@ -456,13 +454,33 @@ function measureStatusBar() {
 measureStatusBar();
 const heroPadding = computed(() => ({ paddingTop: `${statusBarHeight.value}px` }));
 
-// ===== 今日选项 / 数据卡 / 机器人横幅的矢量素材（预转 data URL） =====
-const entryDailySrc = artSrc(homeIcon("daily"));
-const entryRelaxSrc = artSrc(homeIcon("relax"));
-const entryQuizSrc = artSrc(homeIcon("quiz"));
-const calendarIconSrc = artSrc(homeIcon("calendar"));
-const flameIconSrc = artSrc(homeIcon("flame"));
-const robotSrc = artSrc(robotSvg());
+// ===== 今日选项（3 入口，可在其中轮换顺序，无死链） =====
+type EntryKey = "daily" | "relax" | "quiz";
+interface Entry {
+    key: EntryKey;
+    label: string;
+    icon: string;
+}
+const entryDefs: Entry[] = [
+    { key: "daily", label: "每日一题", icon: HOME_ICON.daily },
+    { key: "relax", label: "放松一下", icon: HOME_ICON.relax },
+    { key: "quiz", label: "内耗小测", icon: HOME_ICON.quiz },
+];
+const entryOrder = ref<EntryKey[]>(["daily", "relax", "quiz"]);
+const orderedEntries = computed(() =>
+    entryOrder.value.map((key) => entryDefs.find((e) => e.key === key) as Entry),
+);
+
+function onSwapEntries() {
+    const [first, ...rest] = entryOrder.value;
+    entryOrder.value = [...rest, first];
+}
+
+function onEntryTap(key: EntryKey) {
+    if (key === "daily") goDaily();
+    else if (key === "relax") goRelease();
+    else startQuiz();
+}
 
 onLoad((query) => {
     trackPageView("home");
@@ -673,7 +691,7 @@ page {
 
 <style scoped>
 /* ========================================
-   首页新设计稿：暖黄 + 粉色圆角卡通风
+   首页新设计稿：深色渐变顶 + 倾斜黄卡 + 素材原图
    ======================================== */
 .nh-page {
     padding: 0 0 64rpx;
@@ -686,107 +704,48 @@ page {
     box-sizing: border-box;
 }
 
-/* ===== Hero 容器 ===== */
+/* ===== Hero 容器（深色渐变顶，下接 cream） ===== */
 .hero {
     padding-left: 32rpx;
     padding-right: 32rpx;
+    padding-bottom: 20rpx;
+    background: linear-gradient(180deg, #1e130c 0%, #33241a 46%, #fff4d6 100%);
     box-sizing: border-box;
 }
 
-/* 品牌词标 */
+/* 品牌词标（素材包原图，置于深色顶部） */
 .hero-wordmark {
     display: flex;
     flex-direction: column;
-    gap: 4rpx;
-    padding: 8rpx 4rpx 20rpx;
-}
-.hero-wordmark-line {
-    display: flex;
-    align-items: center;
-    gap: 10rpx;
-}
-.hero-wordmark-main {
-    font-size: 52rpx;
-    font-weight: 900;
-    letter-spacing: 4rpx;
-    color: #1a1a1a;
-    line-height: 1.1;
-}
-.hero-wordmark-marks {
-    display: flex;
     align-items: flex-start;
     gap: 6rpx;
-    margin-top: -18rpx;
+    padding: 10rpx 4rpx 14rpx;
 }
-.hero-wordmark-mark {
-    font-size: 40rpx;
-    font-weight: 900;
-    line-height: 1;
-    color: #1a1a1a;
-    text-shadow: 0 3rpx 0 #ffd23b;
-}
-.hero-wordmark-mark--2 {
-    margin-top: 6rpx;
+.hero-wordmark-img {
+    width: 400rpx;
+    height: 168rpx;
+    display: block;
+    transform: rotate(-2deg);
 }
 .hero-wordmark-sub {
     font-size: 20rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #8a6f4d;
-}
-/* 词标标题下方两道黄色扫笔下划线 */
-.hero-wordmark-sweeps {
-    display: flex;
-    align-items: flex-start;
-    gap: 10rpx;
-    height: 18rpx;
-    margin: 6rpx 0 6rpx;
-}
-.hero-wordmark-sweep {
-    height: 14rpx;
-    border-radius: 4rpx;
-    background: #ffd23b;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
-    transform: skewX(-24deg);
-}
-.hero-wordmark-sweep--1 {
-    width: 96rpx;
-}
-.hero-wordmark-sweep--2 {
-    width: 56rpx;
-    margin-top: 4rpx;
+    color: #c9a06a;
 }
 
-/* 黄色卡面 */
+/* 黄色卡面（倾斜 + 圆角 + 黑边 + 贴纸双层描边） */
 .hero-card {
     position: relative;
     border: 3rpx solid #1a1a1a;
     border-radius: 28rpx;
     overflow: hidden;
-    padding: 28rpx 28rpx 32rpx;
+    padding: 24rpx 24rpx 26rpx;
     background: linear-gradient(180deg, #ffe9a0 0%, #ffd75e 100%);
-    box-shadow: 0 6rpx 0 rgba(26, 26, 26, 0.12);
+    box-shadow:
+        0 0 0 4rpx #ffffff,
+        0 6rpx 0 rgba(26, 26, 26, 0.16);
     transform: rotate(-1deg);
-    transition: background 0.4s ease;
-}
-.hero-card--default {
-    background: linear-gradient(180deg, #ffe9a0 0%, #ffd75e 100%);
-}
-.hero-card--sunny {
-    background: linear-gradient(180deg, #ffe07a 0%, #f6c445 100%);
-}
-.hero-card--breeze {
-    background: linear-gradient(180deg, #d2f1e7 0%, #9dd9c5 100%);
-}
-.hero-card--cloudy {
-    background: linear-gradient(180deg, #cbd2dc 0%, #a8b0bc 100%);
-}
-.hero-card--rain {
-    background: linear-gradient(180deg, #9db9d3 0%, #6e8fb0 100%);
-}
-.hero-card--storm {
-    background: linear-gradient(180deg, #63678e 0%, #4b4e6d 100%);
 }
 
 /* 卡面左下角棋盘格装饰 */
@@ -807,17 +766,27 @@ page {
     pointer-events: none;
 }
 
-/* 气泡 */
+/* 气泡（左）+ 吉祥物（右） */
+.hero-card-stage {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12rpx;
+    min-height: 240rpx;
+}
 .hero-bubble {
     position: relative;
     z-index: 1;
-    display: inline-block;
-    max-width: 420rpx;
+    flex: 1;
+    min-width: 0;
+    align-self: flex-start;
+    margin-top: 24rpx;
     background: #ffffff;
     border: 3rpx solid #1a1a1a;
     border-radius: 20rpx;
-    padding: 16rpx 24rpx;
-    margin-bottom: 8rpx;
+    padding: 16rpx 22rpx;
     box-shadow: 3rpx 3rpx 0 rgba(26, 26, 26, 0.18);
     animation: bubblePop 0.25s ease;
 }
@@ -834,7 +803,7 @@ page {
 .hero-bubble::after {
     content: "";
     position: absolute;
-    left: 60rpx;
+    left: 40rpx;
     bottom: -13rpx;
     width: 20rpx;
     height: 20rpx;
@@ -850,21 +819,23 @@ page {
     color: #1a1a1a;
     letter-spacing: 1rpx;
 }
-
-/* 吉祥物舞台 */
-.hero-stage {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-top: 8rpx;
-}
 .hero-mascot {
+    flex-shrink: 0;
     transform: rotate(2deg);
 }
+
+/* 戳一戳 + 明日值班（卡面内底部一行） */
+.hero-card-foot {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12rpx;
+    margin-top: -8rpx;
+    margin-bottom: 20rpx;
+}
 .hero-poke-hint {
-    margin-top: -4rpx;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -883,10 +854,6 @@ page {
     opacity: 0.72;
 }
 .hero-next {
-    position: absolute;
-    right: 0;
-    bottom: 44rpx;
-    z-index: 5;
     display: flex;
     align-items: center;
     gap: 8rpx;
@@ -919,41 +886,20 @@ page {
     transform: translate(1rpx, 1rpx);
 }
 
-/* 开始实验按钮 */
+/* 开始实验按钮（素材包原图） */
 .hero-start {
     position: relative;
     z-index: 1;
-    margin-top: 24rpx;
     display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 12rpx;
-    background: #1a1a1a;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 999rpx;
-    padding: 20rpx 32rpx;
-    box-shadow: 0 4rpx 0 rgba(255, 255, 255, 0.55), 0 8rpx 0 rgba(26, 26, 26, 0.18);
+}
+.hero-start-img {
+    width: 600rpx;
+    height: 206rpx;
+    display: block;
 }
 .hero-start:active {
     transform: translateY(3rpx);
-    box-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.55), 0 4rpx 0 rgba(26, 26, 26, 0.18);
-}
-.hero-start-play {
-    font-size: 24rpx;
-    color: #ffd23b;
-    line-height: 1;
-}
-.hero-start-text {
-    font-size: 28rpx;
-    font-weight: 900;
-    letter-spacing: 4rpx;
-    color: #ffffff;
-}
-.hero-start-arrow {
-    font-size: 34rpx;
-    font-weight: 900;
-    color: #ffd23b;
-    line-height: 1;
 }
 
 /* ===== 天气 dock（收进 hero-card 内） ===== */
@@ -965,7 +911,7 @@ page {
     border: 3rpx solid #1a1a1a;
     border-radius: 20rpx;
     padding: 10rpx;
-    margin-top: 20rpx;
+    margin-top: 16rpx;
     box-shadow: 0 3rpx 0 rgba(26, 26, 26, 0.12);
     box-sizing: border-box;
 }
@@ -1008,7 +954,7 @@ page {
 
 /* 固定高度 meta 行：未选中提示 / 选中 chips 同位置切换 */
 .mood-meta {
-    min-height: 72rpx;
+    min-height: 64rpx;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -1075,12 +1021,25 @@ page {
 
 /* ===== 通用 section ===== */
 .section {
-    padding: 28rpx 32rpx 0;
+    padding: 24rpx 32rpx 0;
 }
-.section-title {
-    margin-bottom: 14rpx;
+
+/* 今日选项：整块 cream 容器 + 竖分隔线 */
+.today-options {
+    border: 3rpx solid #1a1a1a;
+    border-radius: 26rpx;
+    background: #fdf3dd;
+    padding: 22rpx 20rpx 24rpx;
+    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
 }
-.section-pill {
+.today-options-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20rpx;
+    padding: 0 6rpx;
+}
+.today-options-pill {
     display: inline-flex;
     padding: 10rpx 26rpx;
     border: 3rpx solid #1a1a1a;
@@ -1092,37 +1051,56 @@ page {
     color: #1a1a1a;
     box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.22);
 }
-
-/* 今日选项三入口 */
-.entry-row {
-    display: flex;
-    gap: 16rpx;
+.today-options-swap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6rpx;
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #8a6f4d;
+    letter-spacing: 1rpx;
+    padding: 4rpx 6rpx;
 }
-.entry {
-    position: relative;
+.today-options-swap:active {
+    opacity: 0.65;
+}
+.today-options-swap-ico {
+    font-size: 26rpx;
+    line-height: 1;
+}
+.today-options-row {
+    display: flex;
+    align-items: stretch;
+}
+.today-options-divider {
+    width: 2rpx;
+    margin: 8rpx 0;
+    background: #e0cfae;
+    flex-shrink: 0;
+}
+.today-option {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10rpx;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 22rpx;
-    background: #ffffff;
-    padding: 22rpx 8rpx 20rpx;
-    box-sizing: border-box;
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
+    padding: 4rpx 8rpx 2rpx;
 }
-.entry:active {
+.today-option:active {
     transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
 }
-.entry-icon {
+.today-option-icon-wrap {
+    position: relative;
+    width: 88rpx;
+    height: 88rpx;
+}
+.today-option-icon {
     width: 88rpx;
     height: 88rpx;
     display: block;
 }
-.entry-label {
+.today-option-label {
     font-size: 22rpx;
     font-weight: 900;
     color: #1a1a1a;
@@ -1131,8 +1109,8 @@ page {
 }
 .entry-done {
     position: absolute;
-    right: 8rpx;
-    top: 8rpx;
+    right: -6rpx;
+    top: -6rpx;
     width: 32rpx;
     height: 32rpx;
     border-radius: 50%;
@@ -1143,9 +1121,10 @@ page {
     display: flex;
     align-items: center;
     justify-content: center;
+    border: 2rpx solid #1a1a1a;
 }
 
-/* ===== 数据卡 ===== */
+/* ===== 数据卡（奶油底 + 图标徽章 + 暖黄进度条 + 右 chevron） ===== */
 .cards-row {
     display: flex;
     gap: 16rpx;
@@ -1159,7 +1138,7 @@ page {
     gap: 12rpx;
     border: 3rpx solid #1a1a1a;
     border-radius: 22rpx;
-    background: #ffffff;
+    background: #fdf6e3;
     padding: 20rpx 16rpx;
     box-sizing: border-box;
     box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
@@ -1234,8 +1213,8 @@ page {
     box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.22);
 }
 .robot-banner-img {
-    width: 108rpx;
-    height: 92rpx;
+    width: 100rpx;
+    height: 84rpx;
     flex-shrink: 0;
 }
 .robot-banner-body {

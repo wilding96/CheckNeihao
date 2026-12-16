@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { mascotSvg, artSrc, type MascotExpression } from "@/data/home-art";
+import { MASCOT, type MascotPose } from "@/data/home-art";
 
 const props = withDefaults(
     defineProps<{
@@ -25,22 +25,22 @@ const props = withDefaults(
         size?: number;
         /** 戳一戳计数：每次变化触发一次弹跳 */
         pokeNonce?: number;
-        /** 情绪天气表情（idle/happy/wave/sleep/heart） */
-        expression?: MascotExpression;
+        /** 吉祥物姿态（main/back/peek/star） */
+        pose?: MascotPose;
     }>(),
     {
         size: 260,
         pokeNonce: 0,
-        expression: "idle",
+        pose: "main",
     },
 );
 
-const src = computed(() => artSrc(mascotSvg(props.expression)));
+const src = computed(() => MASCOT[props.pose]);
 const dimStyle = computed(() => ({
     width: `${props.size}rpx`,
     height: `${props.size}rpx`,
 }));
-const animClass = computed(() => `hm--anim-${props.expression}`);
+const animClass = computed(() => `hm--anim-${props.pose}`);
 
 const bounceTick = ref(0);
 watch(
@@ -65,12 +65,9 @@ watch(
     height: 100%;
 }
 
-/* 待机呼吸（所有表情默认） */
-.hm--anim-idle,
-.hm--anim-happy,
-.hm--anim-wave,
-.hm--anim-sleep,
-.hm--anim-heart {
+/* 待机呼吸（默认 / 探头） */
+.hm--anim-main,
+.hm--anim-peek {
     animation: hmBreathe 3.2s ease-in-out infinite;
 }
 @keyframes hmBreathe {
@@ -82,24 +79,8 @@ watch(
         transform: translateY(-6rpx) scale(1.015);
     }
 }
-/* 微风：轻轻左右摆 */
-.hm--anim-wave {
-    animation: hmSway 2.4s ease-in-out infinite;
-}
-@keyframes hmSway {
-    0%,
-    100% {
-        transform: rotate(0deg) translateY(0);
-    }
-    35% {
-        transform: rotate(2.5deg) translateY(-4rpx);
-    }
-    70% {
-        transform: rotate(-2.5deg) translateY(0);
-    }
-}
-/* 开心：轻快小跳 */
-.hm--anim-happy {
+/* 抱星星：轻快小跳 */
+.hm--anim-star {
     animation: hmHop 1.6s ease-in-out infinite;
 }
 @keyframes hmHop {
@@ -114,33 +95,20 @@ watch(
         transform: translateY(0) scale(0.98);
     }
 }
-/* 阴天：缓慢下沉微动 */
-.hm--anim-sleep {
-    animation: hmDrowsy 3.6s ease-in-out infinite;
+/* 转身：轻轻左右摆 */
+.hm--anim-back {
+    animation: hmSway 2.4s ease-in-out infinite;
 }
-@keyframes hmDrowsy {
+@keyframes hmSway {
     0%,
     100% {
-        transform: translateY(0);
+        transform: rotate(0deg) translateY(0);
     }
-    50% {
-        transform: translateY(5rpx) scaleY(0.985);
-    }
-}
-/* 小雨：心跳脉动 */
-.hm--anim-heart {
-    animation: hmPulse 1.4s ease-in-out infinite;
-}
-@keyframes hmPulse {
-    0%,
-    100% {
-        transform: scale(1);
-    }
-    40% {
-        transform: scale(1.05);
+    35% {
+        transform: rotate(2.5deg) translateY(-4rpx);
     }
     70% {
-        transform: scale(0.98);
+        transform: rotate(-2.5deg) translateY(0);
     }
 }
 
