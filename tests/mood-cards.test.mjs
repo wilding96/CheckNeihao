@@ -256,9 +256,7 @@ test("宠物点击区不撑满整卡，展柜与抽卡页统一浅暖色", () =>
     assert.doesNotMatch(galleryPage, /#211a2d|#2a2232|#372d34/);
     const galleryPageRule = galleryPage.match(/\.gallery-page\s*\{([^}]*)\}/);
     assert.ok(galleryPageRule);
-    assert.match(galleryPageRule[1], /#f7efe6/);
-    assert.match(galleryPageRule[1], /#f1e8e9/);
-    assert.match(galleryPageRule[1], /#e9e2ec/);
-    assert.ok(drawPage.includes("#f7efe6"));
+    assert.match(galleryPageRule[1], /#f9f8f6/);
+    assert.ok(drawPage.includes("#f9f8f6"));
     assert.doesNotMatch(galleryPage, /\.preview\s*\{[^}]*rgba\(17,\s*12,\s*23/);
 });

@@ -3,7 +3,8 @@
     {
       "path": "pages/home/index",
       "style": {
-        "navigationBarTitleText": "内耗实验室"
+        "navigationBarTitleText": "内耗实验室",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -11,39 +12,44 @@
       "style": {
         "navigationBarTitleText": "心情卡",
         "navigationBarBackgroundColor": "#F7EFE6",
-        "navigationBarTextStyle": "black"
+        "navigationBarTextStyle": "black",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/mood-card/gallery",
       "style": {
         "navigationBarTitleText": "我的展柜",
-        "navigationBarBackgroundColor": "#211A2D",
-        "navigationBarTextStyle": "white"
+        "navigationBarBackgroundColor": "#F9F8F6",
+        "navigationBarTextStyle": "black"
       }
     },
     {
       "path": "pages/daily/index",
       "style": {
-        "navigationBarTitleText": "今日一题"
+        "navigationBarTitleText": "今日一题",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/calendar/index",
       "style": {
-        "navigationBarTitleText": "打卡日历"
+        "navigationBarTitleText": "打卡日历",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/weekly/index",
       "style": {
-        "navigationBarTitleText": "内耗周报"
+        "navigationBarTitleText": "内耗周报",
+        "navigationStyle": "custom"
       }
     },
     {
       "path": "pages/quiz/index",
       "style": {
-        "navigationBarTitleText": "答题"
+        "navigationBarTitleText": "答题",
+        "navigationStyle": "custom"
       }
     },
     {
@@ -55,7 +61,8 @@
     {
       "path": "pages/release/index",
       "style": {
-        "navigationBarTitleText": "只想释放"
+        "navigationBarTitleText": "只想释放",
+        "navigationStyle": "custom"
       }
     }
   ],

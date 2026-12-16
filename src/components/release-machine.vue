@@ -61,7 +61,13 @@
     <!-- ═══════════ C: 泡泡纸 ═══════════ -->
     <view v-else-if="mechanism === 'bubbles'" class="rm-bb">
       <view class="rm-noise"></view>
-      <view class="rm-bb-grid">
+      <view
+        class="rm-bb-grid"
+        @touchstart="onBubbleTouchStart"
+        @touchmove.stop.prevent="onBubbleTouchMove"
+        @touchend="onBubbleTouchEnd"
+        @touchcancel="onBubbleTouchEnd"
+      >
         <view
           v-for="(b, i) in bubbleState"
           :key="i"
@@ -143,14 +149,29 @@
           class="rm-pu-heart"
           :style="{ left: h.left + '%', fontSize: h.size + 'rpx' }"
         >♥</text>
+        <!-- 头顶揉搓热区：手指左右滑动累计进度 -->
+        <view
+          class="rm-pu-rub-zone"
+          @touchstart="onPuppyRubStart"
+          @touchmove.stop.prevent="onPuppyRubMove"
+          @touchend="onPuppyRubEnd"
+          @touchcancel="onPuppyRubEnd"
+        >
+          <view
+            v-if="!cleared"
+            class="rm-pu-rub-ring"
+            :class="{ 'is-petting': puppyPhase !== 'idle' }"
+          >
+            <text>{{ puppyPhase === "idle" ? "揉揉" : puppyProgress + "%" }}</text>
+          </view>
+        </view>
       </view>
       <text class="rm-pu-hint" :class="{ 'is-done': cleared }">{{ puppyHint }}</text>
-      <view
-        class="rm-pu-btn"
-        :class="{ 'is-venting': isVenting, 'is-done': cleared }"
-        @click="onPuppyTap"
-      >
-        <text>{{ puppyBtnText }}</text>
+      <view class="rm-pu-progress">
+        <view
+          class="rm-pu-progress-fill"
+          :style="{ width: puppyProgress + '%' }"
+        ></view>
       </view>
     </view>
   </view>
@@ -222,6 +243,7 @@ const finish = () => {
 onBeforeUnmount(() => {
   if (drainTimer) clearInterval(drainTimer);
   if (puppyHeartTimer) clearInterval(puppyHeartTimer);
+  if (pRubLiftTimer) clearTimeout(pRubLiftTimer);
   if (pRafId) pCaf(pRafId);
 });
 
@@ -333,7 +355,7 @@ const bubblePct = computed(() => {
 const bubbleHint = computed(() => {
   const popped = bubbleState.value.filter((b) => b === 1).length;
   if (popped >= BUBBLE_COUNT) return "✦ 全部捏碎 · 内耗已释放 ✓";
-  return "逐个捏碎泡泡 · 全部捏完释放";
+  return "按住滑过泡泡 · 连续捏爆 · 全部捏完释放";
 });
 
 const starPool = ["✦", "✧", "✨", "💫", "🌟"];
@@ -372,6 +394,57 @@ const popBubble = (idx: number) => {
     }
   }, 300);
 };
+
+// 滑动连续捏爆：touchmove 用坐标命中泡泡，逐个触发 popBubble
+let bubbleRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+
+function measureBubbleRects() {
+  const inst = getCurrentInstance();
+  const q = uni.createSelectorQuery();
+  if (inst) q.in(inst.proxy as any);
+  q.selectAll(".rm-bb-bub")
+    .boundingClientRect((res: any) => {
+      if (res && Array.isArray(res) && res.length) {
+        bubbleRects = res.map((r: any) => ({
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+        }));
+      }
+    })
+    .exec();
+}
+
+function bubbleIndexAt(clientX: number, clientY: number) {
+  return bubbleRects.findIndex(
+    (r) =>
+      clientX >= r.left &&
+      clientX <= r.right &&
+      clientY >= r.top &&
+      clientY <= r.bottom,
+  );
+}
+
+function onBubbleTouchStart(event: any) {
+  measureBubbleRects();
+  const touch = event.touches && event.touches[0];
+  if (!touch) return;
+  const idx = bubbleIndexAt(touch.clientX, touch.clientY);
+  if (idx >= 0) popBubble(idx);
+}
+
+function onBubbleTouchMove(event: any) {
+  if (!bubbleRects.length) measureBubbleRects();
+  const touch = event.touches && event.touches[0];
+  if (!touch) return;
+  const idx = bubbleIndexAt(touch.clientX, touch.clientY);
+  if (idx >= 0) popBubble(idx);
+}
+
+function onBubbleTouchEnd() {
+  // 松手即停，无需额外处理
+}
 
 // ═══════════ D: 水槽 ═══════════
 const tubWaterH = computed(() => {
@@ -422,6 +495,7 @@ let pDoneAt = 0;
 let pBlinkOn = false;
 let pBlinkAt = 0;
 let pNextBlink = 1600;
+let pPawDrift = 0;
 
 // rAF 跨端兜底：优先全局 requestAnimationFrame，缺失则回退 setTimeout
 const pRaf = (cb: (n: number) => void): number =>
@@ -626,7 +700,7 @@ function puppyTick(_now: number) {
       ? ARM_HIDDEN_Y + (el / fallT) * (ARM_ON_Y - ARM_HIDDEN_Y)
       : ARM_ON_Y;
     const wob = el < fallT ? 0 : Math.sin(t * 7) * 10;
-    drawPuppyArm(armCx + wob, cy);
+    drawPuppyArm(armCx + wob + pPawDrift, cy);
   } else if (puppyPhase.value === "done") {
     const el = (now - pDoneAt) / 1000;
     const lift = Math.min(el / 0.4, 1);
@@ -643,15 +717,18 @@ onMounted(() => {
   pRafId = pRaf(puppyTick);
 });
 
+const puppyProgress = ref(0);
+const puppyTouching = ref(false);
+
 const puppyHint = computed(() => {
   if (cleared.value) return "✦ 摸摸就满足了 · 内耗已释放 ✓";
-  if (isVenting.value) return "正在摸摸… 好舒服";
-  return "点一下，把手放到狗狗头上摸一摸";
-});
-const puppyBtnText = computed(() => {
-  if (cleared.value) return "已释放 ✓";
-  if (isVenting.value) return "摸一摸中…";
-  return "摸摸它 🐾";
+  if (puppyPhase.value === "petting" && puppyTouching.value) {
+    return `正在揉搓… ${puppyProgress.value}%`;
+  }
+  if (puppyProgress.value > 0) {
+    return `继续揉搓 · 已摸 ${puppyProgress.value}%`;
+  }
+  return "手指在狗狗头顶左右滑动揉搓";
 });
 
 const spawnPuppyHeart = (burst = false) => {
@@ -672,15 +749,75 @@ const puppyHeartBurst = () => {
   }
 };
 
-const onPuppyTap = () => {
-  if (cleared.value || isVenting.value) return;
+// 揉搓累计进度：左右滑动累积像素距离，达标即释放
+const PUPPY_RUB_TARGET = 560;
+let pRubStartX = 0;
+let pRubLastX = 0;
+let pRubDistance = 0;
+let pHeartLastAt = 0;
+let pRubLiftTimer: ReturnType<typeof setTimeout> | null = null;
+
+function startPuppyRub() {
+  if (puppyPhase.value !== "petting") {
+    puppyPhase.value = "petting";
+    pPetStart = Date.now();
+    isVenting.value = true;
+    emit("started");
+  }
+}
+
+function onPuppyRubStart(event: any) {
+  if (cleared.value) return;
+  const touch = event.touches && event.touches[0];
+  if (!touch) return;
+  puppyTouching.value = true;
+  pRubStartX = touch.clientX;
+  pRubLastX = touch.clientX;
+  startPuppyRub();
   try { uni.vibrateShort(); } catch {}
-  puppyPhase.value = "petting";
-  pPetStart = Date.now();
-  startDrain();
-  emit("started");
-  puppyHeartTimer = setInterval(() => spawnPuppyHeart(false), 340);
-};
+}
+
+function onPuppyRubMove(event: any) {
+  if (cleared.value || !puppyTouching.value) return;
+  const touch = event.touches && event.touches[0];
+  if (!touch) return;
+  const dx = Math.abs(touch.clientX - pRubLastX);
+  if (dx < 1) return;
+  pRubLastX = touch.clientX;
+  pRubDistance += dx;
+  // 手指在头顶左右摆动的横向偏移，驱动手臂跟随
+  pPawDrift = Math.max(-20, Math.min(20, (touch.clientX - pRubStartX) * 0.8));
+
+  const progress = Math.min(100, Math.round((pRubDistance / PUPPY_RUB_TARGET) * 100));
+  puppyProgress.value = progress;
+  // 剩余内耗同步给父组件（结果页展示会跟随归零）
+  emit("score-update", Math.round(props.score * (1 - progress / 100)));
+
+  const now = Date.now();
+  if (now - pHeartLastAt > 130) {
+    pHeartLastAt = now;
+    spawnPuppyHeart(false);
+  }
+
+  if (progress >= 100) {
+    puppyProgress.value = 100;
+    emit("score-update", 0);
+    finish();
+  }
+}
+
+function onPuppyRubEnd() {
+  puppyTouching.value = false;
+  isVenting.value = false;
+  pRubStartX = 0;
+  pPawDrift = 0;
+  if (pRubLiftTimer) clearTimeout(pRubLiftTimer);
+  pRubLiftTimer = setTimeout(() => {
+    if (!puppyTouching.value && puppyPhase.value === "petting" && !cleared.value) {
+      puppyPhase.value = "idle";
+    }
+  }, 600);
+}
 </script>
 
 <style scoped>
@@ -1233,41 +1370,62 @@ const onPuppyTap = () => {
   15% { opacity: 1; transform: translateY(-12rpx) scale(1.15); }
   100% { opacity: 0; transform: translateY(-160rpx) scale(0.9); }
 }
-/* 提示 + 按钮 */
+/* 提示 + 揉搓进度 */
 .rm-pu-hint {
   margin-top: 14rpx;
   font-size: 24rpx;
   color: #666;
   letter-spacing: 1rpx;
   transition: color 0.3s;
+  text-align: center;
 }
 .rm-pu-hint.is-done { color: #1a1a1a; font-weight: 700; }
-.rm-pu-btn {
-  margin-top: 16rpx;
-  padding: 16rpx 44rpx;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 3rpx 3rpx 0 #1a1a1a;
-  background: #fff;
-  font-size: 24rpx;
-  font-weight: 700;
+.rm-pu-rub-zone {
+  position: absolute;
+  left: 50%;
+  top: 120rpx;
+  width: 300rpx;
+  height: 260rpx;
+  margin-left: -150rpx;
+  z-index: 7;
+}
+.rm-pu-rub-ring {
+  position: absolute;
+  left: 50%;
+  top: 40rpx;
+  width: 96rpx;
+  height: 96rpx;
+  margin-left: -48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx dashed rgba(26, 26, 26, 0.4);
+  border-radius: 50%;
+  background: rgba(255, 253, 246, 0.72);
+  color: #1a1a1a;
+  font-size: 20rpx;
+  font-weight: 800;
   letter-spacing: 1rpx;
-  transition: all 0.1s;
-}
-.rm-pu-btn:active {
-  transform: translate(2rpx, 2rpx);
-  box-shadow: 1rpx 1rpx 0 #1a1a1a;
-}
-.rm-pu-btn.is-venting {
-  background: #1a1a1a;
-  color: #f9f8f6;
-  box-shadow: 3rpx 3rpx 0 #cc4b37;
-  border-color: #cc4b37;
-}
-.rm-pu-btn.is-done {
-  background: #f0efea;
-  color: #999;
-  border-color: #999;
-  box-shadow: none;
   pointer-events: none;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+.rm-pu-rub-ring.is-petting {
+  transform: scale(1.08);
+  border-style: solid;
+  border-color: #cc4b37;
+  color: #cc4b37;
+}
+.rm-pu-progress {
+  margin-top: 14rpx;
+  width: 340rpx;
+  height: 8rpx;
+  border: 2rpx solid #1a1a1a;
+  background: #e8e6e0;
+  box-sizing: border-box;
+}
+.rm-pu-progress-fill {
+  height: 100%;
+  background: #cc4b37;
+  transition: width 0.12s linear;
 }
 </style>

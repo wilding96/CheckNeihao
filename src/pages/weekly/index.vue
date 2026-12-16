@@ -1,34 +1,36 @@
 <template>
     <view class="wk-page">
-        <!-- 顶部栏 -->
-        <view class="cp-top-bar">
-            <text class="cp-back" @click="goBack">← 返回</text>
-            <text class="cp-title">内耗周报</text>
-            <text class="cp-streak" v-if="streak > 1">已连续 {{ streak }} 天</text>
-        </view>
+        <TopNavBar
+            title="内耗周报"
+            :tag="streak > 1 ? `已连续 ${streak} 天` : ''"
+            @back="goBack"
+        />
 
-        <!-- 未解锁态 -->
-        <view v-if="!unlocked" class="wk-lock">
-            <text class="wk-lock-icon">🔒</text>
-            <text class="wk-lock-title">周报尚未解锁</text>
-            <text class="wk-lock-desc">累计打卡满 7 天解锁（当前 {{ totalChecked }}/7）</text>
-        </view>
-
-        <!-- 已解锁 -->
-        <template v-else>
-            <WeeklyReport />
-            <view v-if="!hasData" class="wk-lock">
-                <text class="wk-lock-icon">🗓</text>
-                <text class="wk-lock-title">本周还没有打卡记录</text>
-                <text class="wk-lock-desc">回首页答一道今天的题，明天就能攒数据</text>
+        <view class="wk-body">
+            <!-- 未解锁态 -->
+            <view v-if="!unlocked" class="wk-lock">
+                <text class="wk-lock-icon">🔒</text>
+                <text class="wk-lock-title">周报尚未解锁</text>
+                <text class="wk-lock-desc">累计打卡满 7 天解锁（当前 {{ totalChecked }}/7）</text>
             </view>
-        </template>
+
+            <!-- 已解锁 -->
+            <template v-else>
+                <WeeklyReport />
+                <view v-if="!hasData" class="wk-lock">
+                    <text class="wk-lock-icon">🗓</text>
+                    <text class="wk-lock-title">本周还没有打卡记录</text>
+                    <text class="wk-lock-desc">回首页答一道今天的题，明天就能攒数据</text>
+                </view>
+            </template>
+        </view>
     </view>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { onShareAppMessage } from "@dcloudio/uni-app";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import WeeklyReport from "@/components/weekly-report.vue";
 import { getStreak } from "@/composables/use-question-generator";
 import { getWeeklyReport, getCollectedDaysCount } from "@/composables/use-weekly-report";
@@ -62,7 +64,6 @@ page {
 
 <style scoped>
 .wk-page {
-    padding: 32rpx 48rpx 80rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
@@ -70,32 +71,8 @@ page {
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
 }
-
-/* 顶部 */
-.cp-top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40rpx;
-}
-.cp-back {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999;
-}
-.cp-back:active {
-    color: #1a1a1a;
-}
-.cp-title {
-    font-size: 28rpx;
-    font-weight: 900;
-    letter-spacing: 4rpx;
-}
-.cp-streak {
-    font-size: 20rpx;
-    font-weight: 700;
-    color: #cc4b37;
-    letter-spacing: 1rpx;
+.wk-body {
+    padding: 24rpx 48rpx 80rpx;
 }
 
 /* 锁定/空态 */

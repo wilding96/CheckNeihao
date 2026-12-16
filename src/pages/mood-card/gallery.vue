@@ -1,8 +1,5 @@
 <template>
     <view class="gallery-page">
-        <view class="gallery-glow gallery-glow--top" />
-        <view class="gallery-glow gallery-glow--bottom" />
-
         <view class="gallery-header">
             <text class="eyebrow">NEI HAO · COLLECTION</text>
             <text class="title">我的展柜</text>
@@ -406,60 +403,43 @@ onShareAppMessage(() => ({
     min-height: calc(
         100vh - var(--window-top, 0px) - var(--window-bottom, 0px)
     );
-    padding: 30rpx 0 42rpx;
+    padding: 24rpx 0 42rpx;
     box-sizing: border-box;
     overflow: hidden;
-    background:
-        radial-gradient(circle at 50% 12%, #fffaf0 0%, rgba(255, 250, 240, 0) 46%),
-        linear-gradient(160deg, #f7efe6 0%, #f1e8e9 48%, #e9e2ec 100%);
-    color: #2c2722;
-}
-
-.gallery-glow {
-    position: absolute;
-    width: 600rpx;
-    height: 600rpx;
-    border-radius: 50%;
-    pointer-events: none;
-}
-
-.gallery-glow--top {
-    top: -260rpx;
-    right: -220rpx;
-    background: radial-gradient(circle, rgba(255, 210, 168, 0.55) 0%, rgba(255, 210, 168, 0) 70%);
-}
-
-.gallery-glow--bottom {
-    bottom: -300rpx;
-    left: -240rpx;
-    background: radial-gradient(circle, rgba(196, 190, 240, 0.45) 0%, rgba(196, 190, 240, 0) 70%);
+    background-color: #f9f8f6;
+    color: #1a1a1a;
 }
 
 .gallery-header {
     position: relative;
     z-index: 1;
-    padding: 0 44rpx;
+    padding: 0 44rpx 18rpx;
+    border-bottom: 3rpx solid #1a1a1a;
+    margin-bottom: 20rpx;
 }
 
 .eyebrow {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-size: 20rpx;
-    letter-spacing: 5rpx;
-    color: #9b8d80;
+    letter-spacing: 2rpx;
+    color: #666;
 }
 
 .title {
     display: block;
-    margin-top: 12rpx;
-    font-size: 50rpx;
-    font-weight: 700;
-    letter-spacing: 2rpx;
+    margin-top: 10rpx;
+    font-size: 48rpx;
+    font-weight: 900;
+    letter-spacing: 6rpx;
+    line-height: 1.1;
+    color: #1a1a1a;
 }
 
 .count {
     display: block;
-    margin-top: 12rpx;
-    font-size: 23rpx;
-    color: #a79a8d;
+    margin-top: 10rpx;
+    font-size: 22rpx;
+    color: #666;
 }
 
 .gallery-stage {
@@ -600,17 +580,25 @@ onShareAppMessage(() => ({
 }
 
 .nav-arrow {
-    padding: 4rpx 18rpx;
-    font-size: 48rpx;
+    padding: 10rpx 26rpx;
+    font-size: 44rpx;
     line-height: 1;
-    color: rgba(44, 39, 34, 0.45);
+    color: #1a1a1a;
+    border: 2rpx solid #1a1a1a;
+    background: #fffdf6;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.nav-arrow:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 0 0 0 #1a1a1a;
 }
 
 .nav-counter {
     min-width: 74rpx;
     font-size: 21rpx;
+    font-weight: 700;
     letter-spacing: 2rpx;
-    color: rgba(44, 39, 34, 0.42);
+    color: #555;
     text-align: center;
 }
 
@@ -632,15 +620,17 @@ onShareAppMessage(() => ({
 
 .empty-title {
     margin-top: 44rpx;
-    font-size: 36rpx;
-    font-weight: 600;
+    font-size: 38rpx;
+    font-weight: 900;
+    letter-spacing: 4rpx;
+    color: #1a1a1a;
 }
 
 .empty-copy {
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: #8c7f73;
+    color: #666;
     text-align: center;
 }
 
@@ -652,12 +642,19 @@ onShareAppMessage(() => ({
     height: 88rpx;
     margin-top: 36rpx;
     padding: 0;
-    border: 2rpx solid rgba(44, 39, 34, 0.26);
-    border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.55);
-    color: #2c2722;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 0;
+    background: #fffdf6;
+    color: #1a1a1a;
     font-size: 27rpx;
-    box-shadow: 0 12rpx 26rpx rgba(88, 64, 54, 0.1);
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+
+.empty-button:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 
 .empty-button::after {
@@ -676,12 +673,12 @@ onShareAppMessage(() => ({
 .footer-hint {
     font-size: 21rpx;
     letter-spacing: 1rpx;
-    color: #8c7f73;
+    color: #666;
 }
 
 .reset-link {
     font-size: 21rpx;
-    color: #8c7f73;
+    color: #666;
     text-decoration: underline;
     text-underline-offset: 6rpx;
 }
@@ -697,9 +694,7 @@ onShareAppMessage(() => ({
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background:
-        radial-gradient(circle at 50% 12%, #fffaf0 0%, rgba(255, 250, 240, 0) 46%),
-        linear-gradient(160deg, rgba(247, 239, 230, 0.96) 0%, rgba(241, 232, 233, 0.96) 48%, rgba(233, 226, 236, 0.96) 100%);
+    background-color: #f9f8f6;
 }
 
 .preview-card {
@@ -712,20 +707,26 @@ onShareAppMessage(() => ({
 }
 
 .preview-save {
-    padding: 14rpx 38rpx;
-    border: 2rpx solid rgba(44, 39, 34, 0.26);
-    border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.72);
+    display: inline-block;
+    padding: 16rpx 38rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 0;
+    background: #fffdf6;
     font-size: 24rpx;
-    letter-spacing: 1rpx;
-    color: #2c2722;
-    box-shadow: 0 12rpx 26rpx rgba(88, 64, 54, 0.1);
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+.preview-save:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 
 .preview-hint {
     margin-top: 26rpx;
     font-size: 22rpx;
-    color: #8c7f73;
+    color: #666;
 }
 
 .mode-switch {
@@ -733,29 +734,30 @@ onShareAppMessage(() => ({
     z-index: 2;
     display: flex;
     justify-content: center;
-    padding: 4rpx 44rpx 18rpx;
+    padding: 0 44rpx 18rpx;
 }
 
 .mode-switch__track {
     display: flex;
-    padding: 5rpx;
-    border: 2rpx solid rgba(44, 39, 34, 0.18);
-    border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.5);
+    border: 2rpx solid #1a1a1a;
+    border-radius: 0;
+    background: #fffdf6;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 
 .mode-switch__item {
     padding: 12rpx 34rpx;
-    border-radius: 999rpx;
+    border-radius: 0;
     font-size: 25rpx;
+    font-weight: 700;
     letter-spacing: 2rpx;
-    color: #8c7f73;
+    color: #666;
     transition: background 0.25s ease, color 0.25s ease;
 }
 
 .mode-switch__item.is-active {
-    background: #2c2722;
-    color: #f7efe6;
+    background: #1a1a1a;
+    color: #f9f8f6;
 }
 
 .filter-row {
@@ -773,25 +775,27 @@ onShareAppMessage(() => ({
     align-items: center;
     gap: 8rpx;
     padding: 10rpx 22rpx;
-    border: 2rpx solid rgba(44, 39, 34, 0.16);
-    border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.5);
+    border: 2rpx solid #1a1a1a;
+    border-radius: 0;
+    background: #fffdf6;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 
 .filter-chip--active {
     border-color: #cc4b37;
-    background: rgba(204, 75, 55, 0.12);
+    background: #fdeeea;
+    box-shadow: 2rpx 2rpx 0 #cc4b37;
 }
 
 .filter-chip__label {
     font-size: 24rpx;
     letter-spacing: 1rpx;
-    color: #2c2722;
+    color: #1a1a1a;
 }
 
 .filter-chip__count {
     font-size: 20rpx;
-    color: #a79a8d;
+    color: #888;
 }
 
 .filter-chip--active .filter-chip__label,
@@ -826,15 +830,15 @@ onShareAppMessage(() => ({
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2rpx dashed rgba(140, 127, 115, 0.5);
-    border-radius: 24rpx;
-    background: rgba(255, 255, 255, 0.28);
+    border: 2rpx dashed rgba(26, 26, 26, 0.35);
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.45);
 }
 
 .wall-slot__hint {
     font-size: 22rpx;
     letter-spacing: 2rpx;
-    color: #b3a79a;
+    color: #888;
 }
 
 .stage-empty {
@@ -850,15 +854,16 @@ onShareAppMessage(() => ({
 
 .stage-empty__title {
     font-size: 34rpx;
-    font-weight: 600;
-    color: #2c2722;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
 }
 
 .stage-empty__copy {
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: #8c7f73;
+    color: #666;
     text-align: center;
 }
 </style>

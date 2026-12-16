@@ -1,14 +1,15 @@
 <template>
     <view class="draw-page">
-        <view class="draw-glow draw-glow--warm" />
-        <view class="draw-glow draw-glow--cool" />
+        <TopNavBar :title="headerTitle" :show-back="false">
+            <template #left>
+                <text class="draw-eyebrow">NEI HAO · 每日一张</text>
+            </template>
+            <template #right>
+                <text class="draw-date">{{ dateLabel }}</text>
+            </template>
+        </TopNavBar>
 
-        <view class="draw-header">
-            <view class="header-top">
-                <text class="eyebrow">NEI HAO · 每日一张</text>
-                <text class="date">{{ dateLabel }}</text>
-            </view>
-            <text class="title">{{ headerTitle }}</text>
+        <view class="draw-body">
             <view v-if="!tutorialDone" class="tutorial-track">
                 <view
                     class="tutorial-dot"
@@ -22,9 +23,8 @@
                     教程 {{ tutorialProgress }} / 2
                 </text>
             </view>
-        </view>
 
-        <view class="card-area">
+            <view class="card-area">
             <view
                 class="card-stage"
                 :class="{
@@ -109,7 +109,8 @@
             </view>
         </view>
 
-        <MoodCardPoster ref="posterRef" :card="activeCard" />
+            <MoodCardPoster ref="posterRef" :card="activeCard" />
+        </view>
 
         <view class="preload" aria-hidden="true">
             <image
@@ -125,6 +126,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import { onHide, onShareAppMessage, onShow } from "@dcloudio/uni-app";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import MoodCardView from "@/components/mood-card.vue";
 import MoodCardPoster from "@/components/mood-card-poster.vue";
 import {
@@ -395,79 +397,45 @@ onShareAppMessage(() => ({
     display: flex;
     flex-direction: column;
     min-height: calc(
-        100vh - var(--window-top, 0px) - var(--window-bottom, 0px)
+        100vh - var(--window-bottom, 0px)
     );
-    padding: 28rpx 40rpx 54rpx;
     box-sizing: border-box;
     overflow: hidden;
-    background:
-        radial-gradient(circle at 50% 12%, #fffaf0 0%, rgba(255, 250, 240, 0) 46%),
-        linear-gradient(160deg, #f7efe6 0%, #f1e8e9 48%, #e9e2ec 100%);
-    color: #2c2722;
+    background-color: #f9f8f6;
+    color: #1a1a1a;
 }
-
-.draw-glow {
-    position: absolute;
-    width: 520rpx;
-    height: 520rpx;
-    border-radius: 50%;
-    pointer-events: none;
-}
-
-.draw-glow--warm {
-    top: -180rpx;
-    right: -190rpx;
-    background: radial-gradient(circle, rgba(255, 210, 168, 0.55) 0%, rgba(255, 210, 168, 0) 70%);
-}
-
-.draw-glow--cool {
-    bottom: -220rpx;
-    left: -200rpx;
-    background: radial-gradient(circle, rgba(196, 190, 240, 0.45) 0%, rgba(196, 190, 240, 0) 70%);
-}
-
-.draw-header {
-    position: relative;
-    z-index: 1;
-}
-
-.header-top {
+.draw-body {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex: 1;
+    flex-direction: column;
+    padding: 20rpx 40rpx 54rpx;
+    box-sizing: border-box;
 }
-
-.eyebrow {
-    font-size: 20rpx;
-    letter-spacing: 4rpx;
-    color: #9b8d80;
-}
-
-.date {
-    font-size: 20rpx;
-    color: #a79a8d;
-}
-
-.title {
-    display: block;
-    margin-top: 14rpx;
-    font-size: 48rpx;
-    font-weight: 700;
+.draw-eyebrow {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 18rpx;
     letter-spacing: 1rpx;
+    color: #666;
+    white-space: nowrap;
+}
+.draw-date {
+    font-size: 18rpx;
+    font-weight: 700;
+    color: #666;
+    white-space: nowrap;
 }
 
 .tutorial-track {
     display: flex;
     align-items: center;
     gap: 10rpx;
-    margin-top: 18rpx;
+    padding: 8rpx 0 0;
 }
 
 .tutorial-dot {
     width: 40rpx;
     height: 6rpx;
-    border-radius: 999rpx;
-    background: rgba(116, 103, 93, 0.18);
+    background: rgba(26, 26, 26, 0.14);
     transition: background 0.3s ease;
 }
 
@@ -478,7 +446,7 @@ onShareAppMessage(() => ({
 .tutorial-text {
     margin-left: 6rpx;
     font-size: 20rpx;
-    color: #9b8d80;
+    color: #777;
 }
 
 .card-area {
@@ -584,7 +552,7 @@ onShareAppMessage(() => ({
     position: relative;
     margin-top: 30rpx;
     padding: 10rpx 24rpx;
-    border-radius: 999rpx;
+    border: 2rpx solid rgba(255, 248, 236, 0.9);
     background: rgba(44, 39, 34, 0.55);
     color: #fff5e6;
     font-size: 22rpx;
@@ -595,7 +563,7 @@ onShareAppMessage(() => ({
     margin-top: 34rpx;
     font-size: 23rpx;
     letter-spacing: 1rpx;
-    color: #8c7f73;
+    color: #6b655f;
     text-align: center;
 }
 
@@ -613,17 +581,21 @@ onShareAppMessage(() => ({
     align-items: center;
     justify-content: center;
     width: 540rpx;
-    height: 98rpx;
+    height: 96rpx;
     margin: 0;
     padding: 0;
-    border: none;
-    border-radius: 999rpx;
-    background: #2c2722;
-    color: #fff8ee;
-    font-size: 29rpx;
-    font-weight: 600;
-    letter-spacing: 1rpx;
-    box-shadow: 0 16rpx 34rpx rgba(54, 42, 34, 0.22);
+    border: 2rpx solid #1a1a1a;
+    border-radius: 0;
+    background: #fffdf6;
+    color: #1a1a1a;
+    font-size: 28rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+}
+.primary:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 
 .primary::after {
@@ -632,19 +604,33 @@ onShareAppMessage(() => ({
 
 .primary--disabled {
     opacity: 0.55;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 
 .secondary {
-    font-size: 23rpx;
-    color: #8c7f73;
-    text-decoration: underline;
-    text-underline-offset: 6rpx;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 64rpx;
+    padding: 10rpx 22rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fffdf6;
+    color: #1a1a1a;
+    font-size: 22rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    box-sizing: border-box;
+}
+.secondary:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 0 0 0 #1a1a1a;
 }
 
 .secondary-row {
     display: flex;
     align-items: center;
-    gap: 36rpx;
+    gap: 20rpx;
 }
 
 .preload {

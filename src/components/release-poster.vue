@@ -1,5 +1,17 @@
 <template>
     <view class="poster-wrap">
+        <view
+            v-if="saving"
+            class="poster-saving-mask"
+            @touchmove.stop.prevent
+            @click.stop
+        >
+            <view class="poster-saving-box">
+                <view class="poster-saving-spin"></view>
+                <text class="poster-saving-text">正在生成海报…</text>
+                <text class="poster-saving-sub">印刷装帧中 · 请稍候</text>
+            </view>
+        </view>
         <view class="poster">
             <!-- 上下撕票齿（纯 radial-gradient，零图片） -->
             <view class="poster-teeth poster-teeth--top"></view>
@@ -1108,6 +1120,53 @@ async function savePoster() {
 }
 .poster-save.is-saving { opacity: 0.6; pointer-events: none; }
 .poster-canvas { position: fixed; left: -9999px; top: 0; width: 750px; height: 1200px; }
+
+/* 保存遮罩：印刷风边框 Loading，防误触返回 / 重复点击 */
+.poster-saving-mask {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(26, 26, 26, 0.38);
+}
+.poster-saving-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14rpx;
+    padding: 48rpx 56rpx;
+    border: 3rpx solid #1a1a1a;
+    background: #fffdf6;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+}
+.poster-saving-spin {
+    width: 48rpx;
+    height: 48rpx;
+    border: 4rpx solid #1a1a1a;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: posterSavingSpin 0.8s linear infinite;
+}
+.poster-saving-text {
+    font-size: 26rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
+}
+.poster-saving-sub {
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+    color: #888;
+}
+@keyframes posterSavingSpin {
+    to { transform: rotate(360deg); }
+}
 
 @media (prefers-reduced-motion: reduce) {
     .pet-motion,

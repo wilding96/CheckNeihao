@@ -274,24 +274,24 @@ const companionTip = computed(() => {
     animation: acFlickOut 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
 }
 @keyframes acFlickOut {
-    /* 弹飞：甩出屏幕右侧，回弹后停在右缘只露一个角 */
+    /* 弹飞：小幅向右甩出并回弹，选项 A 至少 70% 留在屏内 */
     0% { transform: translateX(0); }
-    25% { transform: translateX(640rpx) rotate(6deg); opacity: 0.9; }
-    45% { transform: translateX(520rpx) rotate(4deg); }
-    60% { transform: translateX(580rpx) rotate(5deg); }
-    75% { transform: translateX(540rpx) rotate(3deg); }
-    100% { transform: translateX(555rpx) rotate(3deg); opacity: 0.95; }
+    25% { transform: translateX(150rpx) rotate(3deg); opacity: 0.92; }
+    45% { transform: translateX(122rpx) rotate(2deg); }
+    60% { transform: translateX(138rpx) rotate(2deg); }
+    75% { transform: translateX(128rpx) rotate(1deg); }
+    100% { transform: translateX(132rpx) rotate(1deg); opacity: 0.95; }
 }
 
 .ac-option.trick-dodge {
     animation: acDodgeCorner 0.5s ease forwards;
 }
 @keyframes acDodgeCorner {
-    /* 缩角：缩小并滑到屏幕右缘，只露一个角躲着 */
+    /* 缩角：小幅右滑并轻微缩小，只露一个角躲着 */
     0% { transform: translate(0, 0) scale(1); }
-    30% { transform: translate(150rpx, 0) scale(0.92); }
-    60% { transform: translate(320rpx, 0) scale(0.85); }
-    100% { transform: translate(410rpx, 0) scale(0.8); }
+    30% { transform: translate(48rpx, 0) scale(0.97); }
+    60% { transform: translate(104rpx, 0) scale(0.93); }
+    100% { transform: translate(140rpx, 0) scale(0.9); }
 }
 
 .ac-option.trick-shake {
@@ -495,7 +495,26 @@ const companionTip = computed(() => {
     letter-spacing: 2rpx;
     line-height: 1.5;
     vertical-align: middle;
-    animation: acRetapBreathe 1.2s ease-in-out infinite;
+    animation:
+        acRetapBounce 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+        acRetapBreathe 1.2s ease-in-out 0.4s infinite;
+}
+/* 整蛊触发瞬间先弹一次 scale(1.15)，随后回到轻微呼吸 */
+@keyframes acRetapBounce {
+    0% {
+        transform: scale(0.6);
+        opacity: 0.4;
+    }
+    45% {
+        transform: scale(1.15);
+        opacity: 1;
+    }
+    70% {
+        transform: scale(0.96);
+    }
+    100% {
+        transform: scale(1);
+    }
 }
 @keyframes acRetapBreathe {
     0%,

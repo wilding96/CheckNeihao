@@ -1,13 +1,27 @@
 <template>
-    <canvas
-        type="2d"
-        id="moodCardPosterCanvas"
-        class="mood-card-poster-canvas"
-    ></canvas>
+    <view class="mcp-root">
+        <canvas
+            type="2d"
+            id="moodCardPosterCanvas"
+            class="mood-card-poster-canvas"
+        ></canvas>
+        <view
+            v-if="saving"
+            class="mcp-saving"
+            @touchmove.stop.prevent
+            @click.stop
+        >
+            <view class="mcp-saving-box">
+                <view class="mcp-saving-spin"></view>
+                <text class="mcp-saving-text">正在生成分享图…</text>
+                <text class="mcp-saving-sub">印刷装帧中 · 请稍候</text>
+            </view>
+        </view>
+    </view>
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance } from "vue";
+import { getCurrentInstance, ref } from "vue";
 import normalFront from "@/static/mood-cards/front-normal.jpg";
 import eggFront from "@/static/mood-cards/front-egg.jpg";
 import {
@@ -28,6 +42,7 @@ const props = defineProps<{
 }>();
 
 const instance = getCurrentInstance();
+const saving = ref(false);
 
 function roundedRect(
     ctx: any,
@@ -572,6 +587,8 @@ async function save(): Promise<boolean> {
         uni.showToast({ title: "还没有可以保存的卡片", icon: "none" });
         return false;
     }
+    if (saving.value) return false;
+    saving.value = true;
     const W = 750;
     const H = 1180;
     try {
@@ -636,6 +653,8 @@ async function save(): Promise<boolean> {
             uni.showToast({ title: "保存失败，请重试", icon: "none" });
         }
         return false;
+    } finally {
+        saving.value = false;
     }
 }
 
@@ -651,5 +670,52 @@ defineExpose({ save });
     height: 1180px;
     pointer-events: none;
     opacity: 0;
+}
+
+/* 保存遮罩：印刷风边框 Loading，防误触返回 / 重复点击 */
+.mcp-saving {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(26, 26, 26, 0.38);
+}
+.mcp-saving-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14rpx;
+    padding: 48rpx 56rpx;
+    border: 3rpx solid #1a1a1a;
+    background: #fffdf6;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+}
+.mcp-saving-spin {
+    width: 48rpx;
+    height: 48rpx;
+    border: 4rpx solid #1a1a1a;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: mcpSpin 0.8s linear infinite;
+}
+.mcp-saving-text {
+    font-size: 26rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
+}
+.mcp-saving-sub {
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 2rpx;
+    color: #888;
+}
+@keyframes mcpSpin {
+    to { transform: rotate(360deg); }
 }
 </style>

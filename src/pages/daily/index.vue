@@ -1,12 +1,13 @@
 <template>
     <view class="gq-container" :style="containerStyle">
+        <TopNavBar
+            :title="dateLabel"
+            subtitle="每日一题"
+            :tag="streak > 1 ? `连续 ${streak} 天` : ''"
+            @back="backToHome"
+        />
+
         <view class="daily-area">
-            <!-- 顶部栏 -->
-            <view class="dz-top-bar">
-                <text class="dz-back" @click="backToHome">← 返回</text>
-                <text class="dz-date">{{ dateLabel }}</text>
-                <text class="dz-streak" v-if="streak > 1">内耗已连续打卡 {{ streak }} 天</text>
-            </view>
 
             <!-- 题目区（共享答题交互组件） -->
             <view class="dz-block" v-if="currentQuestion && !isDone">
@@ -111,6 +112,7 @@ import {
 } from "@/utils/subscribe-message";
 import { registerDailyReminder } from "@/utils/reminder-cloud";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR } from "@/data/scene-colors";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import ResultSection from "@/components/result-section.vue";
 import AnswerCard from "@/components/answer-card.vue";
 import RewardModal from "@/components/reward-modal.vue";
@@ -352,9 +354,10 @@ page {
    答题交互样式在 answer-card 组件内
    ======================================== */
 .gq-container {
-    padding: 32rpx 48rpx 80rpx;
+    padding: 0 0 80rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
+    box-sizing: border-box;
     color: #1a1a1a;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
@@ -371,32 +374,9 @@ page {
     transition: background-color 0.6s ease;
 }
 
-/* 顶部 */
-.dz-top-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 40rpx;
-}
-.dz-back {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #999;
-}
-.dz-back:active {
-    color: #1a1a1a;
-}
-.dz-date {
-    font-size: 22rpx;
-    font-weight: 700;
-    color: #999;
-    letter-spacing: 2rpx;
-}
-.dz-streak {
-    font-size: 20rpx;
-    font-weight: 700;
-    color: #cc4b37;
-    letter-spacing: 1rpx;
+.daily-area {
+    padding: 22rpx 48rpx 0;
+    box-sizing: border-box;
 }
 
 /* 场景芯片 */

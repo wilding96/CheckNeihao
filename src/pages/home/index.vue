@@ -1,14 +1,21 @@
 <template>
     <view class="gq-container">
-        <!-- ===== 报头（内耗日报） ===== -->
-        <view class="gq-masthead">
-            <view class="masthead-top">
-                <text class="masthead-vol">VOL.{{ issueNo }} · 内耗日报</text>
-                <text class="masthead-date">{{ dateLabel }}</text>
-            </view>
-            <text class="masthead-title">内耗实验室</text>
-            <view class="masthead-rule"></view>
-        </view>
+        <!-- ===== 通用顶栏（内耗日报报头） ===== -->
+        <TopNavBar
+            title="内耗实验室"
+            :subtitle="shortDateLabel"
+            :show-back="false"
+            large
+        >
+            <template #left>
+                <text class="home-vol">VOL.{{ issueNo }}</text>
+            </template>
+            <template #right>
+                <text class="home-issue-tag">
+                    {{ streak > 1 ? `连续 ${streak} 天` : "内耗日报" }}
+                </text>
+            </template>
+        </TopNavBar>
 
         <!-- ===== 首次访问引导浮层 ===== -->
         <view v-if="showOnboarding" class="onboard-overlay" @click="dismissOnboarding">
@@ -22,7 +29,7 @@
                         <view class="onboard-step-num">1</view>
                         <view class="onboard-step-body">
                             <text class="onboard-step-title">选中一个场景</text>
-                            <text class="onboard-step-desc">职场、学习、家庭、生活、恋爱等 — 多 个场景任选</text>
+                            <text class="onboard-step-desc">职场、学习、家庭、生活、恋爱等 —— 多个场景任选</text>
                         </view>
                     </view>
                     <view class="onboard-step">
@@ -76,13 +83,29 @@
                     <view class="mood-stage">
                         <view class="mood-stage-glow"></view>
                         <view class="mood-stage-shadow"></view>
-                        <view class="mood-stage-pet">
+                        <view class="mood-stage-pet" @click.stop="pokeLead">
                             <PetMascot
                                 :visual="petTeam.lead.visual"
                                 variant="hero"
-                                :action="petAction"
+                                :action="activePetAction"
                                 :size="230"
                             />
+                            <view class="mood-poke-hint">
+                                <text>{{ pokeHint }}</text>
+                            </view>
+                        </view>
+                        <!-- 明日值班：并入情绪天气卡片右下角的小头像胶囊 -->
+                        <view class="mood-next" @click.stop="onNextDutyTap">
+                            <text class="mood-next-label">明日值班</text>
+                            <view class="mood-next-pet">
+                                <PetMascot
+                                    :visual="nextPet.visual"
+                                    variant="badge"
+                                    :size="44"
+                                    :animated="false"
+                                />
+                            </view>
+                            <text class="mood-next-name">{{ nextName }}</text>
                         </view>
                     </view>
                     <view v-if="dockVisible" class="dock">
@@ -114,9 +137,6 @@
                     </view>
                 </view>
             </view>
-
-            <!-- ★ 今日值班台（值班宠物 + 明日预告 + 戳一戳） -->
-            <DutyDeskCard />
 
             <!-- ★ 好友挑战（分享落地） -->
             <view v-if="pkInvite" class="pk-card">
@@ -225,11 +245,16 @@ import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
-import type { PetAction } from "@/data/desktop-pets";
+import {
+    getPetAction,
+    getPetActions,
+    getPetCoatName,
+    type PetAction,
+} from "@/data/desktop-pets";
 import RewardModal from "@/components/reward-modal.vue";
 import StreakMilestone from "@/components/streak-milestone.vue";
 import PetMascot from "@/components/pet-mascot.vue";
-import DutyDeskCard from "@/components/duty-desk-card.vue";
+import TopNavBar from "@/components/top-nav-bar.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
 const { allMilestones, has: hasUnlock } = useUnlocks();
@@ -268,8 +293,14 @@ const reselecting = ref(false);
 const selectedMood = computed(
     () => moods.find((m) => m.key === selectedMoodKey.value) ?? null,
 );
-const speechText = computed(() => selectedMood.value?.reply ?? "今天，内耗几分？");
+// 戳一戳互动会临时覆盖气泡文案与宠物动作，结束后回落到情绪天气态
+const pokeLine = ref("");
+const pokeAction = ref<PetAction | null>(null);
+const speechText = computed(
+    () => pokeLine.value || selectedMood.value?.reply || "今天，内耗几分？",
+);
 const petAction = computed<PetAction>(() => selectedMood.value?.petAction ?? "idle");
+const activePetAction = computed<PetAction>(() => pokeAction.value ?? petAction.value);
 const moodHeroClass = computed(() => `mood-hero--${selectedMoodKey.value ?? "default"}`);
 
 // 未选 / 重新选择时展开 dock，选完后收起
@@ -280,12 +311,16 @@ function restoreTodayMood() {
     const valid = key !== null && moods.some((m) => m.key === key);
     selectedMoodKey.value = valid ? key : null;
     reselecting.value = false;
+    pokeLine.value = "";
+    pokeAction.value = null;
 }
 
 function selectMood(key: string) {
     selectedMoodKey.value = key;
     reselecting.value = false;
     setTodayMoodKey(key);
+    pokeLine.value = "";
+    pokeAction.value = null;
 }
 
 function startReselect() {
@@ -297,6 +332,118 @@ restoreTodayMood();
 
 const petTeam = getDailyPetTeam();
 
+// ===== 明日值班预告（并入情绪天气卡片，右下角小头像胶囊） =====
+const DAY_MS = 86400000;
+function teamDayIndex(date: Date): number {
+    return Math.floor(
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS,
+    );
+}
+const tomorrow = new Date(Date.now() + DAY_MS);
+const nextPet = petTeam.pets[teamDayIndex(tomorrow) % petTeam.pets.length] ?? petTeam.pets[0];
+const nextName = getPetCoatName(nextPet.visual.coat);
+
+function onNextDutyTap() {
+    uni.showToast({ title: `明天轮到「${nextName}」值班`, icon: "none" });
+}
+
+// ===== 戳一戳互动（从原独立值班台并入主角宠物） =====
+const availableActions = getPetActions(petTeam.lead.species).filter(
+    (action) => action.id !== "idle",
+);
+const ACTION_LINES: Record<string, string> = {
+    heart: "给你比个心，今天也要对自己好点。",
+    happy: "状态不错，蹦两下给你助兴。",
+    spin: "转晕了，扶我一下。",
+    wave: "嗨，今天归我值班，有事说事。",
+    shy: "别一直盯着看，怪不好意思的。",
+    grumpy: "起床气还没散，先别戳。",
+    sleep: "值班中，打盹不算摸鱼。",
+    mud_roll: "泥坑是猪生的意义，不服来滚。",
+    back_scratch: "后背痒，蹭个树再上班。",
+};
+const COMBO_LINES = [
+    "连击 ×5，戳急眼了！",
+    "连击 ×7，我要去投诉你了。",
+    "连击 ×9，值班台要被你戳塌了。",
+];
+
+const actionIndex = ref(0);
+const tapCount = ref(0);
+let lastTapAt = 0;
+let pokeResetTimer: ReturnType<typeof setTimeout> | null = null;
+let pokeActionTimer: ReturnType<typeof setTimeout> | null = null;
+let pokeLineTimer: ReturnType<typeof setTimeout> | null = null;
+
+const isCombo = computed(() => tapCount.value >= 5);
+const pokeHint = computed(() =>
+    isCombo.value ? `连击 ×${tapCount.value}` : "戳一戳",
+);
+
+function clearPokeTimers() {
+    if (pokeResetTimer) clearTimeout(pokeResetTimer);
+    if (pokeActionTimer) clearTimeout(pokeActionTimer);
+    if (pokeLineTimer) clearTimeout(pokeLineTimer);
+    pokeResetTimer = null;
+    pokeActionTimer = null;
+    pokeLineTimer = null;
+}
+
+function pokeLead() {
+    try {
+        uni.vibrateShort();
+    } catch {
+        // 非小程序端无震动，静默
+    }
+
+    const now = Date.now();
+    tapCount.value = now - lastTapAt < 1200 ? tapCount.value + 1 : 1;
+    lastTapAt = now;
+
+    if (pokeResetTimer) clearTimeout(pokeResetTimer);
+    pokeResetTimer = setTimeout(() => {
+        tapCount.value = 0;
+        pokeResetTimer = null;
+    }, 1200);
+
+    let action: PetAction;
+    let line: string;
+    if (tapCount.value >= 5) {
+        const level = Math.min(
+            Math.floor((tapCount.value - 5) / 2),
+            COMBO_LINES.length - 1,
+        );
+        action = "spin";
+        line = COMBO_LINES[level];
+    } else if (availableActions.length) {
+        const definition = availableActions[actionIndex.value % availableActions.length];
+        actionIndex.value += 1;
+        action = definition.id;
+        line = ACTION_LINES[definition.id] ?? definition.label;
+    } else {
+        action = "happy";
+        line = ACTION_LINES.happy;
+    }
+
+    pokeAction.value = action;
+    pokeLine.value = line;
+
+    if (pokeActionTimer) clearTimeout(pokeActionTimer);
+    const duration = getPetAction(action).duration;
+    if (duration > 0) {
+        pokeActionTimer = setTimeout(() => {
+            pokeAction.value = null;
+            pokeActionTimer = null;
+        }, duration);
+    }
+
+    if (pokeLineTimer) clearTimeout(pokeLineTimer);
+    pokeLineTimer = setTimeout(() => {
+        pokeLine.value = "";
+        pokeLineTimer = null;
+    }, Math.max(1500, duration + 600));
+}
+
 // ===== 报头（内耗日报）=====
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -307,9 +454,9 @@ const issueNo = computed(() => {
     return Math.floor((d.getTime() - epoch) / 86400000) + 1;
 });
 
-const dateLabel = computed(() => {
+const shortDateLabel = computed(() => {
     const d = new Date();
-    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 · 星期${WEEKDAYS[d.getDay()]}`;
+    return `${d.getMonth() + 1}月${d.getDate()}日 · 星期${WEEKDAYS[d.getDay()]}`;
 });
 
 onLoad((query) => {
@@ -522,7 +669,7 @@ page {
 
 /* ===== 容器 ===== */
 .gq-container {
-    padding: 28rpx 40rpx 64rpx;
+    padding: 0 40rpx 64rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
@@ -531,42 +678,27 @@ page {
         "Microsoft YaHei", sans-serif;
 }
 
-/* ===== 报头（内耗日报） ===== */
-.gq-masthead {
-    border-top: 4rpx solid #1a1a1a;
-    padding-top: 16rpx;
-    margin-bottom: 20rpx;
-}
-.masthead-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin-bottom: 8rpx;
-}
-.masthead-vol {
-    font-size: 18rpx;
-    font-weight: 700;
-    letter-spacing: 2rpx;
-    color: #999;
-}
-.masthead-date {
+/* ===== 顶栏左右插槽（内耗日报） ===== */
+.home-vol {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-size: 18rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
-    color: #555;
-    text-align: right;
+    color: #666;
+    white-space: nowrap;
 }
-.masthead-title {
-    font-size: 52rpx;
-    font-weight: 900;
-    letter-spacing: 6rpx;
-    line-height: 1;
+.home-issue-tag {
+    display: inline-block;
+    padding: 4rpx 12rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fffdf6;
     color: #1a1a1a;
-}
-.masthead-rule {
-    height: 4rpx;
-    background: #1a1a1a;
-    margin-top: 10rpx;
+    font-size: 18rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+    line-height: 1.3;
+    white-space: nowrap;
+    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
 }
 
 /* ========================================
@@ -575,6 +707,59 @@ page {
 .home-area {
     display: flex;
     flex-direction: column;
+}
+
+/* ===== 戳一戳提示 + 明日值班胶囊（并入情绪天气卡片） ===== */
+.mood-poke-hint {
+    position: absolute;
+    left: 50%;
+    bottom: 6rpx;
+    transform: translateX(-50%);
+    padding: 4rpx 16rpx;
+    border: 2rpx solid #1a1a1a;
+    background: #fffdf6;
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    font-size: 18rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+    color: #1a1a1a;
+    pointer-events: none;
+}
+.mood-next {
+    position: absolute;
+    right: 8rpx;
+    bottom: 6rpx;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+    padding: 6rpx 14rpx 6rpx 10rpx;
+    border: 2rpx solid #1a1a1a;
+    border-radius: 999rpx;
+    background: rgba(255, 253, 246, 0.94);
+    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+}
+.mood-next-label {
+    font-size: 16rpx;
+    font-weight: 700;
+    color: #999;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+}
+.mood-next-pet {
+    width: 44rpx;
+    height: 44rpx;
+    flex-shrink: 0;
+}
+.mood-next-name {
+    font-size: 20rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+}
+.mood-next:active {
+    transform: translate(1rpx, 1rpx);
 }
 
 /* ===== 情绪天气首屏（渐变天空 + 装饰层 + 宠物舞台 + 底部 dock） ===== */
@@ -1026,7 +1211,7 @@ page {
     transform: translate(2rpx, 2rpx);
 }
 
-/* ★ 每日一题入口（紧凑版：高度不超场景卡片） */
+/* ★ 每日一题入口（紧凑版：直角硬阴影，高度不超场景卡片） */
 .daily-row {
     position: relative;
     background: #fff;
@@ -1034,18 +1219,16 @@ page {
     box-shadow: 4rpx 4rpx 0 #1a1a1a;
     padding: 20rpx 24rpx;
     margin-bottom: 12rpx;
-    transform: skewX(-6deg);
 }
 .daily-row-inner {
     position: relative;
-    transform: skewX(6deg);
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12rpx;
 }
 .daily-row:active {
-    transform: skewX(-6deg) translate(2rpx, 2rpx);
+    transform: translate(2rpx, 2rpx);
     box-shadow: 2rpx 2rpx 0 #1a1a1a;
 }
 .daily-row-animals {
@@ -1115,15 +1298,16 @@ page {
     min-width: 92rpx;
     height: 56rpx;
     padding: 0 12rpx;
-    border: 2rpx solid #1a1a1a;
-    border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.16);
+    border: 2rpx solid #cc4b37;
+    border-radius: 0;
+    background: #fffdf6;
+    color: #cc4b37;
+    box-shadow: 2rpx 2rpx 0 rgba(204, 75, 55, 0.35);
     box-sizing: border-box;
 }
 .daily-row-icon:active {
-    transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 0 0 0 rgba(204, 75, 55, 0.35);
 }
 .daily-row-icon-char {
     font-size: 22rpx;
@@ -1131,8 +1315,8 @@ page {
 }
 .daily-row-icon-label {
     font-size: 16rpx;
-    font-weight: 700;
-    color: #4e4a45;
+    font-weight: 900;
+    color: #cc4b37;
     line-height: 1;
     letter-spacing: 1rpx;
 }
