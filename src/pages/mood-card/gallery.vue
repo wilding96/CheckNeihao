@@ -1,8 +1,8 @@
 <template>
     <view class="gallery-page">
+        <TopNavBar title="我的展柜" @back="goBack" />
         <view class="gallery-header">
             <text class="eyebrow">NEI HAO · COLLECTION</text>
-            <text class="title">我的展柜</text>
             <text class="count">{{ headerCount }}</text>
         </view>
 
@@ -163,6 +163,7 @@ import { computed, ref, watch } from "vue";
 import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
 import MoodCardPoster from "@/components/mood-card-poster.vue";
+import TopNavBar from "@/components/top-nav-bar.vue";
 import type { MoodCard, MoodCardKind } from "@/data/mood-cards";
 import {
     loadMoodCards,
@@ -372,6 +373,10 @@ function goDraw() {
     uni.switchTab({ url: "/pages/mood-card/index" });
 }
 
+function goBack() {
+    uni.navigateBack();
+}
+
 function resetDemo() {
     uni.showModal({
         title: "重新演示",
@@ -401,9 +406,9 @@ onShareAppMessage(() => ({
     display: flex;
     flex-direction: column;
     min-height: calc(
-        100vh - var(--window-top, 0px) - var(--window-bottom, 0px)
+        100vh - var(--window-bottom, 0px)
     );
-    padding: 24rpx 0 42rpx;
+    padding: 0 0 42rpx;
     box-sizing: border-box;
     overflow: hidden;
     background-color: #f9f8f6;
@@ -413,7 +418,7 @@ onShareAppMessage(() => ({
 .gallery-header {
     position: relative;
     z-index: 1;
-    padding: 0 44rpx 18rpx;
+    padding: 20rpx 44rpx 18rpx;
     border-bottom: 3rpx solid #1a1a1a;
     margin-bottom: 20rpx;
 }
@@ -423,16 +428,6 @@ onShareAppMessage(() => ({
     font-size: 20rpx;
     letter-spacing: 2rpx;
     color: #666;
-}
-
-.title {
-    display: block;
-    margin-top: 10rpx;
-    font-size: 48rpx;
-    font-weight: 900;
-    letter-spacing: 6rpx;
-    line-height: 1.1;
-    color: #1a1a1a;
 }
 
 .count {

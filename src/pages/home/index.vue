@@ -671,7 +671,7 @@ page {
 
 /* ===== 容器 ===== */
 .gq-container {
-    padding: 0 40rpx 64rpx;
+    padding: 0 0 64rpx;
     background-color: #f9f8f6;
     min-height: 100vh;
     color: #1a1a1a;
@@ -709,6 +709,7 @@ page {
 .home-area {
     display: flex;
     flex-direction: column;
+    padding: 0 40rpx;
 }
 
 /* ===== 戳一戳提示 + 明日值班胶囊（并入情绪天气卡片） ===== */
