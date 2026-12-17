@@ -30,11 +30,13 @@
                         class="wall-slot"
                         @click="openPreview(card)"
                     >
-                        <MoodCardView
-                            :card="card"
-                            side="front"
-                            :width="wallCardWidth"
-                        />
+                        <view class="wall-card-scale">
+                            <MoodCardView
+                                :card="card"
+                                side="front"
+                                :width="600"
+                            />
+                        </view>
                     </view>
                     <view
                         v-for="n in emptySlotCount"
@@ -182,7 +184,6 @@ const previewSide = ref<"front" | "back">("front");
 const savingPreview = ref(false);
 const posterRef = ref<any>(null);
 
-const wallCardWidth = 210;
 const emptySlotCount = 3;
 
 const stageCards = computed<MoodCard[]>(() =>
@@ -818,6 +819,20 @@ onShareAppMessage(() => ({
     width: 210rpx;
     height: 280rpx;
     flex-shrink: 0;
+    /* 圆章/投影略超出 210×280，留给 grid gap，不裁切 */
+    overflow: visible;
+}
+
+/* 图鉴墙小卡：600×800 设计尺寸整体等比缩到 210×280（scale 0.35），
+   避免固定 rpx 圆角/字号在 210rpx 宽度下溢出裁切 */
+.wall-card-scale {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 600rpx;
+    height: 800rpx;
+    transform: scale(0.35);
+    transform-origin: top left;
 }
 
 .wall-slot--empty {

@@ -92,7 +92,6 @@
                             />
                         </view>
                     </view>
-                    <text v-if="hintVisible" class="hint">{{ hint }}</text>
                 </view>
 
                 <view class="actions">
@@ -107,7 +106,7 @@
                         <text class="primary-draw__text">翻牌中...</text>
                     </button>
 
-                    <!-- 正面：只给两个白色胶囊 -->
+                    <!-- 正面：先两个白色胶囊，下方再放提示小字（对齐设计稿顺序） -->
                     <template v-else-if="side === 'front'">
                         <view class="pill-row">
                             <text class="pill pill--white" @click="toggleSide"
@@ -122,6 +121,7 @@
                                 }}</text
                             >
                         </view>
+                        <text v-if="hintVisible" class="hint">{{ hint }}</text>
                     </template>
 
                     <!-- 背面：黄色主按钮（收下 / 去展柜）+ 两个白色胶囊 -->
@@ -888,7 +888,6 @@ onShareAppMessage(() => ({
 }
 
 .hint {
-    margin-top: 26rpx;
     font-size: 30rpx;
     font-weight: 500;
     letter-spacing: 1rpx;

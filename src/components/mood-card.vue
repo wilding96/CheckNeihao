@@ -415,7 +415,7 @@ const isDuo = computed(() => props.card?.kind === "duo");
 
 const kickerLabel = computed(() => {
     if (!props.card) return "";
-    if (props.card.kind === "duo") return "双宠彩蛋卡";
+    if (props.card.kind === "duo") return "双宠";
     return MOOD_CARD_SPECIES_DISPLAY[props.card.pet.species];
 });
 
@@ -500,7 +500,7 @@ function petArtStyle(entry: PetEntry) {
             props.width * (entry.species === "bear" ? 0.34 : 0.4),
         );
     } else if (entry.species === "bear") {
-        width = Math.round(props.width * 0.5);
+        width = Math.round(props.width * 0.44);
     } else {
         width = Math.round(props.width * 0.77);
     }
@@ -625,7 +625,7 @@ const rxLabelStyle = computed(() => ({
 }));
 
 const rxKickerStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * (isDuo.value ? 0.029 : 0.034))}rpx`,
+    fontSize: `${Math.round(props.width * (isDuo.value ? 0.028 : 0.03))}rpx`,
 }));
 
 const rxTinyStyle = computed(() => ({
@@ -645,7 +645,7 @@ const rxNoteStyle = computed(() => ({
 }));
 
 const rxAvatarSize = computed(() =>
-    Math.round(props.width * (isDuo.value ? 0.11 : 0.185)),
+    Math.round(props.width * (isDuo.value ? 0.09 : 0.185)),
 );
 
 const rxAvatarStyle = computed(() => ({
@@ -728,7 +728,7 @@ function sparkStyle(spark: EggSpark) {
 
 const powerCells = computed(() => {
     const energy = props.card?.energy ?? 0;
-    return Math.max(1, Math.min(5, Math.ceil(energy / 20)));
+    return Math.max(1, Math.min(5, Math.round(energy / 10)));
 });
 
 const PET_POKE_ACTIONS: PetAction[] = [
@@ -1756,11 +1756,11 @@ const cardStyle = computed(() => ({
 
 .rx-star {
     position: absolute;
-    top: 1.2%;
-    right: 2.6%;
+    top: 0.6%;
+    right: 1.8%;
     z-index: 5;
-    width: 68rpx;
-    height: 68rpx;
+    width: 54rpx;
+    height: 54rpx;
     background: #3b2c22;
     clip-path: polygon(
         50% 0%,

@@ -304,3 +304,26 @@ test("心情卡三屏新皮肤：新 IP 插画、物种展示名与交互入口"
     assert.match(cardComponent, /心情变好，不对外/);
     assert.match(cardComponent, /点这里，盖「今日印章」或写一句私密备注/);
 });
+
+test("五审修复：图鉴墙等比缩放、正面提示顺序、能量格与 DUO 头部", () => {
+    const drawPage = read("src/pages/mood-card/index.vue");
+    const cardComponent = read("src/components/mood-card.vue");
+    const galleryPage = read("src/pages/mood-card/gallery.vue");
+
+    // 展柜图鉴墙：600×800 整卡按 0.35 等比缩进 210×280 槽位，不再传 210 宽
+    assert.match(galleryPage, /wall-card-scale/);
+    assert.match(galleryPage, /transform:\s*scale\(0\.35\)/);
+    assert.match(galleryPage, /:width="600"/);
+    assert.doesNotMatch(galleryPage, /:width="210"/);
+
+    // 正面：提示小字位于两颗白色胶囊之后
+    const frontPillIndex = drawPage.indexOf('class="pill pill--white"');
+    const hintIndex = drawPage.indexOf('class="hint"');
+    assert.ok(frontPillIndex > 0 && hintIndex > frontPillIndex);
+
+    // 能量亮格：energy 30 → 3 格
+    assert.match(cardComponent, /Math\.round\(energy \/ 10\)/);
+
+    // DUO 正面 kicker 收短为「双宠 · NEI HAO」
+    assert.match(cardComponent, /if \(props\.card\.kind === "duo"\) return "双宠";/);
+});
