@@ -13,6 +13,7 @@ import mascotPeek from "@/static/home-art/mascot_peek.png";
 import mascotStar from "@/static/home-art/mascot_star.png";
 import wordmark from "@/static/home-art/brand_wordmark.png";
 import startButton from "@/static/home-art/start_button.png";
+import heroMarks from "@/static/home-art/hero_marks.png";
 import robot from "@/static/home-art/pixel_robot.png";
 import iconSun from "@/static/home-art/icon_sun.png";
 import iconBed from "@/static/home-art/icon_bed.png";
@@ -36,6 +37,8 @@ export const MASCOT: Record<MascotPose, string> = {
 export const WORDMARK_SRC = wordmark;
 /** 「开始实验」黑胶囊按钮（含黄包边 + 右上黄射线） */
 export const START_BUTTON_SRC = startButton;
+/** 黄卡右上角两个黄色「!!」贴纸（scripts/generate-home-marks.mjs 生成） */
+export const HERO_MARKS_SRC = heroMarks;
 /** 像素机器人（黑色横幅主角） */
 export const ROBOT_SRC = robot;
 

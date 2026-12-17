@@ -9,6 +9,10 @@
  *   2. 连通域去边角碎片：贴住原图边缘、面积 < 2% 的孤立块视为被裁切掉的多余装饰，清零
  *      （保留主体 + 有意保留的黄色强调符 / 音符等完全在图内的独立块）
  *   3. 按 alpha>0 的内容包围盒裁剪（留 1px 保护边）
+ *      - 标记 mainOnly 的素材（mascot_main）在裁剪后再清掉与主体不相连的独立块：
+ *        素材包把「!!」画在了仓鼠左上角，设计稿里这对感叹号是独立摆在黄卡右上角、
+ *        仓鼠头顶上方的（由首页 .hero-marks 单独绘制），这里去掉避免出现两组「!!」；
+ *        先裁剪再清除，保证仓鼠主体位置/大小与之前完全一致
  *   4. 预乘 alpha 的盒式平均下采样到目标宽度（避免透明边缘渗白/渗黑）
  *   5. 写出 PNG
  *
@@ -25,7 +29,7 @@ const OUT_DIR = resolve(__dirname, "../src/static/home-art");
 
 /** 素材清单：源文件名 → 目标宽度（px，展示尺寸 2x~3x） */
 const ASSETS = [
-    { src: "mascot_main.png", targetW: 300 },
+    { src: "mascot_main.png", targetW: 300, mainOnly: true },
     { src: "mascot_back.png", targetW: 300 },
     { src: "mascot_peek.png", targetW: 300 },
     { src: "mascot_star.png", targetW: 300 },
@@ -104,6 +108,65 @@ function removeBorderFragments(png, thresholdFrac = 0.02) {
                 data[o + 2] = 0;
                 data[o + 3] = 0;
             }
+        }
+    }
+}
+
+/** 只保留面积最大的连通域（主体），其余独立块清零；不改变画布尺寸 */
+function keepLargestComponent(png) {
+    const { width: w, height: h, data } = png;
+    const total = w * h;
+    const mask = new Uint8Array(total);
+    for (let i = 0; i < total; i++) mask[i] = data[i * 4 + 3] > 0 ? 1 : 0;
+
+    const seen = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    const comp = new Int32Array(total);
+    let largest = null;
+
+    for (let start = 0; start < total; start++) {
+        if (!mask[start] || seen[start]) continue;
+        let head = 0;
+        let tail = 0;
+        let area = 0;
+        queue[tail++] = start;
+        seen[start] = 1;
+        while (head < tail) {
+            const idx = queue[head++];
+            comp[area++] = idx;
+            const x = idx % w;
+            const y = (idx / w) | 0;
+            if (x > 0 && mask[idx - 1] && !seen[idx - 1]) {
+                seen[idx - 1] = 1;
+                queue[tail++] = idx - 1;
+            }
+            if (x < w - 1 && mask[idx + 1] && !seen[idx + 1]) {
+                seen[idx + 1] = 1;
+                queue[tail++] = idx + 1;
+            }
+            if (y > 0 && mask[idx - w] && !seen[idx - w]) {
+                seen[idx - w] = 1;
+                queue[tail++] = idx - w;
+            }
+            if (y < h - 1 && mask[idx + w] && !seen[idx + w]) {
+                seen[idx + w] = 1;
+                queue[tail++] = idx + w;
+            }
+        }
+        if (!largest || area > largest.length) {
+            largest = comp.slice(0, area);
+        }
+    }
+    if (!largest) return;
+    const keep = new Uint8Array(total);
+    for (let k = 0; k < largest.length; k++) keep[largest[k]] = 1;
+    for (let i = 0; i < total; i++) {
+        if (!keep[i]) {
+            const o = i * 4;
+            data[o] = 0;
+            data[o + 1] = 0;
+            data[o + 2] = 0;
+            data[o + 3] = 0;
         }
     }
 }
@@ -203,13 +266,16 @@ function boxResize(src, dw, dh) {
     return out;
 }
 
-function processAsset({ src, targetW }) {
+function processAsset({ src, targetW, mainOnly = false }) {
     const srcPath = resolve(SOURCE_DIR, src);
     let png = PNG.sync.read(readFileSync(srcPath));
 
     clampAlphaNoise(png);
     removeBorderFragments(png);
     png = trim(png);
+    if (mainOnly) {
+        keepLargestComponent(png);
+    }
 
     const targetH = Math.max(1, Math.round((png.height / png.width) * targetW));
     if (png.width > targetW) {

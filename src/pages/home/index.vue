@@ -68,6 +68,9 @@
                     <HomeMascot :size="380" :poke-nonce="pokeNonce" :pose="mascotPose" />
                 </view>
 
+                <!-- 黄卡右上角两个黄色「!!」（仓鼠头顶上方） -->
+                <image class="hero-marks" :src="HERO_MARKS_SRC" mode="aspectFit" aria-hidden="true" />
+
                 <!-- 居中开始实验按钮（原图） -->
                 <view class="hero-start" @click="goDaily">
                     <image class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
@@ -254,7 +257,7 @@ import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
 import { getTodayAnswerCount, getLatestNeihaoValue } from "@/composables/use-home-stats";
 import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
-import { WORDMARK_SRC, START_BUTTON_SRC, ROBOT_SRC, HOME_ICON, type MascotPose } from "@/data/home-art";
+import { WORDMARK_SRC, START_BUTTON_SRC, HERO_MARKS_SRC, ROBOT_SRC, HOME_ICON, type MascotPose } from "@/data/home-art";
 import RewardModal from "@/components/reward-modal.vue";
 import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
@@ -854,6 +857,17 @@ page {
     opacity: 0.92;
 }
 
+/* 黄卡右上角两个黄色「!!」贴纸（悬在仓鼠头顶上方，随卡一起倾斜） */
+.hero-marks {
+    position: absolute;
+    left: 537rpx;
+    top: -98rpx;
+    z-index: 3;
+    width: 78rpx;
+    height: 84rpx;
+    pointer-events: none;
+}
+
 /* 开始实验（约卡宽 44%，居中） */
 .hero-start {
     position: absolute;
@@ -874,20 +888,20 @@ page {
 
 /* ===== 今日选项（整块 cream 容器 + 黄 pill + 换一批 + 5 格竖分隔线） ===== */
 .section {
-    padding: 22rpx 20rpx 0;
+    padding: 30rpx 20rpx 0;
 }
 .today-options {
     position: relative;
     border-radius: 34rpx;
     background: #fffdf8;
-    padding: 58rpx 10rpx 18rpx;
+    padding: 52rpx 10rpx 18rpx;
     box-shadow: 0 10rpx 24rpx rgba(150, 110, 50, 0.14);
     box-sizing: border-box;
 }
 .today-options-pill {
     position: absolute;
-    left: 26rpx;
-    top: -24rpx;
+    left: 21rpx;
+    top: -16rpx;
     display: inline-flex;
     padding: 10rpx 30rpx;
     border-radius: 999rpx;
