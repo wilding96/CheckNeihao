@@ -16,21 +16,13 @@
             class="mood-card__inner"
             :class="{ 'mood-card__inner--back': side === 'back' }"
         >
+            <!-- ================= 正面 ================= -->
             <view class="mood-card__face mood-card__face--front">
-                <image
-                    v-if="card"
-                    class="mood-card__art"
-                    :src="frontImage"
-                    mode="aspectFill"
-                />
+                <view v-if="card" class="mood-card__clip">
+                    <view class="mood-card__paper" />
+                    <view class="mood-card__hatch" />
 
-                <template v-if="card">
-                    <template v-if="!isSecret">
-                        <view class="mood-card__paper" />
-                        <view class="mood-card__hatch" />
-                    </template>
-
-                    <template v-else>
+                    <template v-if="isSecret">
                         <view class="mood-card__egg-glow" />
                         <view class="mood-card__holo" />
                         <view class="mood-card__holo mood-card__holo--alt" />
@@ -56,26 +48,6 @@
                                 :style="sparkStyle(spark)"
                             />
                         </view>
-                        <view class="mood-card__seal" :style="sealStyle">
-                            <view class="mood-card__seal-glow" />
-                            <view class="mood-card__seal-ring" />
-                            <text
-                                class="mood-card__seal-word"
-                                :style="sealWordStyle"
-                                >彩蛋</text
-                            >
-                            <text
-                                class="mood-card__seal-label"
-                                :style="sealLabelStyle"
-                                >{{ isDuo ? "DUO" : "SPECIAL" }}</text
-                            >
-                            <view
-                                class="mood-card__seal-spark mood-card__seal-spark--one"
-                            />
-                            <view
-                                class="mood-card__seal-spark mood-card__seal-spark--two"
-                            />
-                        </view>
                     </template>
 
                     <view class="mood-card__frame" />
@@ -84,51 +56,28 @@
                     <view class="mood-card__corner mood-card__corner--bl" />
                     <view class="mood-card__corner mood-card__corner--br" />
 
-                    <view
-                        class="mood-card__edition"
-                        :class="{
-                            'mood-card__edition--secret': isSecret,
-                        }"
-                        :style="editionStyle"
-                    >
-                        <view class="mood-card__edition-dot" />
-                        <text>{{ editionLabel }}</text>
-                        <view class="mood-card__edition-dot" />
+                    <view class="mood-card__edition-row">
+                        <view
+                            class="mood-card__edition"
+                            :class="{
+                                'mood-card__edition--secret': isSecret,
+                            }"
+                            :style="editionStyle"
+                        >
+                            <view class="mood-card__edition-dot" />
+                            <text>{{ editionLabel }}</text>
+                            <view class="mood-card__edition-dot" />
+                        </view>
                     </view>
 
-                    <view
-                        class="mood-card__species-badge"
-                        :class="{
-                            'mood-card__species-badge--secret': isSecret,
-                        }"
-                        :style="badgeStyle"
-                    >
-                        <text
-                            class="mood-card__species-cn"
-                            :style="badgeCnStyle"
-                            >{{ speciesBadgeCn }}</text
-                        >
-                        <text
-                            class="mood-card__species-en"
-                            :style="badgeEnStyle"
-                            >{{ speciesBadgeEn }}</text
-                        >
-                    </view>
-
-                    <view class="mood-card__glare" />
-
-                    <view
-                        class="mood-card__content"
-                        :class="`mood-card__content--${card.kind}`"
-                    >
+                    <view class="mood-card__content">
                         <view class="mood-card__kicker" :style="kickerStyle">
-                            <view class="mood-card__kicker-dot" />
+                            <text class="mood-card__kicker-icon">✦</text>
                             <text>{{ kickerLabel }} · NEI HAO</text>
                         </view>
                         <text class="mood-card__name" :style="nameStyle">{{
                             card.name
                         }}</text>
-                        <view class="mood-card__rule" :style="ruleStyle" />
                         <view class="mood-card__message" :style="messageStyle">
                             <text
                                 v-for="(line, index) in messageLines"
@@ -142,19 +91,56 @@
                             :class="{ 'mood-card__pet--duo': isDuo }"
                             @click.stop="pokePet"
                         >
-                            <PetMascot
-                                :visual="card.pet"
-                                :action="petAction"
-                                :size="petSize"
-                                variant="hero"
+                            <view
+                                v-for="entry in petEntries"
+                                :key="entry.key"
+                                class="mood-card__pet-unit"
+                                :class="{
+                                    'mood-card__pet-unit--duo': isDuo,
+                                }"
+                            >
+                                <view
+                                    v-if="entry.art"
+                                    :key="`${entry.key}-${pokeTick}`"
+                                    class="mood-card__pet-art"
+                                    :class="[
+                                        `mood-card__pet-art--${entry.species}`,
+                                        {
+                                            'mood-card__pet-art--poke':
+                                                pokeTick > 0,
+                                        },
+                                    ]"
+                                    :style="petArtStyle(entry)"
+                                >
+                                    <image
+                                        class="mood-card__pet-img"
+                                        :src="entry.art"
+                                        mode="aspectFit"
+                                    />
+                                </view>
+                                <PetMascot
+                                    v-else
+                                    :visual="entry.visual"
+                                    :action="petAction"
+                                    :size="petSize"
+                                    variant="hero"
+                                />
+                            </view>
+                            <text
+                                v-if="showPetDeco"
+                                class="mood-card__pet-heart-deco"
+                                >♥</text
+                            >
+                            <view
+                                v-if="showPetDeco"
+                                class="mood-card__pet-spark-deco"
                             />
-                            <PetMascot
-                                v-if="isDuo && card.pet2"
-                                :visual="card.pet2"
-                                :action="petAction"
-                                :size="petSize"
-                                variant="hero"
-                            />
+                            <text
+                                v-if="pokeTick > 0"
+                                :key="`heart-${pokeTick}`"
+                                class="mood-card__pet-heart"
+                                >♥</text
+                            >
                         </view>
                         <view class="mood-card__footer" :style="footerStyle">
                             <text class="mood-card__serial">{{
@@ -196,65 +182,135 @@
                             </view>
                         </view>
                     </view>
-                </template>
+
+                    <view v-if="isSecret" class="mood-card__seal" :style="sealStyle">
+                        <view class="mood-card__seal-glow" />
+                        <view class="mood-card__seal-ring" />
+                        <text
+                            class="mood-card__seal-word"
+                            :style="sealWordStyle"
+                            >彩蛋</text
+                        >
+                        <text
+                            class="mood-card__seal-label"
+                            :style="sealLabelStyle"
+                            >{{ isDuo ? "DUO" : "SPECIAL" }}</text
+                        >
+                        <view
+                            class="mood-card__seal-spark mood-card__seal-spark--one"
+                        />
+                        <view
+                            class="mood-card__seal-spark mood-card__seal-spark--two"
+                        />
+                    </view>
+
+                    <view class="mood-card__glare" />
+                </view>
+
+                <view
+                    v-if="card"
+                    class="mood-card__species-badge"
+                    :class="{
+                        'mood-card__species-badge--secret': isSecret,
+                    }"
+                    :style="badgeStyle"
+                >
+                    <text
+                        class="mood-card__species-cn"
+                        :style="badgeCnStyle"
+                        >{{ speciesBadgeCn }}</text
+                    >
+                    <text
+                        class="mood-card__species-en"
+                        :style="badgeEnStyle"
+                        >{{ speciesBadgeEn }}</text
+                    >
+                </view>
             </view>
 
+            <!-- ================= 背面 ================= -->
             <view class="mood-card__face mood-card__face--back">
                 <view class="rx-paper">
                     <view class="rx-hatch" />
-                    <view class="rx-header">
-                        <view class="rx-header-top">
-                            <text class="rx-clinic" :style="rxSmallStyle"
-                                >NEI HAO CLINIC · 情绪处方笺</text
-                            >
-                            <text class="rx-serial" :style="rxTinyStyle">{{
-                                card?.serial ?? ""
-                            }}</text>
-                        </view>
-                        <view class="rx-header-row">
-                            <text class="rx-title" :style="rxTitleStyle"
-                                >今日处方</text
-                            >
-                            <text class="rx-kicker" :style="rxTinyStyle"
-                                >仅限本人 · 不对外</text
-                            >
-                        </view>
+                    <view class="rx-frame" />
+                    <view class="rx-star">
+                        <view class="rx-star__inner" />
                     </view>
-                    <view class="rx-rule" />
+                    <view class="rx-corner rx-corner--tl" />
+                    <view class="rx-corner rx-corner--bl" />
+                    <view class="rx-corner rx-corner--br" />
 
-                    <view v-if="card" class="rx-body">
+                    <view v-if="card" class="rx-header">
                         <view
-                            class="rx-pet-list"
-                            :class="{ 'rx-pet-list--duo': isDuo }"
+                            class="rx-avatar-group"
+                            :class="{ 'rx-avatar-group--duo': isDuo }"
                         >
                             <view
                                 v-for="(entry, index) in prescriptions"
                                 :key="index"
-                                class="rx-pet-item"
+                                class="rx-pet-avatar"
+                                :class="{
+                                    'rx-pet-avatar--sticker': entry.sticker,
+                                    'rx-pet-avatar--framed': !entry.sticker,
+                                }"
+                                :style="rxAvatarStyle"
                             >
-                                <view
-                                    class="rx-pet-avatar"
-                                    :style="rxAvatarStyle"
+                                <image
+                                    v-if="entry.art"
+                                    class="rx-pet-avatar__img"
+                                    :src="entry.art"
+                                    mode="aspectFit"
+                                />
+                                <PetMascot
+                                    v-else
+                                    :visual="entry.visual"
+                                    variant="badge"
+                                    :size="rxMascotSize"
+                                    :animated="false"
+                                />
+                            </view>
+                        </view>
+                        <view class="rx-header-meta">
+                            <text
+                                class="rx-pet-label"
+                                :style="rxLabelStyle"
+                                >{{ headerLabel }}</text
+                            >
+                            <text class="rx-kicker" :style="rxKickerStyle"
+                                >心情变好，不对外</text
+                            >
+                        </view>
+                    </view>
+
+                    <view class="rx-title-row">
+                        <view class="rx-title-line" />
+                        <text class="rx-title" :style="rxTitleStyle"
+                            >今日处方</text
+                        >
+                        <view class="rx-title-line" />
+                    </view>
+
+                    <view v-if="card" class="rx-body">
+                        <view
+                            class="rx-advice-list"
+                            :class="{ 'rx-advice-list--duo': isDuo }"
+                        >
+                            <view
+                                v-for="(entry, index) in prescriptions"
+                                :key="index"
+                                class="rx-advice-item"
+                            >
+                                <text
+                                    v-if="isDuo"
+                                    class="rx-advice-tag"
+                                    :style="rxTagStyle"
+                                    >{{ entry.label }}</text
                                 >
-                                    <PetMascot
-                                        :visual="entry.visual"
-                                        variant="badge"
-                                        :size="rxAvatarSize"
-                                        :animated="false"
-                                    />
-                                </view>
-                                <view class="rx-pet-copy">
-                                    <text
-                                        class="rx-pet-label"
-                                        :style="rxLabelStyle"
-                                        >{{ entry.label }}医生 · 今日建议</text
-                                    >
-                                    <text
-                                        class="rx-pet-advice"
-                                        :style="rxAdviceStyle"
-                                        >{{ entry.advice }}</text
-                                    >
-                                </view>
+                                <text
+                                    class="rx-pet-advice"
+                                    :style="rxAdviceStyle"
+                                    >{{ entry.advice }}</text
+                                >
                             </view>
                         </view>
 
@@ -297,7 +353,7 @@
 
                     <view class="rx-footer">
                         <text class="rx-footer-copy" :style="rxTinyStyle"
-                            >点虚线框盖章 / 备注 · 长按翻面</text
+                            >点击领取徽章 / 盖章 · 长按保存</text
                         >
                         <text class="rx-footer-sign" :style="rxTinyStyle"
                             >NEI HAO · 处方不对外</text
@@ -313,12 +369,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import PetMascot from "@/components/pet-mascot.vue";
-import type { PetAction, PetVisual } from "@/data/desktop-pets";
+import type {
+    PetAction,
+    PetSpecies,
+    PetVisual,
+} from "@/data/desktop-pets";
 import {
+    MOOD_CARD_ART,
     MOOD_CARD_PRESCRIPTIONS,
-    MOOD_CARD_SPECIES_LABEL,
+    MOOD_CARD_SPECIES_ART,
+    MOOD_CARD_SPECIES_DISPLAY,
     MOOD_CARD_SPECIES_MARK,
-    MOOD_CARD_TEMPLATES,
+    MOOD_CARD_SPECIES_SEAL,
     formatMoodCardEdition,
     isSecretMoodCardKind,
     parseMoodCardSequence,
@@ -351,14 +413,18 @@ const isSecret = computed(() =>
 );
 const isDuo = computed(() => props.card?.kind === "duo");
 
-const frontImage = computed(() =>
-    props.card ? MOOD_CARD_TEMPLATES[props.card.kind].frontImage : "",
-);
-
 const kickerLabel = computed(() => {
-    if (!props.card) return "普通卡";
+    if (!props.card) return "";
     if (props.card.kind === "duo") return "双宠彩蛋卡";
-    return props.card.kind === "egg" ? "彩蛋卡" : "普通卡";
+    return MOOD_CARD_SPECIES_DISPLAY[props.card.pet.species];
+});
+
+const headerLabel = computed(() => {
+    if (!props.card) return "";
+    if (props.card.kind === "duo" && props.card.pet2) {
+        return "双宠 · 今日建议";
+    }
+    return `${MOOD_CARD_SPECIES_DISPLAY[props.card.pet.species]} · 今日建议`;
 });
 
 const editionLabel = computed(() => {
@@ -371,9 +437,9 @@ const editionLabel = computed(() => {
 
 const speciesBadgeCn = computed(() => {
     if (!props.card) return "";
-    const first = MOOD_CARD_SPECIES_LABEL[props.card.pet.species];
+    const first = MOOD_CARD_SPECIES_SEAL[props.card.pet.species];
     if (props.card.kind === "duo" && props.card.pet2) {
-        return `${first}${MOOD_CARD_SPECIES_LABEL[props.card.pet2.species]}`;
+        return `${first}${MOOD_CARD_SPECIES_SEAL[props.card.pet2.species]}`;
     }
     return first;
 });
@@ -384,51 +450,107 @@ const speciesBadgeEn = computed(() => {
     return MOOD_CARD_SPECIES_MARK[props.card.pet.species];
 });
 
-const petSize = computed(() => {
-    if (!props.card) return Math.round(props.width * 0.52);
-    if (props.card.kind === "duo") return Math.round(props.width * 0.32);
-    return Math.round(props.width * (props.card.kind === "egg" ? 0.44 : 0.52));
+interface PetEntry {
+    key: string;
+    species: PetSpecies;
+    visual: PetVisual;
+    art: string | null;
+    ratio: number;
+}
+
+const ART_RATIOS: Record<string, number> = {
+    [MOOD_CARD_ART.catLie]: 492 / 294,
+    [MOOD_CARD_ART.bearFront]: 216 / 212,
+};
+
+const petEntries = computed<PetEntry[]>(() => {
+    if (!props.card) return [];
+    const entries: PetEntry[] = [];
+    const push = (visual: PetVisual) => {
+        const art = MOOD_CARD_SPECIES_ART[visual.species];
+        entries.push({
+            key: `${visual.species}-${entries.length}`,
+            species: visual.species,
+            visual,
+            art: art ? art.lie : null,
+            ratio: art ? (ART_RATIOS[art.lie] ?? 1) : 1,
+        });
+    };
+    push(props.card.pet);
+    if (props.card.kind === "duo" && props.card.pet2) {
+        push(props.card.pet2);
+    }
+    return entries;
 });
 
+const showPetDeco = computed(
+    () => !!props.card && !petEntries.value.some((e) => e.species === "cat"),
+);
+
+const petSize = computed(() => {
+    if (!props.card) return 0;
+    if (props.card.kind === "duo") return Math.round(props.width * 0.36);
+    return Math.round(props.width * 0.56);
+});
+
+function petArtStyle(entry: PetEntry) {
+    let width: number;
+    if (isDuo.value) {
+        width = Math.round(
+            props.width * (entry.species === "bear" ? 0.34 : 0.4),
+        );
+    } else if (entry.species === "bear") {
+        width = Math.round(props.width * 0.5);
+    } else {
+        width = Math.round(props.width * 0.77);
+    }
+    const height = Math.round(width / (entry.ratio || 1));
+    return {
+        width: `${width}rpx`,
+        height: `${height}rpx`,
+    };
+}
+
 const kickerStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.036)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.004)}rpx`,
+    fontSize: `${Math.round(props.width * 0.05)}rpx`,
+    letterSpacing: `${Math.round(props.width * 0.002)}rpx`,
 }));
 
 const editionStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.027)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.005)}rpx`,
+    fontSize: `${Math.round(props.width * 0.044)}rpx`,
+    letterSpacing: `${Math.round(props.width * 0.004)}rpx`,
 }));
 
 const badgeStyle = computed(() => {
-    const size = Math.round(props.width * 0.108);
+    const size = Math.round(props.width * 0.2);
     return {
         width: `${size}rpx`,
         height: `${size}rpx`,
-        right: `${Math.round(props.width * 0.038)}rpx`,
-        bottom: `${Math.round(props.width * 0.036)}rpx`,
+        right: `${-Math.round(props.width * 0.018)}rpx`,
+        bottom: `${-Math.round(props.width * 0.03)}rpx`,
     };
 });
 
 const badgeCnStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.036)}rpx`,
+    fontSize: `${Math.round(props.width * 0.064)}rpx`,
 }));
 
 const badgeEnStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.0145)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.0015)}rpx`,
+    fontSize: `${Math.round(props.width * 0.027)}rpx`,
+    letterSpacing: `${Math.round(props.width * 0.003)}rpx`,
 }));
 
-const nameStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.108)}rpx`,
-}));
-
-const ruleStyle = computed(() => ({
-    width: `${Math.round(props.width * 0.1)}rpx`,
-}));
+const nameStyle = computed(() => {
+    const length = props.card?.name?.length ?? 4;
+    const factor = length <= 4 ? 0.15 : length === 5 ? 0.124 : 0.104;
+    return {
+        fontSize: `${Math.round(props.width * factor)}rpx`,
+        letterSpacing: `${Math.round(props.width * 0.005)}rpx`,
+    };
+});
 
 const messageStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.052)}rpx`,
+    fontSize: `${Math.round(props.width * 0.054)}rpx`,
 }));
 
 const messageLines = computed(() => {
@@ -444,9 +566,9 @@ const messageLines = computed(() => {
 });
 
 const footerStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.032)}rpx`,
+    fontSize: `${Math.round(props.width * 0.038)}rpx`,
     gap: `${Math.round(props.width * 0.027)}rpx`,
-    paddingRight: `${Math.round(props.width * 0.085)}rpx`,
+    paddingRight: `${Math.round(props.width * 0.17)}rpx`,
 }));
 
 const powerStyle = computed(() => ({
@@ -458,22 +580,22 @@ const powerCellsStyle = computed(() => ({
 }));
 
 const powerCellStyle = computed(() => ({
-    width: `${Math.round(props.width * 0.034)}rpx`,
-    height: `${Math.round(props.width * 0.02)}rpx`,
-    borderRadius: `${Math.round(props.width * 0.007)}rpx`,
+    width: `${Math.round(props.width * 0.038)}rpx`,
+    height: `${Math.round(props.width * 0.018)}rpx`,
+    borderRadius: `${Math.round(props.width * 0.009)}rpx`,
 }));
 
 const powerLabelStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.026)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.003)}rpx`,
+    fontSize: `${Math.round(props.width * 0.032)}rpx`,
+    letterSpacing: `${Math.round(props.width * 0.002)}rpx`,
 }));
 
 const powerValueStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.036)}rpx`,
+    fontSize: `${Math.round(props.width * 0.042)}rpx`,
 }));
 
 const sealWordStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.075)}rpx`,
+    fontSize: `${Math.round(props.width * 0.072)}rpx`,
     letterSpacing: `${Math.round(props.width * 0.006)}rpx`,
 }));
 
@@ -482,37 +604,48 @@ const sealLabelStyle = computed(() => ({
     letterSpacing: `${Math.round(props.width * 0.006)}rpx`,
 }));
 
+const sealStyle = computed(() => {
+    const size = Math.round(props.width * 0.18);
+    return {
+        width: `${size}rpx`,
+        height: `${size}rpx`,
+        top: `${Math.round(props.width * 0.072)}rpx`,
+        right: `${Math.round(props.width * 0.015)}rpx`,
+    };
+});
+
 // ── 处方笺背面排版 ──
 const rxTitleStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.078)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.006)}rpx`,
-}));
-
-const rxSmallStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.027)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.0025)}rpx`,
-}));
-
-const rxTinyStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.022)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.002)}rpx`,
+    fontSize: `${Math.round(props.width * 0.118)}rpx`,
+    letterSpacing: `${Math.round(props.width * 0.008)}rpx`,
 }));
 
 const rxLabelStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.028)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.002)}rpx`,
+    fontSize: `${Math.round(props.width * (isDuo.value ? 0.04 : 0.044))}rpx`,
+}));
+
+const rxKickerStyle = computed(() => ({
+    fontSize: `${Math.round(props.width * (isDuo.value ? 0.029 : 0.034))}rpx`,
+}));
+
+const rxTinyStyle = computed(() => ({
+    fontSize: `${Math.round(props.width * 0.032)}rpx`,
+}));
+
+const rxTagStyle = computed(() => ({
+    fontSize: `${Math.round(props.width * 0.038)}rpx`,
 }));
 
 const rxAdviceStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.040)}rpx`,
+    fontSize: `${Math.round(props.width * 0.053)}rpx`,
 }));
 
 const rxNoteStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.043)}rpx`,
+    fontSize: `${Math.round(props.width * 0.05)}rpx`,
 }));
 
 const rxAvatarSize = computed(() =>
-    Math.round(props.width * (isDuo.value ? 0.085 : 0.12)),
+    Math.round(props.width * (isDuo.value ? 0.11 : 0.185)),
 );
 
 const rxAvatarStyle = computed(() => ({
@@ -520,24 +653,34 @@ const rxAvatarStyle = computed(() => ({
     height: `${rxAvatarSize.value}rpx`,
 }));
 
+const rxMascotSize = computed(() => Math.round(rxAvatarSize.value * 0.82));
+
 const rxStampStyle = computed(() => {
-    const size = Math.round(props.width * 0.215);
+    const size = Math.round(props.width * 0.2);
     return {
         width: `${size}rpx`,
         height: `${size}rpx`,
-        fontSize: `${Math.round(props.width * 0.1)}rpx`,
+        fontSize: `${Math.round(props.width * 0.09)}rpx`,
     };
 });
 
 const prescriptions = computed(() => {
     if (!props.card) return [];
-    const entries: Array<{ visual: PetVisual; label: string; advice: string }> =
-        [];
+    const entries: Array<{
+        visual: PetVisual;
+        label: string;
+        advice: string;
+        art: string | null;
+        sticker: boolean;
+    }> = [];
     const push = (visual: PetVisual) => {
+        const art = MOOD_CARD_SPECIES_ART[visual.species];
         entries.push({
             visual,
-            label: MOOD_CARD_SPECIES_LABEL[visual.species],
+            label: MOOD_CARD_SPECIES_DISPLAY[visual.species],
             advice: MOOD_CARD_PRESCRIPTIONS[visual.species],
+            art: art ? art.avatar : null,
+            sticker: art ? art.sticker : false,
         });
     };
     push(props.card.pet);
@@ -597,6 +740,7 @@ const PET_POKE_ACTIONS: PetAction[] = [
     "sleep",
 ];
 const petAction = ref<PetAction>(initialPetAction());
+const pokeTick = ref(0);
 let pokeIndex = 0;
 
 function initialPetAction(): PetAction {
@@ -607,6 +751,7 @@ function pokePet() {
     const action = PET_POKE_ACTIONS[pokeIndex % PET_POKE_ACTIONS.length];
     pokeIndex += 1;
     petAction.value = action;
+    pokeTick.value += 1;
 }
 
 // ── 处方笺：今日印章 + 私密备注 ──
@@ -625,6 +770,7 @@ watch(
     () => props.card?.id,
     () => {
         pokeIndex = 0;
+        pokeTick.value = 0;
         petAction.value = initialPetAction();
     },
 );
@@ -692,16 +838,6 @@ function openBackActions() {
     });
 }
 
-const sealStyle = computed(() => {
-    const size = Math.round(props.width * 0.227);
-    return {
-        width: `${size}rpx`,
-        height: `${size}rpx`,
-        right: `${Math.round(props.width * 0.0655)}rpx`,
-        bottom: `${Math.round(props.width * 0.066)}rpx`,
-    };
-});
-
 const cardStyle = computed(() => ({
     width: `${props.width}rpx`,
     height: `${Math.round(props.width * (4 / 3))}rpx`,
@@ -713,16 +849,16 @@ const cardStyle = computed(() => ({
     position: relative;
     flex-shrink: 0;
     perspective: 1800rpx;
-    border-radius: 30rpx;
+    border-radius: 36rpx;
     box-shadow:
-        0 30rpx 70rpx rgba(88, 64, 54, 0.2),
-        0 10rpx 24rpx rgba(88, 64, 54, 0.1);
+        8rpx 10rpx 0 rgba(58, 44, 34, 0.14),
+        0 20rpx 44rpx rgba(110, 78, 48, 0.16);
 }
 
 .mood-card--egg {
     box-shadow:
-        0 30rpx 70rpx rgba(88, 64, 54, 0.2),
-        0 10rpx 24rpx rgba(88, 64, 54, 0.1),
+        8rpx 10rpx 0 rgba(58, 44, 34, 0.14),
+        0 20rpx 44rpx rgba(110, 78, 48, 0.16),
         0 0 42rpx rgba(168, 120, 255, 0.34),
         0 0 82rpx rgba(90, 210, 255, 0.18);
 }
@@ -735,7 +871,7 @@ const cardStyle = computed(() => ({
     bottom: -26rpx;
     left: -26rpx;
     z-index: 0;
-    border-radius: 44rpx;
+    border-radius: 52rpx;
     background: radial-gradient(
         ellipse at 50% 50%,
         rgba(178, 130, 255, 0.26) 0%,
@@ -765,36 +901,59 @@ const cardStyle = computed(() => ({
     right: 0;
     bottom: 0;
     left: 0;
-    overflow: hidden;
-    border-radius: 30rpx;
+    border-radius: 36rpx;
     backface-visibility: hidden;
-    background: #f5f4f0;
+    background: transparent;
 }
 
 .mood-card__face--front {
     transform: rotateY(0deg);
-}
-
-.mood-card--egg .mood-card__face--front {
-    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.3);
+    overflow: visible;
 }
 
 .mood-card__face--back {
     transform: rotateY(180deg);
-    background: #f5f1e6;
+    overflow: hidden;
+    background: #fcf4e4;
 }
 
-.mood-card__art {
+/* 正面裁剪容器：所有卡面视觉都在这里裁圆角，物种印章放在外层压卡角 */
+.mood-card__clip {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
     left: 0;
-    width: 100%;
-    height: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 3rpx solid #45362b;
+    border-radius: 36rpx;
+    background:
+        radial-gradient(
+            circle at 18% 10%,
+            rgba(255, 247, 228, 0.9) 0%,
+            rgba(255, 247, 228, 0) 42%
+        ),
+        linear-gradient(165deg, #fffdf7 0%, #fef8ee 48%, #fbf1e0 100%);
 }
 
-/* ── 普通卡：暖米白 + 版画斜线网点 ── */
+.mood-card--egg .mood-card__clip {
+    border-color: #5b4a3a;
+    background:
+        radial-gradient(
+            circle at 20% 12%,
+            rgba(255, 255, 255, 0.75) 0%,
+            rgba(255, 255, 255, 0) 46%
+        ),
+        linear-gradient(
+            158deg,
+            #fffaf4 0%,
+            #fdf0f7 30%,
+            #f0f4ff 60%,
+            #fff4e6 100%
+        );
+}
+
 .mood-card__paper {
     position: absolute;
     top: 0;
@@ -802,10 +961,15 @@ const cardStyle = computed(() => ({
     bottom: 0;
     left: 0;
     z-index: 1;
-    background: rgba(245, 244, 240, 0.58);
+    background: radial-gradient(
+        circle at 50% 36%,
+        rgba(255, 255, 255, 0.55) 0%,
+        rgba(255, 255, 255, 0) 62%
+    );
     pointer-events: none;
 }
 
+/* 奶油纸纹：斜向细排线 */
 .mood-card__hatch {
     position: absolute;
     top: 0;
@@ -813,26 +977,18 @@ const cardStyle = computed(() => ({
     bottom: 0;
     left: 0;
     z-index: 1;
-    background-image:
-        repeating-linear-gradient(
-            132deg,
-            rgba(70, 58, 46, 0.075) 0,
-            rgba(70, 58, 46, 0.075) 1.5rpx,
-            rgba(70, 58, 46, 0) 1.5rpx,
-            rgba(70, 58, 46, 0) 7rpx
-        ),
-        radial-gradient(
-            rgba(70, 58, 46, 0.09) 1rpx,
-            rgba(70, 58, 46, 0) 1.3rpx
-        );
-    background-size:
-        auto,
-        9rpx 9rpx;
-    opacity: 0.7;
+    background-image: repeating-linear-gradient(
+        45deg,
+        rgba(120, 96, 72, 0.055) 0,
+        rgba(120, 96, 72, 0.055) 1.5rpx,
+        rgba(120, 96, 72, 0) 1.5rpx,
+        rgba(120, 96, 72, 0) 9rpx
+    );
+    opacity: 0.85;
     pointer-events: none;
 }
 
-/* ── 彩蛋卡：金属描边 + 全息边缘 ── */
+/* ── 彩蛋卡：金属描边 + 全息边缘（适配新卡框） ── */
 .mood-card__egg-glow {
     position: absolute;
     top: 0;
@@ -842,7 +998,7 @@ const cardStyle = computed(() => ({
     z-index: 1;
     background: radial-gradient(
         circle at 50% 42%,
-        rgba(255, 228, 178, 0.2) 0%,
+        rgba(255, 228, 178, 0.24) 0%,
         rgba(255, 228, 178, 0) 58%
     );
     animation: eggGlow 4.8s ease-in-out infinite;
@@ -859,9 +1015,9 @@ const cardStyle = computed(() => ({
     background: linear-gradient(
         105deg,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.3) 32%,
-        rgba(161, 231, 255, 0.22) 48%,
-        rgba(255, 190, 241, 0.22) 62%,
+        rgba(255, 255, 255, 0.34) 32%,
+        rgba(161, 231, 255, 0.26) 48%,
+        rgba(255, 190, 241, 0.26) 62%,
         rgba(255, 255, 255, 0) 100%
     );
     transform: skewX(-14deg) translateX(-30%);
@@ -878,9 +1034,9 @@ const cardStyle = computed(() => ({
     background: linear-gradient(
         78deg,
         rgba(255, 255, 255, 0) 0%,
-        rgba(255, 155, 220, 0.22) 38%,
-        rgba(140, 255, 224, 0.2) 54%,
-        rgba(255, 235, 160, 0.18) 68%,
+        rgba(255, 155, 220, 0.24) 38%,
+        rgba(140, 255, 224, 0.22) 54%,
+        rgba(255, 235, 160, 0.2) 68%,
         rgba(255, 255, 255, 0) 100%
     );
     animation-duration: 7.2s;
@@ -924,60 +1080,60 @@ const cardStyle = computed(() => ({
     top: 0;
     right: 0;
     left: 0;
-    height: 2.1%;
-    border-radius: 30rpx 30rpx 0 0;
+    height: 1.6%;
+    border-radius: 36rpx 36rpx 0 0;
 }
 
 .mood-card__holo-edge--bottom {
     right: 0;
     bottom: 0;
     left: 0;
-    height: 2.1%;
-    border-radius: 0 0 30rpx 30rpx;
+    height: 1.6%;
+    border-radius: 0 0 36rpx 36rpx;
 }
 
 .mood-card__holo-edge--left {
     top: 0;
     bottom: 0;
     left: 0;
-    width: 2%;
-    border-radius: 30rpx 0 0 30rpx;
+    width: 1.5%;
+    border-radius: 36rpx 0 0 36rpx;
 }
 
 .mood-card__holo-edge--right {
     top: 0;
     right: 0;
     bottom: 0;
-    width: 2%;
-    border-radius: 0 30rpx 30rpx 0;
+    width: 1.5%;
+    border-radius: 0 36rpx 36rpx 0;
 }
 
 .mood-card__metal-frame {
     position: absolute;
-    top: 2.6%;
-    right: 2.6%;
-    bottom: 2.6%;
-    left: 2.6%;
+    top: 2.2%;
+    right: 4.6%;
+    bottom: 2.2%;
+    left: 4.6%;
     z-index: 4;
-    border: 2rpx solid rgba(214, 219, 229, 0.92);
-    border-radius: 15rpx;
+    border: 3rpx solid rgba(206, 202, 222, 0.95);
+    border-radius: 24rpx;
     box-shadow:
-        inset 0 0 0 1rpx rgba(255, 255, 255, 0.7),
-        inset 0 0 16rpx rgba(170, 190, 220, 0.22),
-        0 0 12rpx rgba(196, 210, 232, 0.35);
+        inset 0 0 0 1rpx rgba(255, 255, 255, 0.78),
+        inset 0 0 16rpx rgba(170, 190, 220, 0.24),
+        0 0 12rpx rgba(196, 210, 232, 0.4);
     pointer-events: none;
 }
 
-/* ── 瑞士网格双线框 + 四角裁切十字 ── */
+/* ── 内金线框 + 四角金线角花 ── */
 .mood-card__frame {
     position: absolute;
-    top: 3.2%;
-    right: 5.4%;
-    bottom: 3.2%;
-    left: 5.4%;
+    top: 2.2%;
+    right: 4.6%;
+    bottom: 2.2%;
+    left: 4.6%;
     z-index: 5;
-    border: 3rpx solid rgba(43, 36, 30, 0.6);
-    border-radius: 12rpx;
+    border: 2rpx solid rgba(178, 138, 88, 0.75);
+    border-radius: 24rpx;
     pointer-events: none;
 }
 
@@ -988,13 +1144,13 @@ const cardStyle = computed(() => ({
     right: 6rpx;
     bottom: 6rpx;
     left: 6rpx;
-    border: 1rpx solid rgba(43, 36, 30, 0.34);
-    border-radius: 8rpx;
+    border: 1rpx solid rgba(178, 138, 88, 0.36);
+    border-radius: 18rpx;
     pointer-events: none;
 }
 
 .mood-card--egg .mood-card__frame {
-    border-color: rgba(70, 62, 54, 0.55);
+    border-color: rgba(176, 150, 200, 0.72);
 }
 
 .mood-card--egg .mood-card__frame::after {
@@ -1004,8 +1160,8 @@ const cardStyle = computed(() => ({
 .mood-card__corner {
     position: absolute;
     z-index: 6;
-    width: 24rpx;
-    height: 24rpx;
+    width: 28rpx;
+    height: 28rpx;
     pointer-events: none;
 }
 
@@ -1013,129 +1169,154 @@ const cardStyle = computed(() => ({
 .mood-card__corner::after {
     content: "";
     position: absolute;
-    background: rgba(43, 36, 30, 0.66);
+    box-sizing: border-box;
+    border-color: rgba(178, 138, 88, 0.92);
+    border-style: solid;
+    border-width: 0;
 }
 
 .mood-card__corner::before {
-    top: 50%;
-    right: 0;
+    top: 0;
     left: 0;
-    height: 2rpx;
-    transform: translateY(-50%);
+    width: 22rpx;
+    height: 22rpx;
+    border-top-width: 2rpx;
+    border-left-width: 2rpx;
+    border-top-left-radius: 12rpx;
 }
 
 .mood-card__corner::after {
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 2rpx;
-    transform: translateX(-50%);
+    top: 8rpx;
+    left: 8rpx;
+    width: 8rpx;
+    height: 8rpx;
+    border-radius: 50%;
+    background: rgba(178, 138, 88, 0.7);
 }
 
-.mood-card--egg .mood-card__corner::before,
-.mood-card--egg .mood-card__corner::after {
-    background: rgba(82, 74, 66, 0.62);
+.mood-card--egg .mood-card__corner::before {
+    border-color: rgba(176, 150, 200, 0.85);
 }
 
 .mood-card__corner--tl {
-    top: 3.2%;
-    left: 5.4%;
-    transform: translate(-50%, -50%);
+    top: 3.4%;
+    left: 5.9%;
 }
 
 .mood-card__corner--tr {
-    top: 3.2%;
-    right: 5.4%;
-    transform: translate(50%, -50%);
+    top: 3.4%;
+    right: 5.9%;
+    transform: scaleX(-1);
 }
 
 .mood-card__corner--bl {
-    bottom: 3.2%;
-    left: 5.4%;
-    transform: translate(-50%, 50%);
+    bottom: 3.4%;
+    left: 5.9%;
+    transform: scaleY(-1);
 }
 
 .mood-card__corner--br {
-    right: 5.4%;
-    bottom: 3.2%;
-    transform: translate(50%, 50%);
+    right: 5.9%;
+    bottom: 3.4%;
+    transform: scale(-1, -1);
 }
 
-/* ── 顶部限量编号 ── */
-.mood-card__edition {
+/* ── 顶部限量编号 pill ── */
+.mood-card__edition-row {
     position: absolute;
-    top: 4.7%;
-    left: 50%;
+    top: 2.8%;
+    right: 0;
+    left: 0;
     z-index: 7;
     display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.mood-card__edition {
+    display: inline-flex;
     align-items: center;
-    gap: 8rpx;
-    padding: 5rpx 16rpx;
-    border: 1rpx solid rgba(43, 36, 30, 0.36);
+    gap: 10rpx;
+    padding: 9rpx 24rpx;
+    box-sizing: border-box;
+    border: 2rpx solid rgba(74, 56, 44, 0.62);
     border-radius: 999rpx;
-    background: rgba(250, 248, 242, 0.86);
+    background: rgba(255, 253, 246, 0.94);
     font-weight: 700;
-    line-height: 1.2;
-    color: #3d352e;
+    line-height: 1.1;
+    color: #3d2e22;
     white-space: nowrap;
-    transform: translateX(-50%);
+    box-shadow: 3rpx 3rpx 0 rgba(58, 44, 34, 0.16);
     pointer-events: none;
 }
 
 .mood-card__edition--secret {
-    border-color: rgba(217, 56, 41, 0.5);
-    background: rgba(255, 250, 243, 0.88);
-    color: #d93829;
+    border-color: rgba(242, 90, 78, 0.7);
+    background: rgba(255, 251, 246, 0.94);
+    color: #e24b3e;
 }
 
 .mood-card__edition-dot {
-    width: 6rpx;
-    height: 6rpx;
+    width: 7rpx;
+    height: 7rpx;
     border-radius: 50%;
     background: currentColor;
-    opacity: 0.7;
+    opacity: 0.8;
 }
 
-/* ── 右下角 species 圆形徽章 ── */
+/* ── 右下角物种圆形印章（压卡角、略旋转、虚线圆框） ── */
 .mood-card__species-badge {
     position: absolute;
-    z-index: 8;
+    z-index: 9;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2rpx solid rgba(43, 36, 30, 0.68);
+    border: 3rpx solid #3b2c22;
     border-radius: 50%;
-    background: rgba(250, 247, 239, 0.94);
-    box-shadow:
-        inset 0 0 0 4rpx rgba(245, 244, 240, 0.9),
-        inset 0 0 0 5rpx rgba(43, 36, 30, 0.24),
-        0 4rpx 10rpx rgba(64, 48, 36, 0.16);
-    color: #3d352e;
+    background: #fff9ee;
+    box-shadow: 5rpx 6rpx 0 rgba(59, 44, 34, 0.88);
+    color: #33251b;
     line-height: 1;
+    transform: rotate(-7deg);
     pointer-events: none;
 }
 
+.mood-card__species-badge::before {
+    content: "";
+    position: absolute;
+    top: 9%;
+    right: 9%;
+    bottom: 9%;
+    left: 9%;
+    border: 2rpx dashed rgba(59, 44, 34, 0.5);
+    border-radius: 50%;
+}
+
 .mood-card__species-badge--secret {
-    border-color: rgba(190, 200, 216, 0.95);
-    background: rgba(252, 250, 246, 0.95);
+    border-color: #e2513f;
+    background: #fffaf2;
+    color: #d9443a;
     box-shadow:
-        inset 0 0 0 4rpx rgba(255, 255, 255, 0.9),
-        inset 0 0 0 5rpx rgba(150, 164, 186, 0.55),
-        0 0 12rpx rgba(186, 206, 236, 0.55);
+        5rpx 6rpx 0 rgba(59, 44, 34, 0.85),
+        0 0 14rpx rgba(255, 150, 120, 0.45);
+}
+
+.mood-card__species-badge--secret::before {
+    border-color: rgba(226, 81, 63, 0.45);
 }
 
 .mood-card__species-cn {
-    font-weight: 800;
+    font-weight: 900;
     line-height: 1;
 }
 
 .mood-card__species-en {
-    margin-top: 3rpx;
-    font-weight: 700;
+    margin-top: 5rpx;
+    font-weight: 800;
     line-height: 1;
-    opacity: 0.72;
+    opacity: 0.86;
 }
 
 .mood-card__glare {
@@ -1147,16 +1328,16 @@ const cardStyle = computed(() => ({
     z-index: 6;
     background: radial-gradient(
         circle at var(--glare-x, 50%) var(--glare-y, 34%),
-        rgba(255, 255, 255, 0.34) 0%,
-        rgba(255, 255, 255, 0.14) 24%,
+        rgba(255, 255, 255, 0.3) 0%,
+        rgba(255, 255, 255, 0.1) 24%,
         rgba(255, 255, 255, 0) 48%
     );
-    opacity: 0.85;
+    opacity: 0.7;
     pointer-events: none;
 }
 
 .mood-card--egg .mood-card__glare {
-    opacity: 0.55;
+    opacity: 0.5;
 }
 
 .mood-card__sparkles {
@@ -1190,14 +1371,15 @@ const cardStyle = computed(() => ({
     animation: sparkFloat 4.6s ease-in-out infinite;
 }
 
+/* ── 彩蛋印章 ── */
 .mood-card__seal {
     position: absolute;
-    z-index: 4;
+    z-index: 8;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    color: #cc4b37;
+    color: #ff6659;
     pointer-events: none;
 }
 
@@ -1207,7 +1389,7 @@ const cardStyle = computed(() => ({
     right: 6%;
     bottom: 6%;
     left: 6%;
-    border: 1rpx dashed rgba(204, 75, 55, 0.42);
+    border: 1rpx dashed rgba(255, 102, 89, 0.5);
     border-radius: 50%;
     animation: sealSpin 14s linear infinite;
 }
@@ -1219,7 +1401,7 @@ const cardStyle = computed(() => ({
     right: 0;
     bottom: 0;
     left: 0;
-    border: 2rpx solid rgba(204, 75, 55, 0.45);
+    border: 2rpx solid rgba(255, 102, 89, 0.45);
     border-radius: 50%;
     animation: sealPulse 2.8s ease-out infinite;
     pointer-events: none;
@@ -1227,10 +1409,10 @@ const cardStyle = computed(() => ({
 
 .mood-card__seal-glow {
     position: absolute;
-    top: -14%;
-    right: -14%;
-    bottom: -14%;
-    left: -14%;
+    top: -8%;
+    right: -8%;
+    bottom: -8%;
+    left: -8%;
     border-radius: 50%;
     background: radial-gradient(
         circle,
@@ -1245,9 +1427,9 @@ const cardStyle = computed(() => ({
 .mood-card__seal-word {
     position: relative;
     z-index: 1;
-    font-weight: 800;
+    font-weight: 900;
     line-height: 1;
-    color: #cf4027;
+    color: #f7523f;
     text-shadow:
         0 0 6rpx rgba(255, 244, 200, 0.95),
         0 0 16rpx rgba(255, 184, 96, 0.85),
@@ -1259,9 +1441,9 @@ const cardStyle = computed(() => ({
     position: relative;
     z-index: 1;
     margin-top: 7rpx;
-    font-weight: 600;
-    color: #cc4b37;
-    opacity: 0.7;
+    font-weight: 700;
+    color: #e2513f;
+    opacity: 0.78;
 }
 
 .mood-card__seal-spark {
@@ -1301,94 +1483,56 @@ const cardStyle = computed(() => ({
     animation-delay: 2.6s;
 }
 
+/* ── 正面内容 ── */
 .mood-card__content {
     position: absolute;
-    top: 11.4%;
-    right: 10.5%;
-    bottom: 12.5%;
-    left: 10.5%;
+    top: 10.4%;
+    right: 7.6%;
+    bottom: 6.2%;
+    left: 7.6%;
     z-index: 7;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    color: #4a3f38;
+    color: #33251b;
 }
 
 .mood-card__kicker {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8rpx;
-    padding: 7rpx 20rpx;
-    border: 1rpx solid rgba(167, 154, 141, 0.28);
+    padding: 9rpx 24rpx;
+    box-sizing: border-box;
+    border: 2rpx solid rgba(176, 136, 86, 0.55);
     border-radius: 999rpx;
-    background: rgba(255, 253, 247, 0.72);
-    line-height: 1.2;
-    color: #9c8f82;
+    background: rgba(255, 253, 247, 0.86);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #5b4635;
+    white-space: nowrap;
 }
 
-.mood-card__kicker-dot {
-    flex-shrink: 0;
-    width: 8rpx;
-    height: 8rpx;
-    border-radius: 50%;
-    background: #d98a6a;
-    box-shadow: 0 0 8rpx rgba(217, 138, 106, 0.5);
-}
-
-.mood-card__content--egg .mood-card__kicker,
-.mood-card__content--duo .mood-card__kicker {
-    border-color: rgba(204, 75, 55, 0.32);
-    background: rgba(255, 248, 240, 0.78);
-    color: #b8462f;
-}
-
-.mood-card__content--egg .mood-card__kicker-dot,
-.mood-card__content--duo .mood-card__kicker-dot {
-    background: #cc4b37;
-    box-shadow: 0 0 8rpx rgba(204, 75, 55, 0.6);
+.mood-card__kicker-icon {
+    font-size: 0.92em;
+    line-height: 1;
+    color: #ff9a3d;
 }
 
 .mood-card__name {
-    margin-top: 16rpx;
-    font-weight: 700;
-    letter-spacing: 3rpx;
-    line-height: 1.1;
-}
-
-.mood-card__rule {
-    height: 4rpx;
-    margin-top: 12rpx;
-    border-radius: 999rpx;
-    background: linear-gradient(
-        90deg,
-        rgba(216, 155, 118, 0),
-        #d89b76 22%,
-        #e6b494 50%,
-        #d89b76 78%,
-        rgba(216, 155, 118, 0)
-    );
-    box-shadow: 0 2rpx 6rpx rgba(216, 155, 118, 0.28);
-}
-
-.mood-card__content--egg .mood-card__rule,
-.mood-card__content--duo .mood-card__rule {
-    background: linear-gradient(
-        90deg,
-        rgba(204, 75, 55, 0),
-        #cc4b37 22%,
-        #e26a4f 50%,
-        #cc4b37 78%,
-        rgba(204, 75, 55, 0)
-    );
-    box-shadow: 0 2rpx 6rpx rgba(204, 75, 55, 0.3);
+    margin-top: 20rpx;
+    font-weight: 900;
+    line-height: 1.12;
+    color: #2b1e15;
+    white-space: nowrap;
 }
 
 .mood-card__message {
-    margin-top: 14rpx;
-    max-width: 94%;
-    line-height: 1.55;
-    color: #74675d;
+    margin-top: 20rpx;
+    max-width: 96%;
+    line-height: 1.62;
+    font-weight: 600;
+    color: #4b3a2d;
 }
 
 .mood-card__message-line {
@@ -1396,21 +1540,96 @@ const cardStyle = computed(() => ({
 }
 
 .mood-card__pet {
+    position: relative;
     display: flex;
     flex: 1;
     align-items: center;
     justify-content: center;
-    filter: drop-shadow(0 12rpx 18rpx rgba(120, 90, 72, 0.18));
+    gap: 10rpx;
     cursor: pointer;
 }
 
-.mood-card--egg .mood-card__pet {
-    margin-right: 10%;
+.mood-card__pet-unit {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    flex-shrink: 0;
 }
 
-.mood-card--egg .mood-card__pet--duo {
-    margin-right: 0;
-    gap: 4rpx;
+.mood-card__pet-unit--duo {
+    margin: 0 4rpx;
+}
+
+.mood-card__pet-art {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    transform-origin: center bottom;
+}
+
+.mood-card__pet-art--bear {
+    filter: drop-shadow(0 8rpx 10rpx rgba(120, 90, 72, 0.16));
+}
+
+.mood-card__pet-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.mood-card__pet-art--poke {
+    animation: petPoke 0.72s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.mood-card__pet-heart-deco {
+    position: absolute;
+    top: 16%;
+    left: 12%;
+    z-index: 1;
+    font-size: 52rpx;
+    line-height: 1;
+    color: #ff8f84;
+    opacity: 0.9;
+    transform: rotate(-12deg);
+    pointer-events: none;
+}
+
+.mood-card__pet-spark-deco {
+    position: absolute;
+    top: 10%;
+    right: 12%;
+    z-index: 1;
+    width: 44rpx;
+    height: 44rpx;
+    background: linear-gradient(160deg, #ffe06a 0%, #ffc531 100%);
+    clip-path: polygon(
+        50% 0%,
+        61% 35%,
+        100% 50%,
+        61% 65%,
+        50% 100%,
+        39% 65%,
+        0% 50%,
+        39% 35%
+    );
+    pointer-events: none;
+}
+
+.mood-card__pet-heart {
+    position: absolute;
+    top: 16%;
+    left: 50%;
+    font-size: 44rpx;
+    line-height: 1;
+    color: #ff6659;
+    text-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.7);
+    transform: translate(-50%, 0);
+    animation: heartFloat 0.9s ease-out forwards;
+    pointer-events: none;
+}
+
+.mood-card--egg .mood-card__pet {
+    padding-right: 0;
 }
 
 .mood-card__footer {
@@ -1419,8 +1638,13 @@ const cardStyle = computed(() => ({
     justify-content: space-between;
     width: 100%;
     box-sizing: border-box;
+    font-weight: 600;
     letter-spacing: 1rpx;
-    color: #a19385;
+    color: #6e5a49;
+}
+
+.mood-card__serial {
+    white-space: nowrap;
 }
 
 .mood-card__power {
@@ -1436,25 +1660,24 @@ const cardStyle = computed(() => ({
 
 .mood-card__power-cell {
     flex-shrink: 0;
-    background: rgba(116, 103, 93, 0.14);
-    box-shadow: inset 0 0 0 1rpx rgba(116, 103, 93, 0.1);
+    background: #eadfce;
+    box-shadow: inset 0 0 0 1rpx rgba(110, 90, 73, 0.08);
 }
 
 .mood-card__power-cell--on {
-    background: linear-gradient(135deg, #ffc27e 0%, #ff8fae 100%);
-    box-shadow: 0 0 10rpx rgba(255, 143, 174, 0.45);
-    opacity: 0.85;
+    background: linear-gradient(135deg, #ffb347 0%, #ff6659 100%);
+    box-shadow: 0 0 8rpx rgba(255, 102, 89, 0.35);
     animation: powerPulse 3.6s ease-in-out infinite;
 }
 
 .mood-card__power-label {
-    color: #a19385;
+    color: #6e5a49;
 }
 
 .mood-card__power-value {
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: 0;
-    color: #837466;
+    color: #3a2c22;
 }
 
 .mood-card__gloss {
@@ -1466,13 +1689,13 @@ const cardStyle = computed(() => ({
     background: linear-gradient(
         118deg,
         rgba(255, 255, 255, 0) 28%,
-        rgba(255, 255, 255, 0.22) 46%,
+        rgba(255, 255, 255, 0.2) 46%,
         rgba(255, 255, 255, 0) 62%
     );
     pointer-events: none;
 }
 
-/* ── 背面：处方笺 ── */
+/* ── 背面：奶油纸纹处方笺 ── */
 .rx-paper {
     position: absolute;
     top: 0;
@@ -1482,11 +1705,18 @@ const cardStyle = computed(() => ({
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    padding: 7.4% 8.5% 6.4%;
-    color: #3b342c;
+    padding: 4.8% 6.4% 3.8%;
+    overflow: hidden;
+    border: 3rpx solid #45362b;
+    border-radius: 36rpx;
+    color: #3b2b1f;
     background:
-        radial-gradient(circle at 82% 12%, rgba(255, 236, 208, 0.6) 0%, rgba(255, 236, 208, 0) 44%),
-        linear-gradient(160deg, #fbf8ee 0%, #f4efe0 56%, #eee6d4 100%);
+        radial-gradient(
+            circle at 84% 8%,
+            rgba(255, 235, 190, 0.55) 0%,
+            rgba(255, 235, 190, 0) 44%
+        ),
+        linear-gradient(160deg, #fffcf4 0%, #fdf6e8 55%, #f9eeda 100%);
 }
 
 .rx-hatch {
@@ -1495,93 +1725,128 @@ const cardStyle = computed(() => ({
     right: 0;
     bottom: 0;
     left: 0;
-    background-image: repeating-linear-gradient(
-        0deg,
-        rgba(83, 70, 57, 0.055) 0,
-        rgba(83, 70, 57, 0.055) 1rpx,
-        rgba(83, 70, 57, 0) 1rpx,
-        rgba(83, 70, 57, 0) 46rpx
-    );
+    background-image:
+        repeating-linear-gradient(
+            0deg,
+            rgba(120, 96, 72, 0.045) 0,
+            rgba(120, 96, 72, 0.045) 1rpx,
+            rgba(120, 96, 72, 0) 1rpx,
+            rgba(120, 96, 72, 0) 46rpx
+        ),
+        repeating-linear-gradient(
+            45deg,
+            rgba(120, 96, 72, 0.035) 0,
+            rgba(120, 96, 72, 0.035) 1.5rpx,
+            rgba(120, 96, 72, 0) 1.5rpx,
+            rgba(120, 96, 72, 0) 10rpx
+        );
     pointer-events: none;
+}
+
+.rx-frame {
+    position: absolute;
+    top: 1.8%;
+    right: 3.6%;
+    bottom: 1.8%;
+    left: 3.6%;
+    border: 2rpx solid rgba(178, 138, 88, 0.5);
+    border-radius: 24rpx;
+    pointer-events: none;
+}
+
+.rx-star {
+    position: absolute;
+    top: 1.2%;
+    right: 2.6%;
+    z-index: 5;
+    width: 68rpx;
+    height: 68rpx;
+    background: #3b2c22;
+    clip-path: polygon(
+        50% 0%,
+        61% 35%,
+        98% 35%,
+        68% 57%,
+        79% 91%,
+        50% 70%,
+        21% 91%,
+        32% 57%,
+        2% 35%,
+        39% 35%
+    );
+    transform: rotate(8deg);
+    pointer-events: none;
+}
+
+.rx-star__inner {
+    position: absolute;
+    top: 9%;
+    right: 9%;
+    bottom: 9%;
+    left: 9%;
+    background: linear-gradient(160deg, #ffe06a 0%, #ffc531 100%);
+    clip-path: polygon(
+        50% 0%,
+        61% 35%,
+        98% 35%,
+        68% 57%,
+        79% 91%,
+        50% 70%,
+        21% 91%,
+        32% 57%,
+        2% 35%,
+        39% 35%
+    );
+}
+
+.rx-corner {
+    position: absolute;
+    z-index: 1;
+    width: 34rpx;
+    height: 34rpx;
+    border: 0 solid rgba(190, 150, 100, 0.62);
+    pointer-events: none;
+}
+
+.rx-corner--tl {
+    top: 3.4%;
+    left: 5.2%;
+    border-top-width: 2rpx;
+    border-left-width: 2rpx;
+    border-top-left-radius: 18rpx;
+}
+
+.rx-corner--bl {
+    bottom: 3.2%;
+    left: 5.2%;
+    border-bottom-width: 2rpx;
+    border-left-width: 2rpx;
+    border-bottom-left-radius: 18rpx;
+}
+
+.rx-corner--br {
+    right: 5.2%;
+    bottom: 3.2%;
+    border-right-width: 2rpx;
+    border-bottom-width: 2rpx;
+    border-bottom-right-radius: 18rpx;
 }
 
 .rx-header {
     position: relative;
-    z-index: 1;
-}
-
-.rx-header-top {
+    z-index: 2;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12rpx;
+    gap: 1.8%;
+    margin-top: 8rpx;
+    padding-right: 0;
 }
 
-.rx-clinic {
-    font-weight: 700;
-    letter-spacing: 2rpx;
-    color: #8a7a68;
-}
-
-.rx-serial {
-    color: #a09280;
-    white-space: nowrap;
-}
-
-.rx-header-row {
+.rx-avatar-group {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-top: 14rpx;
-}
-
-.rx-title {
-    font-weight: 800;
-    line-height: 1.1;
-    color: #2f2923;
-}
-
-.rx-kicker {
-    padding: 4rpx 12rpx;
-    border: 1rpx solid rgba(204, 75, 55, 0.42);
-    border-radius: 999rpx;
-    color: #c24a35;
-}
-
-.rx-rule {
-    position: relative;
-    z-index: 1;
-    height: 2rpx;
-    margin-top: 14rpx;
-    background: repeating-linear-gradient(
-        90deg,
-        rgba(59, 52, 44, 0.44) 0,
-        rgba(59, 52, 44, 0.44) 12rpx,
-        rgba(59, 52, 44, 0) 12rpx,
-        rgba(59, 52, 44, 0) 20rpx
-    );
-}
-
-.rx-body {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    padding-top: 18rpx;
-}
-
-.rx-pet-list {
-    display: flex;
-    flex-direction: column;
-    gap: 16rpx;
-}
-
-.rx-pet-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 16rpx;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8rpx;
 }
 
 .rx-pet-avatar {
@@ -1589,24 +1854,116 @@ const cardStyle = computed(() => ({
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 22rpx;
 }
 
-.rx-pet-copy {
+.rx-pet-avatar--sticker {
+    background: transparent;
+}
+
+.rx-pet-avatar--framed {
+    padding: 4rpx;
+    border: 2rpx solid #d3b089;
+    background: #fff9ee;
+}
+
+.rx-pet-avatar__img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.rx-header-meta {
     flex: 1;
-    display: flex;
-    flex-direction: column;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8rpx;
 }
 
 .rx-pet-label {
+    font-weight: 800;
+    color: #3a2a1e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rx-kicker {
+    flex-shrink: 0;
+    padding: 7rpx 12rpx;
+    box-sizing: border-box;
+    border: 2rpx solid #ff7a6c;
+    border-radius: 999rpx;
+    background: rgba(255, 255, 255, 0.6);
     font-weight: 700;
-    color: #a0523d;
+    line-height: 1.1;
+    color: #f25a4e;
+    white-space: nowrap;
+}
+
+.rx-title-row {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4%;
+    margin-top: 2.4%;
+}
+
+.rx-title-line {
+    flex: 1;
+    height: 2rpx;
+    background-image: repeating-linear-gradient(
+        90deg,
+        rgba(74, 55, 40, 0.42) 0,
+        rgba(74, 55, 40, 0.42) 12rpx,
+        rgba(74, 55, 40, 0) 12rpx,
+        rgba(74, 55, 40, 0) 22rpx
+    );
+}
+
+.rx-title {
+    font-weight: 900;
+    line-height: 1.1;
+    color: #2e2118;
+    white-space: nowrap;
+}
+
+.rx-body {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: 2.6%;
+}
+
+.rx-advice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2.4%;
+}
+
+.rx-advice-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.rx-advice-tag {
+    margin-bottom: 2rpx;
+    font-weight: 800;
+    color: #f25a4e;
 }
 
 .rx-pet-advice {
-    margin-top: 4rpx;
-    line-height: 1.5;
-    color: #4a4036;
+    line-height: 1.62;
+    font-weight: 500;
+    color: #3a2c22;
 }
 
 .rx-note-zone {
@@ -1615,24 +1972,24 @@ const cardStyle = computed(() => ({
     flex: 1;
     align-items: center;
     justify-content: center;
-    min-height: 170rpx;
-    margin-top: 18rpx;
-    padding: 18rpx 20rpx;
+    min-height: 0;
+    margin-top: 4%;
+    padding: 4% 5%;
     box-sizing: border-box;
-    border: 2rpx dashed rgba(96, 80, 64, 0.42);
-    border-radius: 16rpx;
-    background: rgba(255, 253, 247, 0.52);
+    border: 2rpx dashed rgba(96, 80, 64, 0.45);
+    border-radius: 24rpx;
+    background: rgba(255, 253, 247, 0.5);
     cursor: pointer;
 }
 
 .rx-note-zone--filled {
-    border-color: rgba(204, 75, 55, 0.38);
+    border-color: rgba(242, 90, 78, 0.45);
 }
 
 .rx-note-zone--stamped {
     background-image: radial-gradient(
-        rgba(204, 75, 55, 0.05) 1rpx,
-        rgba(204, 75, 55, 0) 1.3rpx
+        rgba(242, 90, 78, 0.05) 1rpx,
+        rgba(242, 90, 78, 0) 1.3rpx
     );
     background-size: 10rpx 10rpx;
 }
@@ -1642,9 +1999,9 @@ const cardStyle = computed(() => ({
 }
 
 .rx-note-placeholder {
-    max-width: 80%;
-    line-height: 1.5;
-    color: #9d8f7e;
+    max-width: 86%;
+    line-height: 1.7;
+    color: #9c8b7a;
     text-align: center;
 }
 
@@ -1665,13 +2022,13 @@ const cardStyle = computed(() => ({
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 3rpx solid rgba(204, 75, 55, 0.82);
+    border: 3rpx solid rgba(242, 90, 78, 0.82);
     border-radius: 50%;
-    color: #c9422c;
+    color: #e2513f;
     transform: translateY(-50%) rotate(-10deg);
     box-shadow:
-        inset 0 0 0 2rpx rgba(204, 75, 55, 0.26),
-        0 0 12rpx rgba(204, 75, 55, 0.16);
+        inset 0 0 0 2rpx rgba(242, 90, 78, 0.26),
+        0 0 12rpx rgba(242, 90, 78, 0.16);
     opacity: 0.88;
     pointer-events: none;
 }
@@ -1698,13 +2055,13 @@ const cardStyle = computed(() => ({
 
 .rx-footer {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12rpx;
-    padding-top: 12rpx;
-    color: #9b8d7b;
+    padding-top: 2.2%;
+    color: #8e7a66;
 }
 
 .rx-footer-copy,
@@ -1827,6 +2184,39 @@ const cardStyle = computed(() => ({
     50% {
         opacity: 1;
         transform: scale(1.14);
+    }
+}
+
+@keyframes petPoke {
+    0% {
+        transform: translateY(0) rotate(0deg) scale(1);
+    }
+    25% {
+        transform: translateY(-16rpx) rotate(-4deg) scale(1.04);
+    }
+    50% {
+        transform: translateY(2rpx) rotate(3deg) scale(0.98);
+    }
+    75% {
+        transform: translateY(-8rpx) rotate(-2deg) scale(1.01);
+    }
+    100% {
+        transform: translateY(0) rotate(0deg) scale(1);
+    }
+}
+
+@keyframes heartFloat {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, 10rpx) scale(0.6);
+    }
+    30% {
+        opacity: 1;
+        transform: translate(-50%, -16rpx) scale(1.1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -70rpx) scale(1);
     }
 }
 </style>

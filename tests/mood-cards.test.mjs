@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { extname, resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,7 +22,11 @@ registerHooks({
 
 const {
     DAILY_CARD_POOLS,
+    MOOD_CARD_ART,
     MOOD_CARD_PRESCRIPTIONS,
+    MOOD_CARD_SPECIES_ART,
+    MOOD_CARD_SPECIES_DISPLAY,
+    MOOD_CARD_SPECIES_SEAL,
     MOOD_CARD_TEMPLATES,
     TUTORIAL_CARD_PRESETS,
     formatMoodCardEdition,
@@ -257,6 +261,46 @@ test("宠物点击区不撑满整卡，展柜与抽卡页统一浅暖色", () =>
     const galleryPageRule = galleryPage.match(/\.gallery-page\s*\{([^}]*)\}/);
     assert.ok(galleryPageRule);
     assert.match(galleryPageRule[1], /#f9f8f6/);
-    assert.ok(drawPage.includes("#f9f8f6"));
+    assert.ok(drawPage.includes("#fff9f0"));
     assert.doesNotMatch(galleryPage, /\.preview\s*\{[^}]*rgba\(17,\s*12,\s*23/);
+});
+
+test("心情卡三屏新皮肤：新 IP 插画、物种展示名与交互入口", () => {
+    const drawPage = read("src/pages/mood-card/index.vue");
+    const cardComponent = read("src/components/mood-card.vue");
+
+    // 新 IP 透明插画文件存在
+    for (const [key, src] of Object.entries(MOOD_CARD_ART)) {
+        const file = resolvePath(root, "src", src.replace(/^\//, ""));
+        assert.ok(existsSync(file), `缺少插画 ${key}: ${file}`);
+    }
+    assert.equal(MOOD_CARD_SPECIES_DISPLAY.cat, "橘猫");
+    assert.equal(MOOD_CARD_SPECIES_DISPLAY.bear, "棕熊");
+    assert.equal(MOOD_CARD_SPECIES_DISPLAY.pig, "粉猪");
+    assert.equal(MOOD_CARD_SPECIES_SEAL.cat, "喵");
+    assert.equal(MOOD_CARD_SPECIES_ART.cat?.lie, MOOD_CARD_ART.catLie);
+    assert.equal(MOOD_CARD_SPECIES_ART.pig, null);
+
+    // 屏 1：卡堆 「今日处方」 + 奶油顶栏 + 新按钮文案
+    assert.match(drawPage, /variant="cream"/);
+    assert.match(drawPage, /内耗实验室/);
+    assert.match(drawPage, /今日处方/);
+    assert.match(drawPage, /抽第一张心情卡/);
+    assert.match(drawPage, /抽第二张心情卡/);
+    assert.match(drawPage, /点击抽卡，收获今日专属心情/);
+    assert.match(drawPage, /MOOD_CARD_ART\.catIdle/);
+    assert.doesNotMatch(drawPage, /教程 \{\{/);
+
+    // 屏 2：白色胶囊按钮；屏 3：黄色主按钮与去展柜入口
+    assert.match(drawPage, /再看卡片背面/);
+    assert.match(drawPage, /看看卡片背面/);
+    assert.match(drawPage, /保存分享图/);
+    assert.match(drawPage, /去展柜看看/);
+    assert.match(drawPage, /收下/);
+
+    // 正面：物种展示 + 圆形印章 + 处方笺文案
+    assert.match(cardComponent, /MOOD_CARD_SPECIES_DISPLAY/);
+    assert.match(cardComponent, /MOOD_CARD_ART/);
+    assert.match(cardComponent, /心情变好，不对外/);
+    assert.match(cardComponent, /点这里，盖「今日印章」或写一句私密备注/);
 });

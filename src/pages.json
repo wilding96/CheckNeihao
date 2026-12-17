@@ -87,7 +87,7 @@
       },
       {
         "pagePath": "pages/mood-card/index",
-        "text": "我的",
+        "text": "心情卡",
         "iconPath": "static/tabbar/my.png",
         "selectedIconPath": "static/tabbar/my-active.png"
       }
