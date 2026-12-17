@@ -1,7 +1,7 @@
 <template>
     <view class="ac-root">
         <!-- 题干区 -->
-        <view class="ac-question-zone">
+        <view v-if="!hideQuestion" class="ac-question-zone">
             <text class="ac-deco-quote">"</text>
             <text class="ac-question-text">{{ question.title }}<text v-if="clickAttempt === 1" class="ac-retap-badge">再点一次</text></text>
         </view>
@@ -95,6 +95,8 @@ const props = defineProps<{
     systemFeedback: string;
     feedbackEmotionClass: string;
     particles: Particle[];
+    /** 每日一题：题干由页面题卡单独渲染，AnswerCard 只出选项/反馈/陪答员 */
+    hideQuestion?: boolean;
 }>();
 
 defineEmits<{
@@ -126,73 +128,84 @@ const companionTip = computed(() => {
    答题交互区（quiz / daily 共用）
    ======================================== */
 
-/* 根容器：保持 static，让粒子层沿用页面原定位上下文 */
+/* 根容器：作为粒子层定位上下文（粒子从选项区中段升起） */
 .ac-root {
-    position: static;
+    position: relative;
 }
 
-/* 题干区 */
+/* 题干区：圆角题卡（quiz 多题页用；daily 传 hideQuestion 由页面题卡承载） */
 .ac-question-zone {
     position: relative;
-    margin-bottom: 48rpx;
-    padding: 0;
+    margin-bottom: 28rpx;
+    padding: 40rpx 32rpx 36rpx;
+    background: #fffcf5;
+    border: 4rpx solid #24201f;
+    border-radius: 32rpx;
+    box-shadow: 6rpx 8rpx 0 #ead7b7;
+    box-sizing: border-box;
 }
 .ac-deco-quote {
     position: absolute;
-    left: -12rpx;
-    top: -36rpx;
-    font-size: 160rpx;
-    color: #1a1a1a;
-    opacity: 0.03;
+    left: 8rpx;
+    top: -18rpx;
+    font-size: 140rpx;
+    color: #ffd34e;
+    opacity: 0.45;
     font-family: Georgia, "Times New Roman", serif;
     line-height: 1;
     pointer-events: none;
 }
 .ac-question-text {
-    font-size: 36rpx;
-    font-weight: 700;
-    line-height: 1.75;
-    color: #1a1a1a;
+    position: relative;
+    display: block;
+    font-size: 38rpx;
+    font-weight: 800;
+    line-height: 1.55;
+    color: #24201f;
+    letter-spacing: 0.5rpx;
 }
 
 /* 选项卡片 */
 .ac-options {
     display: flex;
     flex-direction: column;
-    gap: 16rpx;
+    gap: 18rpx;
 }
 
 .ac-option {
-    background-color: #ffffff;
-    border: 2rpx solid #1a1a1a;
-    padding: 36rpx 36rpx;
+    background-color: #fffdf7;
+    border: 3rpx solid rgba(36, 32, 31, 0.28);
+    border-radius: 30rpx;
+    padding: 26rpx 28rpx;
     display: flex;
     align-items: flex-start;
-    gap: 24rpx;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    gap: 20rpx;
+    box-shadow: 0 6rpx 0 rgba(36, 32, 31, 0.07);
     transition:
         transform 0.15s ease,
-        box-shadow 0.15s ease;
+        box-shadow 0.15s ease,
+        background-color 0.15s ease,
+        border-color 0.15s ease;
     will-change: transform, box-shadow;
     position: relative;
 }
 .ac-option:active {
-    transform: translate(4rpx, 4rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    transform: translate(2rpx, 3rpx);
+    box-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.07);
 }
 .ac-option.is-selected {
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
-    border-left: 8rpx solid #1a1a1a;
-    padding-left: 28rpx;
-    background-color: #f5f4f0;
+    background-color: #fff1c8;
+    border-color: #24201f;
+    box-shadow: 6rpx 6rpx 0 #ffd34e;
+    transform: translate(-2rpx, -2rpx);
 }
 .ac-option.is-selected .ac-opt-letter {
-    color: #1a1a1a;
+    color: #24201f;
     font-weight: 900;
 }
 
 .ac-option.shadow-red {
-    box-shadow: 6rpx 6rpx 0 #ff3b30;
+    box-shadow: 6rpx 6rpx 0 #ff6659;
 }
 
 /* 选项 A 再点脉冲（放在整蛊动效之前：同优先级下整蛊特效优先展示） */
@@ -202,11 +215,11 @@ const companionTip = computed(() => {
 @keyframes acOptPulse {
     0%,
     100% {
-        box-shadow: 4rpx 4rpx 0 #1a1a1a;
+        box-shadow: 0 5rpx 0 rgba(36, 32, 31, 0.08);
         transform: scale(1);
     }
     50% {
-        box-shadow: 6rpx 6rpx 0 #1a1a1a;
+        box-shadow: 5rpx 5rpx 0 #ffb8c8;
         transform: scale(1.015);
     }
 }
@@ -252,22 +265,22 @@ const companionTip = computed(() => {
     bottom: 0;
     width: 99%;
     height: 8rpx;
-    background: #ddd;
-    border: 2rpx solid #1a1a1a;
+    background: #ffe9a8;
+    border: 2rpx solid #24201f;
     animation: acLoadStuck 2.6s steps(60) infinite;
 }
 @keyframes acLoadStuck {
-    0% { width: 0%; background-color: #ddd; }
-    25% { width: 60%; background-color: #ddd; }
-    40% { width: 86%; background-color: #ffd4c4; }
-    50% { width: 99%; background-color: #ffb3a0; }
-    60% { width: 99.3%; background-color: #ff8a70; }
-    70% { width: 99.1%; background-color: #ffb3a0; }
-    80% { width: 99.5%; background-color: #ff5e3a; }
-    85% { width: 99.8%; background-color: #ff3b30; }
-    90% { width: 99.2%; background-color: #ff8a70; }
-    95% { width: 99.6%; background-color: #ff5e3a; }
-    100% { width: 99.4%; background-color: #ff3b30; }
+    0% { width: 0%; background-color: #ffe9a8; }
+    25% { width: 60%; background-color: #ffe9a8; }
+    40% { width: 86%; background-color: #ffd34e; }
+    50% { width: 99%; background-color: #ffb8c8; }
+    60% { width: 99.3%; background-color: #ff9b9b; }
+    70% { width: 99.1%; background-color: #ffb8c8; }
+    80% { width: 99.5%; background-color: #ff7d73; }
+    85% { width: 99.8%; background-color: #ff6659; }
+    90% { width: 99.2%; background-color: #ff9b9b; }
+    95% { width: 99.6%; background-color: #ff7d73; }
+    100% { width: 99.4%; background-color: #ff6659; }
 }
 
 .ac-option.trick-flick {
@@ -326,26 +339,29 @@ const companionTip = computed(() => {
 }
 
 .ac-opt-letter {
-    font-size: 28rpx;
-    font-weight: 900;
-    color: #ccc;
-    line-height: 1.3;
+    font-size: 30rpx;
+    font-weight: 800;
+    color: #a79c92;
+    line-height: 1.55;
     flex-shrink: 0;
     min-width: 40rpx;
 }
 .ac-opt-text {
-    font-size: 28rpx;
-    font-weight: 500;
-    line-height: 1.75;
-    color: #1a1a1a;
+    font-size: 30rpx;
+    font-weight: 600;
+    line-height: 1.55;
+    color: #24201f;
     flex: 1;
 }
 
-/* 情绪反馈条 */
+/* 情绪反馈条（新 tokens：墨黑底 + 黄/粉/珊瑚红呼吸渐变） */
 .ac-feedback {
     position: relative;
-    margin-top: 32rpx;
-    background-color: #1a1a1a;
+    margin-top: 24rpx;
+    background-color: #24201f;
+    border: 3rpx solid #24201f;
+    border-radius: 26rpx;
+    box-shadow: 4rpx 4rpx 0 rgba(36, 32, 31, 0.16);
     display: flex;
     min-height: 80rpx;
     animation: acFbSlideUp 0.4s ease;
@@ -354,22 +370,22 @@ const companionTip = computed(() => {
 
 /* 情绪色渐变背景 + 呼吸光效 */
 .ac-feedback.fb-fled {
-    background: linear-gradient(135deg, #1a1a1a 0%, #3a1015 30%, #501820 50%, #3a1015 70%, #1a1a1a 100%);
+    background: linear-gradient(135deg, #24201f 0%, #4a2a2e 30%, #6b3a40 50%, #4a2a2e 70%, #24201f 100%);
     background-size: 200% 100%;
     animation: acFbSlideUp 0.4s ease, acFbBreatheFled 8s ease-in-out infinite;
 }
 .ac-feedback.fb-high {
-    background: linear-gradient(135deg, #1a1a1a 0%, #3a1515 30%, #4a1a18 50%, #3a1515 70%, #1a1a1a 100%);
+    background: linear-gradient(135deg, #24201f 0%, #4a2420 30%, #6b2f28 50%, #4a2420 70%, #24201f 100%);
     background-size: 200% 100%;
     animation: acFbSlideUp 0.4s ease, acFbBreatheHigh 8s ease-in-out infinite;
 }
 .ac-feedback.fb-cool {
-    background: linear-gradient(135deg, #1a1a1a 0%, #34281a 30%, #4a3820 50%, #34281a 70%, #1a1a1a 100%);
+    background: linear-gradient(135deg, #24201f 0%, #4a3d20 30%, #6b572a 50%, #4a3d20 70%, #24201f 100%);
     background-size: 200% 100%;
     animation: acFbSlideUp 0.4s ease, acFbBreatheCool 8s ease-in-out infinite;
 }
 .ac-feedback.fb-clear {
-    background: linear-gradient(135deg, #1a1a1a 0%, #1e3530 30%, #255548 50%, #1e3530 70%, #1a1a1a 100%);
+    background: linear-gradient(135deg, #24201f 0%, #2c3d38 30%, #35594f 50%, #2c3d38 70%, #24201f 100%);
     background-size: 200% 100%;
     animation: acFbSlideUp 0.4s ease, acFbBreatheClear 8s ease-in-out infinite;
 }
@@ -457,8 +473,8 @@ const companionTip = computed(() => {
 .ac-fb-text {
     font-size: 24rpx;
     font-weight: 500;
-    color: #d4d4d4;
-    line-height: 1.8;
+    color: #fff1e4;
+    line-height: 1.7;
     letter-spacing: 0.5rpx;
 }
 
@@ -467,17 +483,17 @@ const companionTip = computed(() => {
     align-items: flex-end;
     justify-content: flex-end;
     gap: 10rpx;
-    margin-top: 22rpx;
+    margin-top: 14rpx;
 }
 
 .ac-companion-tip {
-    margin-bottom: 12rpx;
-    padding: 6rpx 12rpx;
-    border: 1rpx solid rgba(26, 26, 26, 0.16);
+    margin-bottom: 10rpx;
+    padding: 6rpx 14rpx;
+    border: 2rpx solid rgba(36, 32, 31, 0.14);
     border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.62);
-    color: #746e68;
-    font-size: 17rpx;
+    background: rgba(255, 253, 247, 0.85);
+    color: #7c7066;
+    font-size: 18rpx;
     letter-spacing: 1rpx;
 }
 
@@ -488,10 +504,11 @@ const companionTip = computed(() => {
     padding: 4rpx 18rpx;
     font-size: 22rpx;
     font-weight: 900;
-    color: #f9f8f6;
-    background: #cc4b37;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    color: #fff6ea;
+    background: #ff6659;
+    border: 3rpx solid #24201f;
+    border-radius: 999rpx;
+    box-shadow: 3rpx 3rpx 0 #24201f;
     letter-spacing: 2rpx;
     line-height: 1.5;
     vertical-align: middle;

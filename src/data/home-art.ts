@@ -22,6 +22,8 @@ import iconChart from "@/static/home-art/icon_chart.png";
 import iconTrophy from "@/static/home-art/icon_trophy.png";
 import iconCalendar from "@/static/home-art/icon_calendar.png";
 import iconFlame from "@/static/home-art/icon_flame.png";
+import mascotCheer from "@/static/home-art/mascot_cheer.png";
+import iconRainbow from "@/static/home-art/icon_rainbow.png";
 
 /** 吉祥物姿态（对应素材包 4 张原图） */
 export type MascotPose = "main" | "back" | "peek" | "star";
@@ -41,6 +43,11 @@ export const START_BUTTON_SRC = startButton;
 export const HERO_MARKS_SRC = heroMarks;
 /** 像素机器人（黑色横幅主角） */
 export const ROBOT_SRC = robot;
+
+/** 每日一题挑战完成屏：大笑举双臂粉仓鼠（scripts/process-daily-assets.mjs 从设计稿裁切透明化） */
+export const HAPPY_MASCOT_SRC = mascotCheer;
+/** 每日一题今日诊断屏：内耗正常档彩虹图标（同上裁切透明化） */
+export const ICON_RAINBOW_SRC = iconRainbow;
 
 /** 功能 / 数据卡小图标 */
 export type HomeIconKind =

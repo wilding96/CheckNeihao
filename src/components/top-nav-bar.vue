@@ -1,5 +1,5 @@
 <template>
-    <view class="tnb" :style="rootStyle">
+    <view class="tnb" :class="{ 'tnb--cream': variant === 'cream' }" :style="rootStyle">
         <view class="tnb-inner" :class="{ 'tnb-inner--stacked': stacked }" :style="innerStyle">
             <!-- 堆叠报头：VOL + 日期一行、大标题独占一行（首页用） -->
             <template v-if="stacked">
@@ -27,7 +27,7 @@
                         :hover-stay-time="60"
                         @click="onBack"
                     >
-                        <text class="tnb-back-arrow">←</text>
+                        <text class="tnb-back-arrow">{{ variant === "cream" ? "‹" : "←" }}</text>
                         <text class="tnb-back-text">{{ backText }}</text>
                     </view>
                     <slot v-else name="left">
@@ -63,6 +63,8 @@ const props = withDefaults(
         showBack?: boolean;
         large?: boolean;
         stacked?: boolean;
+        /** 视觉皮肤：default 沿用既有黑线报头；cream 为每日一题三屏 / quiz 奶油白顶栏 */
+        variant?: "default" | "cream";
     }>(),
     {
         title: "",
@@ -73,6 +75,7 @@ const props = withDefaults(
         showBack: true,
         large: false,
         stacked: false,
+        variant: "default",
     },
 );
 
@@ -112,11 +115,13 @@ function measureTopBar() {
             }
         }
 
-        statusBarHeight.value = sb;
+        // cream 皮肤在 H5（无状态栏，sb=0）补一点顶部留白，贴近设计稿顶栏比例
+        statusBarHeight.value =
+            sb > 0 ? sb : props.variant === "cream" ? 18 : 0;
         navHeight.value = Math.max(40, Math.round(height));
         capsuleInset.value = Math.round(inset);
     } catch {
-        statusBarHeight.value = 0;
+        statusBarHeight.value = props.variant === "cream" ? 18 : 0;
         navHeight.value = 44;
         capsuleInset.value = 0;
     }
@@ -320,5 +325,43 @@ function onBack() {
     line-height: 1.3;
     white-space: nowrap;
     box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
+}
+
+/* ===== 奶油白皮肤（每日一题三屏 / quiz 换皮） ===== */
+.tnb--cream {
+    background: #fff9f0;
+}
+.tnb--cream .tnb-inner {
+    border-bottom: 2rpx solid rgba(36, 32, 31, 0.08);
+}
+.tnb--cream .tnb-back {
+    color: #24201f;
+    font-size: 28rpx;
+    font-weight: 700;
+    gap: 4rpx;
+}
+.tnb--cream .tnb-back-arrow {
+    font-size: 46rpx;
+    font-weight: 500;
+    line-height: 0.9;
+    margin-top: -4rpx;
+}
+.tnb--cream .tnb-title {
+    font-size: 40rpx;
+    font-weight: 900;
+    letter-spacing: 1rpx;
+    color: #24201f;
+}
+.tnb--cream .tnb-subtitle {
+    font-size: 24rpx;
+    font-weight: 600;
+    letter-spacing: 1rpx;
+    color: #6f645c;
+}
+.tnb--cream .tnb-tag {
+    border-color: #24201f;
+    background: #ffd34e;
+    color: #24201f;
+    box-shadow: 2rpx 2rpx 0 #24201f;
 }
 </style>

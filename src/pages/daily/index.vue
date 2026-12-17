@@ -1,90 +1,107 @@
 <template>
-    <view class="gq-container" :style="containerStyle">
+    <view class="daily-page" :class="'daily-page--' + screen">
         <TopNavBar
+            variant="cream"
             :title="dateLabel"
             subtitle="每日一题"
-            :tag="streak > 1 ? `连续 ${streak} 天` : ''"
             @back="backToHome"
         />
 
-        <view class="daily-area">
-
-            <!-- 题目区（共享答题交互组件） -->
-            <view class="dz-block" v-if="currentQuestion && !isDone">
-                <!-- 场景标签 -->
-                <view class="dz-scene-chip">
-                    <text class="dz-scene-text">{{ currentQuestion.sceneShort }} · 今日一题</text>
+        <view class="daily-main">
+            <!-- 背景装饰：顶部浅黄光晕 + 底部云朵（纯 CSS） -->
+            <view class="daily-deco" aria-hidden="true">
+                <view class="deco-top-glow"></view>
+                <view class="deco-bottom-glow"></view>
+                <view class="deco-cloud deco-cloud--left">
+                    <view class="cloud-puff puff-1"></view>
+                    <view class="cloud-puff puff-2"></view>
+                    <view class="cloud-puff puff-3"></view>
+                    <view class="cloud-base"></view>
                 </view>
-
-                <AnswerCard
-                    :question="currentQuestion"
-                    :selected-option-index="selectedOptionIndex"
-                    :click-attempt="clickAttempt"
-                    :current-trick="currentTrick"
-                    :system-feedback="systemFeedback"
-                    :feedback-emotion-class="feedbackEmotionClass"
-                    :particles="particles"
-                    @option-click="onOptionClick"
-                />
+                <view class="deco-cloud deco-cloud--right">
+                    <view class="cloud-puff puff-1"></view>
+                    <view class="cloud-puff puff-2"></view>
+                    <view class="cloud-puff puff-3"></view>
+                    <view class="cloud-base"></view>
+                </view>
             </view>
 
-            <!-- ★ 答题完成 → 共享结果组件 -->
-            <view v-if="isDone" class="daily-result-area animate-fade">
-                <!-- 每日诊断卡：洞察 + 毒舌 -->
-                <view class="dz-diag-card">
-                    <view class="dz-diag-top">
-                        <text class="dz-diag-label">今日诊断</text>
-                        <text class="dz-diag-scene">{{ currentQuestion?.sceneShort }}</text>
-                    </view>
-                    <text class="dz-diag-insight">「{{ diagnosisInsight }}」</text>
-                    <text v-if="diagnosisRoast" class="dz-diag-roast">{{ diagnosisRoast }}</text>
+            <!-- ========== 屏 1：答题屏 ========== -->
+            <view v-if="screen === 'answer'" class="ans-screen animate-fade">
+                <view class="ans-head">
+                    <image class="ans-wordmark" :src="WORDMARK_SRC" mode="widthFix" />
                 </view>
 
-                <ResultSection
-                    header-label="今日检测"
-                    :header-right="'// 每日一题 · ' + dateLabel"
-                    :score="todayScore"
-                    :score-mood-class="scoreMoodClass"
-                    :score-label="scoreLabel"
-                    :is-scored="todayScore > 0"
-                    :verdict-title="dailyVerdict"
-                    :personal-diagnosis="optionalDiagnosis"
-                    :persona-name="dailyPersona.name"
-                    :persona-prescription="dailyPersona.prescription"
-                    :is-daily="true"
-                    :hide-verdict="true"
-                >
-                    <template #footer>
-                        <view v-if="streak > 0" class="rs-streak-bar">
-                            <text class="rs-streak-text">精神内耗已连续打卡 {{ streak }} 天</text>
-                        </view>
-                        <view class="rs-footer">
-                            <!-- #ifdef MP-WEIXIN -->
-                            <view class="rs-btn rs-btn-subscribe" @click="onSubscribeReminder">
-                                <text class="rs-subscribe-bell">🔔</text>
-                                <text>{{ subscribeLabel }}</text>
+                <template v-if="currentQuestion">
+                    <view class="ans-card-wrap">
+                        <!-- 探头粉仓鼠趴在题卡右上（mascot_peek 自带右上 !! 贴纸） -->
+                        <image class="ans-peek" :src="MASCOT.peek" mode="aspectFit" />
+                        <view class="ans-qcard">
+                            <view class="ans-qpill">
+                                <text class="ans-qpill-text">第 1 / 1 题</text>
                             </view>
-                            <!-- #endif -->
-                            <view class="rs-btn rs-btn-back" @click="backToHome">← 返回首页</view>
-                            <view class="rs-btn rs-btn-retry" @click="onShare">分享给朋友</view>
+                            <text class="ans-qtext">{{ currentQuestion.title }}</text>
                         </view>
-                        <view class="dz-tomorrow">
-                            <text>明天再来，解锁新的灵魂拷问</text>
-                        </view>
-                    </template>
-                </ResultSection>
-            </view>
-        </view>
+                    </view>
 
-        <!-- ===== 奖励弹窗（共享组件） ===== -->
-        <RewardModal
-            v-if="showRewardModal"
-            :streak="currentStreak"
-            :date-label="dateLabel"
-            :unlock-items="newUnlockItems"
-            :milestones="rewardMilestones"
-            @close="dismissReward"
-        />
+                    <!-- 选项 + 整蛊 + 粒子 + 反馈条 + 今日陪答员（共享组件） -->
+                    <view class="ans-options">
+                        <AnswerCard
+                            hide-question
+                            :question="currentQuestion"
+                            :selected-option-index="selectedOptionIndex"
+                            :click-attempt="clickAttempt"
+                            :current-trick="currentTrick"
+                            :system-feedback="systemFeedback"
+                            :feedback-emotion-class="feedbackEmotionClass"
+                            :particles="particles"
+                            @option-click="onOptionClick"
+                        />
+                    </view>
+                </template>
+
+                <!-- 底部按钮行：跳过此题（左小）/ 下一题（右大黄色 pill） -->
+                <view class="ans-actions">
+                    <view class="ans-skip" hover-class="ans-skip--pressed" @click="onSkip">
+                        <text class="ans-skip-text">跳过此题</text>
+                        <text class="ans-skip-arrow">▸</text>
+                    </view>
+                    <view
+                        class="ans-next"
+                        :class="{ 'is-disabled': selectedOptionIndex === null }"
+                        :hover-class="selectedOptionIndex === null ? 'none' : 'ans-next--pressed'"
+                        @click="onNext"
+                    >
+                        <text class="ans-next-text">下一题</text>
+                        <text class="ans-next-arrow">›</text>
+                    </view>
+                </view>
+            </view>
+
+            <!-- ========== 屏 2：今日诊断屏 ========== -->
+            <DailyDiagnosisScreen
+                v-else-if="screen === 'diagnosis'"
+                :insight="diagnosisInsight"
+                :roast="diagnosisRoast"
+                :band="todayBand"
+                :streak="streak"
+                :date-label="dateLabel"
+                :counts="levelCounts"
+                :subscribe-label="subscribeLabel"
+                @know="onKnow"
+                @release="onRelease"
+                @share="onShare"
+                @subscribe="onSubscribeReminder"
+            />
+
+            <!-- ========== 屏 3：挑战完成屏 ========== -->
+            <DailyCompleteScreen
+                v-else
+                :unlocks="newUnlockItems"
+                @retry="onRetry"
+                @home="backToHome"
+            />
+        </view>
     </view>
 </template>
 
@@ -97,8 +114,12 @@ import {
     submitDailyRecord,
     hasAnsweredToday,
     getRecordForDate,
+    getScoreBand,
+    getLevelCounts,
     type GeneratedOption,
     type GeneratedQuestion,
+    type NeihaoBand,
+    type NeihaoLevelCounts,
 } from "@/composables/use-question-generator";
 import { getPersonaByBand } from "@/data/questions";
 import { useAnalytics } from "@/composables/use-analytics";
@@ -112,14 +133,19 @@ import {
     type SubscribeResult,
 } from "@/utils/subscribe-message";
 import { registerDailyReminder } from "@/utils/reminder-cloud";
-import { SCENE_COLORS, DEFAULT_SCENE_COLOR } from "@/data/scene-colors";
+import {
+    WORDMARK_SRC,
+    MASCOT,
+} from "@/data/home-art";
 import TopNavBar from "@/components/top-nav-bar.vue";
-import ResultSection from "@/components/result-section.vue";
 import AnswerCard from "@/components/answer-card.vue";
-import RewardModal from "@/components/reward-modal.vue";
+import DailyDiagnosisScreen from "@/components/daily-diagnosis-screen.vue";
+import DailyCompleteScreen from "@/components/daily-complete-screen.vue";
 
 const { trackPageView, trackDailyAnswer, trackShare } = useAnalytics();
-const { checkUnlocks, allMilestones, has: hasUnlock } = useUnlocks();
+const { checkUnlocks } = useUnlocks();
+
+type DailyScreen = "answer" | "diagnosis" | "complete";
 
 // 每日一题的 D 逃逸口文案（4 条轮换）
 const DAILY_D_FEEDBACK = [
@@ -135,7 +161,6 @@ const {
     systemFeedback,
     clickAttempt,
     currentTrick,
-    isLocked,
     particles,
     feedbackEmotionClass,
     tryTrick,
@@ -146,16 +171,15 @@ const {
 
 // ===== 状态 =====
 const currentQuestion = ref<GeneratedQuestion | null>(null);
-const isDone = ref(false);
+const screen = ref<DailyScreen>("answer");
 const todayScore = ref(0);
 const streak = ref(0);
-const currentStreak = ref(0);
-const showRewardModal = ref(false);
+const submitting = ref(false);
+/** 当天首次完成 → 诊断屏「知道了」后进入挑战完成屏 */
+const showCompleteAfterDiagnosis = ref(false);
 const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
+const levelCounts = ref<NeihaoLevelCounts>({ high: 0, mid: 0, low: 0 });
 const subscribeStatus = ref<SubscribeResult | "">("");
-
-// 页面背景：随当天题目的场景变色（斜纹水印见样式）
-const containerStyle = ref("background-color:#f9f8f6;");
 
 const dateLabel = computed(() => {
     const d = new Date();
@@ -174,29 +198,8 @@ const dailyPersona = computed(() => {
     return getPersonaByBand(currentQuestion.value?.sceneId ?? "life", band);
 });
 
-const dailyVerdict = computed(() => dailyPersona.value.title);
-
-const scoreMoodClass = computed(() => {
-    const s = todayScore.value;
-    if (s <= 8) return "score-faded";
-    if (s <= 14) return "score-neon";
-    return "score-fever";
-});
-
-const scoreLabel = computed(() => {
-    const s = todayScore.value;
-    if (s <= 8) return "内耗 · 低";
-    if (s <= 14) return "内耗 · 中";
-    return "内耗 · 高";
-});
-
-// 选中 A 时展示题目自带的 aDiagnosis
-const optionalDiagnosis = computed(() => {
-    if (selectedOptionIndex.value === 0 && currentQuestion.value) {
-        return currentQuestion.value.aDiagnosis;
-    }
-    return "";
-});
+/** 今日内耗等级：≥25 极度 / 12–24 轻度 / ≤11 正常 */
+const todayBand = computed<NeihaoBand>(() => getScoreBand(todayScore.value));
 
 // ═══ 每日诊断：毒舌 + 洞察（每日一题的核心交付） ═══
 const diagnosisInsight = computed(() => {
@@ -209,54 +212,41 @@ const diagnosisInsight = computed(() => {
 const diagnosisRoast = computed(() => {
     const idx = selectedOptionIndex.value;
     if (idx === null || idx === undefined) return "";
+    if (idx === 3) return DAILY_D_FEEDBACK[0] ?? "";
     const opt = currentQuestion.value?.options?.[idx];
     return opt?.feedback ?? "";
 });
 
-const rewardMilestones = computed(() =>
-    allMilestones.map((u) => ({
-        key: u.key,
-        name: u.name,
-        icon: u.icon,
-        unlockedAt: u.unlockedAt,
-        unlocked: hasUnlock(u.key),
-    })),
-);
-
-// ===== 奖励弹窗 =====
-function dismissReward() {
-    showRewardModal.value = false;
-    uni.setStorageSync("reward_shown_date", new Date().toDateString());
+function refreshLevelCounts() {
+    levelCounts.value = getLevelCounts();
 }
 
 // ===== 初始化 =====
 onMounted(() => {
     const q = getDailyQuestion();
     currentQuestion.value = q;
-    // 背景色随当天场景（入场 0.6s 平滑过渡）
-    const sc = SCENE_COLORS[q.sceneId] ?? DEFAULT_SCENE_COLOR;
-    containerStyle.value = `background-color:${sc.base};`;
     streak.value = getStreak();
-    currentStreak.value = getStreak();
     trackPageView("daily");
 
     // H5 开发环境：挂载 __dev 全局工具
     installDevTools();
 
-    // 如果今天已经答过
+    // 今天已经答过：直接进今日诊断屏回显，不重复提交、不再出挑战完成屏
     if (hasAnsweredToday()) {
-        isDone.value = true;
         const record = getRecordForDate(new Date());
         if (record) {
             selectedOptionIndex.value = record.optionIndex;
             todayScore.value = record.score;
         }
+        refreshLevelCounts();
+        showCompleteAfterDiagnosis.value = false;
+        screen.value = "diagnosis";
     }
 });
 
-// ===== 答题交互 =====
+// ===== 答题交互（选中只做预览，不落库；点「下一题/跳过此题」才提交） =====
 const onOptionClick = (idx: number, opt: GeneratedOption) => {
-    if (isLocked.value || isDone.value) return;
+    if (submitting.value || screen.value !== "answer") return;
 
     // 选项 A 首次点击：整蛊拦截
     if (idx === 0 && tryTrick()) {
@@ -267,40 +257,106 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
     // 第二次点击 A：归位 → 正常选中
     if (idx === 0) settleTrick();
 
-    // 正常选中（D 选项：逃逸口反馈覆盖）
-    select(idx, opt.feedback, idx === 3);
-    todayScore.value = opt.score;
+    // 正常选中（D 选项：逃逸口反馈覆盖）；daily 允许提交前改选
+    select(idx, opt.feedback, idx === 3, false);
 
     // 粒子
     if (idx >= 1 && idx <= 2) spawnParticles(idx);
+};
 
-    // 立即落库 + 埋点 + 解锁结算（防止过渡动画期间退出页面丢记录）
-    submitDailyRecord(
-        currentQuestion.value?.id ?? "",
-        idx,
-        opt.score,
-    );
+/** 一次性提交每日打卡 + 统计 + 埋点 + 解锁结算，然后进入今日诊断屏 */
+function finalizeDaily(optionIdx: number) {
+    if (submitting.value) return;
+    const q = currentQuestion.value;
+    if (!q) return;
+    submitting.value = true;
+
+    const score = optionIdx === 3 ? 0 : (q.options[optionIdx]?.score ?? 0);
+    selectedOptionIndex.value = optionIdx;
+    todayScore.value = score;
+
+    submitDailyRecord(q.id, optionIdx, score);
     // 首页「内耗值 / 今日已答」统计：每日一题单题 0-30 分换算为百分比
-    recordAnswerCompletion(Math.round((opt.score / 30) * 100));
+    recordAnswerCompletion(Math.round((score / 30) * 100));
+    trackDailyAnswer(score, q.sceneName);
     streak.value = getStreak();
-    currentStreak.value = getStreak();
-    trackDailyAnswer(opt.score, currentQuestion.value?.sceneName ?? "");
+    refreshLevelCounts();
+
     const justUnlocked = checkUnlocks(streak.value);
     if (justUnlocked.length > 0) {
-        // 写入存储（首页兜底读取）
-        uni.setStorageSync("daily_new_unlocks", JSON.stringify(
-            justUnlocked.map(u => ({ name: u.name, icon: u.icon })),
-        ));
+        newUnlockItems.value = justUnlocked.map((u) => ({ name: u.name, icon: u.icon }));
+        // 写入存储（屏 3 消费展示；首页不再弹旧 RewardModal）
+        try {
+            uni.setStorageSync(
+                "daily_new_unlocks",
+                JSON.stringify(newUnlockItems.value),
+            );
+        } catch { /* 静默 */ }
+    } else {
+        newUnlockItems.value = [];
     }
-    newUnlockItems.value = justUnlocked.map(u => ({ name: u.name, icon: u.icon }));
 
-    // 视觉过渡：延迟进入结果态，再弹奖励弹窗
-    setTimeout(() => {
-        isDone.value = true;
-        setTimeout(() => {
-            showRewardModal.value = true;
-        }, 400);
-    }, 1200);
+    // 当天首次完成才在诊断屏后出「挑战完成」屏（reward_shown_date 在显示屏 3 时写入）
+    let shown = "";
+    try {
+        shown = uni.getStorageSync("reward_shown_date") || "";
+    } catch { /* 静默 */ }
+    showCompleteAfterDiagnosis.value = shown !== new Date().toDateString();
+
+    screen.value = "diagnosis";
+}
+
+const onNext = () => {
+    if (submitting.value) return;
+    if (selectedOptionIndex.value === null) {
+        uni.showToast({ title: "先选一个选项，或点「跳过此题」", icon: "none" });
+        return;
+    }
+    try { uni.vibrateShort(); } catch {}
+    finalizeDaily(selectedOptionIndex.value);
+};
+
+/** 跳过此题 = 等同 D「以上都不符合」：0 分、算打卡 */
+const onSkip = () => {
+    if (submitting.value) return;
+    try { uni.vibrateShort(); } catch {}
+    select(3, "", true);
+    finalizeDaily(3);
+};
+
+// ===== 诊断屏：知道了 → 挑战完成屏（当天仅首次） =====
+const onKnow = () => {
+    try { uni.vibrateShort(); } catch {}
+    if (!showCompleteAfterDiagnosis.value) {
+        backToHome();
+        return;
+    }
+    // 屏 3 消费 daily_new_unlocks
+    try {
+        const raw = uni.getStorageSync("daily_new_unlocks");
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                newUnlockItems.value = parsed;
+            }
+            uni.removeStorageSync("daily_new_unlocks");
+        }
+    } catch { /* 静默 */ }
+    try {
+        uni.setStorageSync("reward_shown_date", new Date().toDateString());
+    } catch { /* 静默 */ }
+    showCompleteAfterDiagnosis.value = false;
+    screen.value = "complete";
+};
+
+const onRelease = () => {
+    try { uni.vibrateShort(); } catch {}
+    uni.navigateTo({ url: "/pages/release/index" });
+};
+
+const onRetry = () => {
+    try { uni.vibrateShort(); } catch {}
+    uni.navigateTo({ url: "/pages/quiz/index?sceneId=life" });
 };
 
 // ===== 订阅每日提醒 =====
@@ -320,12 +376,7 @@ const backToHome = () => {
 };
 
 const onShare = () => {
-    // #ifdef H5
     uni.showToast({ title: "点击右上角分享", icon: "none" });
-    // #endif
-    // #ifdef MP-WEIXIN
-    uni.showToast({ title: "点击右上角分享", icon: "none" });
-    // #endif
 };
 
 onShareAppMessage(() => {
@@ -347,188 +398,328 @@ onShareTimeline(() => {
 
 <style>
 page {
-    background-color: #f9f8f6;
+    background-color: #fff6ea;
 }
 </style>
 
 <style scoped>
 /* ========================================
-   每日一题页（页面级）
-   答题交互样式在 answer-card 组件内
+   每日一题三屏（答题 / 今日诊断 / 挑战完成）
+   新设计规范：奶油底 #FFF6EA / 黄 #FFD34E / 粉 #FFB8C8 /
+   珊瑚红 #FF6659 / 墨黑 #24201F / 圆角卡 + 2px 描边 + 硬阴影
    ======================================== */
-.gq-container {
-    padding: 0 0 80rpx;
-    background-color: #f9f8f6;
+.daily-page {
+    display: flex;
+    flex-direction: column;
     min-height: 100vh;
-    box-sizing: border-box;
-    color: #1a1a1a;
+    background-color: #fff6ea;
+    color: #24201f;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
-    position: relative;
-    /* 斜纹水印：2.5% 透明度暗纹，复刻印刷纹理 */
-    background-image: repeating-linear-gradient(
-        -45deg,
-        rgba(26, 26, 26, 0.025) 0,
-        rgba(26, 26, 26, 0.025) 10rpx,
-        transparent 10rpx,
-        transparent 20rpx
-    );
-    transition: background-color 0.6s ease;
+    box-sizing: border-box;
+}
+/* 屏 3 奶油黄底 + 淡格纹（linear-gradient + background-size 兼容小程序） */
+.daily-page--complete {
+    background-color: #fff4d8;
+    background-image:
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.34) 50%,
+            rgba(255, 255, 255, 0) 50%
+        ),
+        linear-gradient(
+            rgba(255, 255, 255, 0.34) 50%,
+            rgba(255, 255, 255, 0) 50%
+        );
+    background-size: 120rpx 120rpx;
 }
 
-.daily-area {
-    padding: 22rpx 48rpx 0;
+.daily-main {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
 }
 
-/* 场景芯片 */
-.dz-scene-chip {
-    display: inline-flex;
-    margin-bottom: 36rpx;
-    padding: 8rpx 20rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
+/* ── 背景装饰 ── */
+.daily-deco {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
 }
-.dz-scene-text {
-    font-size: 20rpx;
-    font-weight: 700;
-    letter-spacing: 3rpx;
-    color: #1a1a1a;
+.deco-top-glow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 560rpx;
+    background: linear-gradient(
+        180deg,
+        #ffe9b2 0%,
+        rgba(255, 233, 178, 0.55) 46%,
+        rgba(255, 246, 234, 0) 100%
+    );
+}
+.daily-page--complete .deco-top-glow {
+    background: linear-gradient(
+        180deg,
+        rgba(255, 232, 168, 0.55) 0%,
+        rgba(255, 244, 216, 0) 100%
+    );
+}
+.deco-bottom-glow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 320rpx;
+    background: linear-gradient(
+        180deg,
+        rgba(255, 231, 182, 0) 0%,
+        rgba(255, 227, 170, 0.75) 100%
+    );
+}
+.daily-page--complete .deco-bottom-glow {
+    background: linear-gradient(
+        180deg,
+        rgba(255, 227, 190, 0) 0%,
+        rgba(255, 214, 190, 0.55) 100%
+    );
 }
 
-/* 题目区 */
-.dz-block {
+/* 底部云朵 */
+.deco-cloud {
+    position: absolute;
+    bottom: 14rpx;
+    width: 240rpx;
+    height: 160rpx;
+}
+.deco-cloud--left {
+    left: -44rpx;
+}
+.deco-cloud--right {
+    right: -50rpx;
+    transform: scaleX(-1);
+}
+.cloud-puff,
+.cloud-base {
+    position: absolute;
+    background: #fffdf7;
+    box-shadow: 0 4rpx 0 rgba(214, 190, 150, 0.35);
+}
+.daily-page--complete .cloud-puff,
+.daily-page--complete .cloud-base {
+    background: #ffe5d9;
+    box-shadow: 0 4rpx 0 rgba(230, 180, 160, 0.35);
+}
+.cloud-puff {
+    border-radius: 50%;
+}
+.puff-1 {
+    width: 112rpx;
+    height: 104rpx;
+    left: 22rpx;
+    bottom: 34rpx;
+}
+.puff-2 {
+    width: 96rpx;
+    height: 90rpx;
+    left: 104rpx;
+    bottom: 42rpx;
+}
+.puff-3 {
+    width: 70rpx;
+    height: 68rpx;
+    left: 60rpx;
+    bottom: 72rpx;
+}
+.cloud-base {
+    left: 0;
+    bottom: 0;
+    width: 240rpx;
+    height: 72rpx;
+    border-radius: 999rpx;
+}
+
+/* ── 屏 1：答题屏 ── */
+.ans-screen {
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    padding: 8rpx 28rpx 72rpx;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+.ans-head {
+    position: relative;
+    height: 160rpx;
+    flex-shrink: 0;
+}
+.ans-wordmark {
+    position: absolute;
+    left: 6rpx;
+    top: 0;
+    width: 404rpx;
+    display: block;
+}
+.ans-card-wrap {
     position: relative;
 }
-
-/* ── 每日诊断卡 ── */
-.dz-diag-card {
-    background: #1a1a1a;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
-    padding: 40rpx 36rpx;
-    margin-bottom: 32rpx;
+.ans-peek {
+    position: absolute;
+    right: 0;
+    top: -152rpx;
+    width: 258rpx;
+    height: 183rpx;
+    z-index: 4;
+    pointer-events: none;
 }
-.dz-diag-top {
+.ans-qcard {
+    position: relative;
+    min-height: 320rpx;
+    background: #fffcf5;
+    border: 4rpx solid #24201f;
+    border-radius: 34rpx;
+    box-shadow: 6rpx 8rpx 0 #ead7b7;
+    padding: 50rpx 32rpx 38rpx;
+    box-sizing: border-box;
+}
+.ans-qpill {
+    position: absolute;
+    top: -24rpx;
+    left: 26rpx;
+    height: 46rpx;
+    padding: 0 24rpx;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 20rpx;
+    background: #ffd34e;
+    border: 3rpx solid #24201f;
+    border-radius: 999rpx;
+    box-shadow: 2rpx 3rpx 0 rgba(36, 32, 31, 0.25);
+    box-sizing: border-box;
 }
-.dz-diag-label {
-    font-size: 20rpx;
-    font-weight: 900;
-    letter-spacing: 4rpx;
-    color: #ff8a70;
-}
-.dz-diag-scene {
-    font-size: 20rpx;
-    color: #888;
-    letter-spacing: 2rpx;
-}
-.dz-diag-insight {
-    display: block;
-    font-size: 40rpx;
-    font-weight: 900;
-    color: #f9f8f6;
-    letter-spacing: 2rpx;
-    line-height: 1.4;
-    margin-bottom: 16rpx;
-}
-.dz-diag-roast {
-    display: block;
+.ans-qpill-text {
     font-size: 24rpx;
-    color: #aaa;
-    line-height: 1.7;
-    border-left: 4rpx solid #cc4b37;
-    padding-left: 20rpx;
+    font-weight: 800;
+    color: #24201f;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+}
+.ans-qtext {
+    display: block;
+    padding-top: 6rpx;
+    font-size: 44rpx;
+    font-weight: 800;
+    line-height: 1.55;
+    color: #24201f;
+    letter-spacing: 0.5rpx;
+}
+.ans-options {
+    position: relative;
+    margin-top: 26rpx;
 }
 
-/* ── 结果区（共享组件容器） ── */
-.daily-result-area {
+/* 底部按钮行 */
+.ans-actions {
+    position: relative;
+    z-index: 3;
+    margin-top: 30rpx;
     display: flex;
-    flex-direction: column;
-    padding-top: 40rpx;
-}
-
-/* 连续打卡条 */
-.rs-streak-bar {
-    display: flex;
-    justify-content: center;
-    padding: 28rpx 0;
-    margin-bottom: 8rpx;
-}
-.rs-streak-text {
-    font-size: 20rpx;
-    font-weight: 700;
-    color: #cc4b37;
-    letter-spacing: 2rpx;
-}
-
-/* 底部操作 */
-.rs-footer {
-    display: flex;
-    flex-direction: column;
-    gap: 16rpx;
-    margin-top: 48rpx;
-    padding-bottom: 40rpx;
-    width: 100%;
-}
-.rs-btn {
-    display: flex;
-    justify-content: center;
     align-items: center;
-    padding: 22rpx;
-    font-size: 22rpx;
-    font-weight: 500;
+    gap: 24rpx;
 }
-.rs-btn-back {
-    background: transparent;
-    color: #999;
-    border: 2rpx solid #ddd;
+.ans-skip {
+    flex: 0 0 auto;
+    height: 76rpx;
+    padding: 0 30rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8rpx;
+    background: #fffdf7;
+    border: 3rpx solid rgba(36, 32, 31, 0.26);
+    border-radius: 999rpx;
+    box-shadow: 0 5rpx 0 rgba(36, 32, 31, 0.08);
+    box-sizing: border-box;
+}
+.ans-skip--pressed {
+    transform: translate(2rpx, 3rpx);
+    box-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.08);
+}
+.ans-skip-text {
+    font-size: 26rpx;
+    font-weight: 800;
+    color: #4a423c;
     letter-spacing: 1rpx;
+    white-space: nowrap;
 }
-.rs-btn-back:active { opacity: 0.6; }
-.rs-btn-retry {
-    background: transparent;
-    color: #bbb;
-    border: 2rpx solid transparent;
-    text-decoration: underline;
-    text-underline-offset: 4rpx;
-}
-.rs-btn-retry:active { opacity: 0.5; }
-.rs-btn-subscribe {
-    background: #1a1a1a;
-    color: #f9f8f6;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 3rpx 3rpx 0 #cc4b37;
-    font-weight: 700;
-    letter-spacing: 1rpx;
-    gap: 10rpx;
-}
-.rs-btn-subscribe:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 1rpx 1rpx 0 #cc4b37;
-}
-.rs-subscribe-bell {
+.ans-skip-arrow {
     font-size: 24rpx;
+    color: #4a423c;
     line-height: 1;
 }
-
-.dz-tomorrow {
-    font-size: 20rpx;
-    color: #bbb;
+.ans-next {
+    flex: 1;
+    height: 88rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8rpx;
+    background: #ffd34e;
+    border: 4rpx solid #24201f;
+    border-radius: 999rpx;
+    box-shadow: 6rpx 6rpx 0 #24201f;
+    box-sizing: border-box;
+    transition:
+        transform 0.12s ease,
+        box-shadow 0.12s ease,
+        background-color 0.15s ease;
+}
+.ans-next--pressed {
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201f;
+    background: #ffca28;
+}
+.ans-next-text {
+    font-size: 34rpx;
+    font-weight: 900;
+    color: #24201f;
     letter-spacing: 2rpx;
-    padding-top: 8rpx;
-    text-align: center;
+    white-space: nowrap;
+}
+.ans-next-arrow {
+    font-size: 42rpx;
+    font-weight: 900;
+    color: #24201f;
+    line-height: 1;
+    margin-top: -4rpx;
+}
+.ans-next.is-disabled {
+    background: #f1e7d4;
+    border-color: rgba(36, 32, 31, 0.28);
+    box-shadow: 3rpx 3rpx 0 rgba(36, 32, 31, 0.12);
+}
+.ans-next.is-disabled .ans-next-text,
+.ans-next.is-disabled .ans-next-arrow {
+    color: #a79b8e;
 }
 
 .animate-fade {
-    animation: fadeIn 0.4s ease forwards;
+    animation: dailyFadeIn 0.35s ease forwards;
 }
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(16rpx); }
-    to { opacity: 1; transform: translateY(0); }
+@keyframes dailyFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(16rpx);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 </style>

@@ -1,8 +1,5 @@
 <template>
-    <view
-        class="gq-container"
-        :style="containerStyle"
-    >
+    <view class="gq-container">
         <!-- 自定义确认弹窗 -->
         <view v-if="showExitModal" class="exit-overlay" @click="dismissExitModal">
             <view class="exit-card" @click.stop>
@@ -27,8 +24,9 @@
         </view>
 
         <TopNavBar
+            variant="cream"
             :title="'专栏 · ' + (isMixMode ? currentQuestion?.sceneShort ?? '混题' : currentSceneShort)"
-            :tag="'P.' + (currentIndex + 1) + '/' + currentQuestions.length"
+            :subtitle="'P.' + (currentIndex + 1) + '/' + currentQuestions.length"
             @back="backToHome"
         />
 
@@ -85,7 +83,7 @@
                 <text class="qz-next-text">{{
                     isLastQuestion ? "查看诊断报告" : "下一题"
                 }}</text>
-                <text class="qz-next-arrow">→</text>
+                <text class="qz-next-arrow">›</text>
             </view>
         </view>
     </view>
@@ -95,7 +93,6 @@
 import { ref, computed } from "vue";
 import { onLoad, onBackPress, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import { scenes as sceneList } from "@/data/questions";
-import { SCENE_COLORS, DEFAULT_SCENE_COLOR, mixColor } from "@/data/scene-colors";
 import { useAnalytics } from "@/composables/use-analytics";
 import { useAnswerInteraction } from "@/composables/use-answer-interaction";
 import { recordAnswerCompletion } from "@/composables/use-home-stats";
@@ -212,14 +209,6 @@ const activeScene = computed(() =>
 );
 const currentSceneShort = computed(() => activeScene.value?.short ?? "");
 const isMixMode = computed(() => activeSceneId.value === "mix");
-// 背景随"内耗累积"渐进加深：浅色 → 深色（幅度 ≤10%），隐喻越答越沉
-const sceneColor = computed(
-    () => SCENE_COLORS[activeSceneId.value] ?? DEFAULT_SCENE_COLOR,
-);
-const containerStyle = computed(() => {
-    const t = Math.min(100, progressPercent.value) / 100;
-    return `background-color:${mixColor(sceneColor.value.base, sceneColor.value.deep, t)};`;
-});
 const currentQuestions = computed(() => {
     return shuffledQuestions.value;
 });
@@ -360,67 +349,80 @@ onBackPress(() => {
 
 <style>
 page {
-    background-color: #f9f8f6;
+    background-color: #fff6ea;
 }
 </style>
 
 <style scoped>
 /* ========================================
-   答题页样式（页面级）
+   答题页样式（页面级，新设计规范皮肤）
    题干/选项/整蛊/粒子样式在 answer-card 组件内
    ======================================== */
 .gq-container {
     padding: 0 0 80rpx;
     min-height: 100vh;
     box-sizing: border-box;
-    color: #1a1a1a;
+    background-color: #fff6ea;
+    background-image: linear-gradient(
+        180deg,
+        #ffeec6 0%,
+        rgba(255, 238, 198, 0) 380rpx
+    );
+    color: #24201f;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
-    transition: background-color 0.35s ease;
 }
 
 .quiz-area {
     display: flex;
     flex-direction: column;
-    padding: 22rpx 48rpx 0;
+    padding: 28rpx 36rpx 0;
     box-sizing: border-box;
 }
 
 /* 轻量进度条 */
 .qz-progress-line {
     width: 100%;
-    height: 4rpx;
-    background: #e8e6e0;
-    margin-bottom: 28rpx;
+    height: 12rpx;
+    background: #f3e3c8;
+    border: 2rpx solid rgba(36, 32, 31, 0.12);
+    border-radius: 999rpx;
+    margin-bottom: 24rpx;
+    overflow: hidden;
+    box-sizing: content-box;
 }
 .qz-progress-fill {
     height: 100%;
-    background: #1a1a1a;
+    background: #ffd34e;
+    border-radius: 999rpx;
     transition: width 0.35s ease;
 }
 
 /* 呼吸进度圆点 */
 .qz-dots {
     display: flex;
+    flex-wrap: wrap;
     gap: 14rpx;
-    margin-bottom: 64rpx;
+    margin-bottom: 44rpx;
 }
 .qz-dot {
-    width: 10rpx;
-    height: 10rpx;
-    background: #ddd;
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
+    background: #ead9bc;
     transition: all 0.3s ease;
 }
 .qz-dot.dot-done {
-    background: #1a1a1a;
+    background: #24201f;
 }
 .qz-dot.dot-pending {
-    background: #e0dcd4;
+    background: #ead9bc;
 }
 .qz-dot.dot-current {
-    background: #1a1a1a;
-    transform: scale(1.6);
+    background: #ffd34e;
+    border: 2rpx solid #24201f;
+    transform: scale(1.5);
     animation: dotBreathe 1.4s ease-in-out infinite;
 }
 @keyframes dotBreathe {
@@ -457,39 +459,38 @@ page {
     }
 }
 
-/* 下一题按钮 */
+/* 下一题 / 查看诊断报告按钮（黄色 pill 主按钮） */
 .qz-next-btn {
-    margin-top: 48rpx;
-    padding: 28rpx 36rpx;
+    margin-top: 40rpx;
+    height: 88rpx;
+    padding: 0 36rpx;
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 12rpx;
-    background-color: #ffffff;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    animation:
-        nextBtnIn 0.35s ease 0.15s both,
-        nextBtnPulse 2s ease 0.5s infinite;
+    background-color: #ffd34e;
+    border: 4rpx solid #24201f;
+    border-radius: 999rpx;
+    box-shadow: 6rpx 6rpx 0 #24201f;
+    box-sizing: border-box;
+    animation: nextBtnIn 0.35s ease 0.15s both;
 }
 .qz-next-btn:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
-    background-color: #1a1a1a;
-}
-.qz-next-btn:active .qz-next-text,
-.qz-next-btn:active .qz-next-arrow {
-    color: #f9f8f6;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201f;
+    background-color: #ffca28;
 }
 .qz-next-text {
-    font-size: 28rpx;
-    font-weight: 700;
-    color: #1a1a1a;
+    font-size: 32rpx;
+    font-weight: 900;
+    color: #24201f;
+    letter-spacing: 1rpx;
 }
 .qz-next-arrow {
-    font-size: 28rpx;
-    font-weight: 700;
-    color: #1a1a1a;
+    font-size: 38rpx;
+    font-weight: 900;
+    color: #24201f;
+    line-height: 1;
     animation: arrowNudge 0.7s ease-in-out infinite;
 }
 
@@ -497,21 +498,17 @@ page {
     from { opacity: 0; transform: translateY(12rpx); }
     to { opacity: 1; transform: translateY(0); }
 }
-@keyframes nextBtnPulse {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.02); }
-}
 @keyframes arrowNudge {
     0%, 100% { transform: translateX(0); }
     60% { transform: translateX(6rpx); }
 }
 
-/* ===== 自定义退出弹窗 ===== */
+/* ===== 自定义退出弹窗（新 tokens） ===== */
 .exit-overlay {
     position: fixed;
     inset: 0;
     z-index: 1000;
-    background: rgba(0, 0, 0, 0.55);
+    background: rgba(36, 32, 31, 0.58);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -520,56 +517,56 @@ page {
 }
 .exit-card {
     position: relative;
-    background: #f9f8f6;
-    border: 3rpx solid #1a1a1a;
-    box-shadow: 8rpx 8rpx 0 #1a1a1a;
-    padding: 52rpx 48rpx 40rpx;
+    background: #fff9f0;
+    border: 4rpx solid #24201f;
+    border-radius: 32rpx;
+    box-shadow: 8rpx 8rpx 0 #24201f;
+    padding: 52rpx 44rpx 40rpx;
     width: 100%;
     max-width: 520rpx;
     display: flex;
     flex-direction: column;
     align-items: center;
     overflow: hidden;
+    box-sizing: border-box;
 }
 .exit-ribbon {
     position: absolute;
     top: 0;
-    left: -20rpx;
-    right: -20rpx;
-    height: 8rpx;
-    background: repeating-linear-gradient(
-        90deg, #1a1a1a 0, #1a1a1a 16rpx,
-        #cc4b37 16rpx, #cc4b37 24rpx,
-        #f9f8f6 24rpx, #f9f8f6 32rpx
-    );
+    left: 0;
+    right: 0;
+    height: 14rpx;
+    background: #ffd34e;
+    border-bottom: 3rpx solid #24201f;
 }
 .exit-seal {
-    width: 80rpx;
-    height: 80rpx;
-    border: 3rpx solid #cc4b37;
+    width: 84rpx;
+    height: 84rpx;
+    border: 5rpx solid #ff6659;
     border-radius: 50%;
     display: flex;
     justify-content: center;
     align-items: center;
-    transform: rotate(-6deg);
+    transform: rotate(-8deg);
     margin-bottom: 24rpx;
-    background: rgba(204, 75, 55, 0.04);
+    background: #fff1e4;
+    box-shadow: 0 0 0 4rpx #fff9f0, 0 0 0 7rpx rgba(255, 102, 89, 0.4);
 }
 .exit-seal-icon {
-    font-size: 40rpx;
+    font-size: 44rpx;
     font-weight: 900;
-    color: #cc4b37;
+    color: #ff6659;
 }
 .exit-title {
-    font-size: 32rpx;
+    font-size: 34rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201f;
     letter-spacing: 4rpx;
     margin-bottom: 8rpx;
 }
 .exit-desc {
     font-size: 24rpx;
-    color: #999;
+    color: #8b7f74;
     font-weight: 500;
     letter-spacing: 2rpx;
     margin-bottom: 40rpx;
@@ -581,26 +578,33 @@ page {
 }
 .exit-btn {
     flex: 1;
-    padding: 22rpx 0;
-    text-align: center;
-    font-size: 24rpx;
-    font-weight: 700;
+    height: 76rpx;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 999rpx;
+    font-size: 26rpx;
+    font-weight: 800;
     letter-spacing: 2rpx;
+    box-sizing: border-box;
 }
 .exit-btn-cancel {
-    border: 2rpx solid #ddd;
-    color: #999;
+    border: 3rpx solid rgba(36, 32, 31, 0.25);
+    background: #fffdf7;
+    color: #6f645c;
 }
 .exit-btn-cancel:active {
     opacity: 0.6;
 }
 .exit-btn-confirm {
-    border: 2rpx solid #1a1a1a;
-    background: #1a1a1a;
-    color: #f9f8f6;
+    border: 4rpx solid #24201f;
+    background: #ffd34e;
+    color: #24201f;
+    box-shadow: 4rpx 4rpx 0 #24201f;
 }
 .exit-btn-confirm:active {
-    opacity: 0.8;
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #24201f;
 }
 .exit-dots {
     position: absolute;
@@ -610,9 +614,9 @@ page {
 }
 .exit-dot {
     position: absolute;
-    width: 6rpx;
-    height: 6rpx;
-    background: #cc4b37;
+    width: 8rpx;
+    height: 8rpx;
+    background: #ffb8c8;
     border-radius: 50%;
     opacity: 0;
     animation: exitDotFloat 3s ease-in-out infinite;

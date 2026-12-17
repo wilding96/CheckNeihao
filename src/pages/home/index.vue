@@ -36,16 +36,6 @@
             </view>
         </view>
 
-        <!-- ===== 打卡奖励弹窗 ===== -->
-        <RewardModal
-            v-if="showRewardModal"
-            :streak="streak"
-            :date-label="todayDateLabel"
-            :unlock-items="newUnlockItems"
-            :milestones="rewardMilestones"
-            @close="dismissReward"
-        />
-
         <!-- ========== Hero：深色渐变顶 + 词标 + 倾斜黄卡（设计稿三样） ========== -->
         <view class="hero" :style="heroPadding">
             <view class="hero-wordmark">
@@ -258,12 +248,11 @@ import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather
 import { getTodayAnswerCount, getLatestNeihaoValue } from "@/composables/use-home-stats";
 import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
 import { WORDMARK_SRC, START_BUTTON_SRC, HERO_MARKS_SRC, ROBOT_SRC, HOME_ICON, type MascotPose } from "@/data/home-art";
-import RewardModal from "@/components/reward-modal.vue";
 import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
 
 const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
-const { allMilestones, has: hasUnlock } = useUnlocks();
+const { has: hasUnlock } = useUnlocks();
 const isMixUnlocked = computed(() => hasUnlock("mix-mode"));
 
 interface Scene {
@@ -560,50 +549,7 @@ function dismissOnboarding() {
     showOnboarding.value = false;
 }
 
-// ===== 打卡奖励弹窗 =====
-const showRewardModal = ref(false);
-const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
-
-const todayDateLabel = computed(() => {
-    const d = new Date();
-    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-});
-
-const rewardMilestones = computed(() =>
-    allMilestones.map((u) => ({
-        key: u.key,
-        name: u.name,
-        icon: u.icon,
-        unlockedAt: u.unlockedAt,
-        unlocked: hasUnlock(u.key),
-    })),
-);
-
-function checkPendingReward() {
-    try {
-        const today = new Date().toDateString();
-        const shown = uni.getStorageSync("reward_shown_date");
-        if (shown === today) return;
-        if (!hasAnsweredToday()) return;
-
-        try {
-            const raw = uni.getStorageSync("daily_new_unlocks");
-            if (raw) {
-                newUnlockItems.value = JSON.parse(raw);
-                uni.removeStorageSync("daily_new_unlocks");
-            }
-        } catch { newUnlockItems.value = []; }
-
-        showRewardModal.value = true;
-        uni.setStorageSync("reward_shown_date", today);
-    } catch {
-        /* 静默 */
-    }
-}
-
-function dismissReward() {
-    showRewardModal.value = false;
-}
+// ===== 打卡奖励：已由每日一题「挑战完成」屏承接（reward_shown_date 由该屏写入），首页不再弹旧 RewardModal =====
 
 // ===== 场景选择 =====
 const startScene = (id: string) => {
@@ -657,7 +603,6 @@ onMounted(() => {
     totalChecked.value = getCollectedDaysCount();
     refreshHomeStats();
     checkFirstVisit();
-    checkPendingReward();
 });
 
 onShow(() => {
