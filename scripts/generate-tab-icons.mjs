@@ -193,17 +193,20 @@ function drawFlask({ strokeCircle, drawLine }, color) {
     strokeCircle(47, 53, 2.4, 3, color);
 }
 
-function drawMoodCard({ strokeRoundedRect, strokeCircle, drawLine }, color) {
-    strokeRoundedRect(
-        { x: 20, y: 13, width: 41, height: 55, radius: 9 },
-        5,
-        color,
-    );
-    strokeCircle(40.5, 38, 7.5, 4, color);
-    drawLine(40.5, 26, 40.5, 29.5, 3.5, color);
-    drawLine(40.5, 46.5, 40.5, 50, 3.5, color);
-    drawLine(28.5, 38, 32, 38, 3.5, color);
-    drawLine(49, 38, 52.5, 38, 3.5, color);
+function drawCatHead({ strokeCircle, drawLine }, color) {
+    // 猫头轮廓
+    strokeCircle(40.5, 45, 21, 5, color);
+    // 双耳（左耳 / 右耳）
+    drawLine(23, 33, 17, 13, 5, color);
+    drawLine(17, 13, 36, 23, 5, color);
+    drawLine(58, 33, 64, 13, 5, color);
+    drawLine(64, 13, 45, 23, 5, color);
+    // 双眼
+    strokeCircle(32, 44, 2.4, 4.5, color);
+    strokeCircle(49, 44, 2.4, 4.5, color);
+    // 小嘴
+    drawLine(37, 52, 40.5, 55.5, 3.5, color);
+    drawLine(44, 52, 40.5, 55.5, 3.5, color);
 }
 
 function saveIcon(name, iconDrawer, active) {
@@ -231,5 +234,5 @@ function saveIcon(name, iconDrawer, active) {
 mkdirSync(OUTPUT_DIR, { recursive: true });
 saveIcon("lab", drawFlask, false);
 saveIcon("lab", drawFlask, true);
-saveIcon("mood-card", drawMoodCard, false);
-saveIcon("mood-card", drawMoodCard, true);
+saveIcon("my", drawCatHead, false);
+saveIcon("my", drawCatHead, true);

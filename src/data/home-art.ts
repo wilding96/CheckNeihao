@@ -16,7 +16,9 @@ import startButton from "@/static/home-art/start_button.png";
 import robot from "@/static/home-art/pixel_robot.png";
 import iconSun from "@/static/home-art/icon_sun.png";
 import iconBed from "@/static/home-art/icon_bed.png";
+import iconPlanet from "@/static/home-art/icon_planet.png";
 import iconChart from "@/static/home-art/icon_chart.png";
+import iconTrophy from "@/static/home-art/icon_trophy.png";
 import iconCalendar from "@/static/home-art/icon_calendar.png";
 import iconFlame from "@/static/home-art/icon_flame.png";
 
@@ -38,11 +40,20 @@ export const START_BUTTON_SRC = startButton;
 export const ROBOT_SRC = robot;
 
 /** 功能 / 数据卡小图标 */
-export type HomeIconKind = "daily" | "relax" | "quiz" | "calendar" | "flame";
+export type HomeIconKind =
+    | "daily"
+    | "relax"
+    | "planet"
+    | "quiz"
+    | "trophy"
+    | "calendar"
+    | "flame";
 export const HOME_ICON: Record<HomeIconKind, string> = {
     daily: iconSun,
     relax: iconBed,
+    planet: iconPlanet,
     quiz: iconChart,
+    trophy: iconTrophy,
     calendar: iconCalendar,
     flame: iconFlame,
 };

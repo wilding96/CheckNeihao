@@ -46,92 +46,42 @@
             @close="dismissReward"
         />
 
-        <!-- ========== Hero：深色渐变顶 → 倾斜黄色卡 ========== -->
+        <!-- ========== Hero：深色渐变顶 + 词标 + 倾斜黄卡（设计稿三样） ========== -->
         <view class="hero" :style="heroPadding">
-            <!-- 品牌词标（素材包原图透明化） -->
             <view class="hero-wordmark">
                 <image class="hero-wordmark-img" :src="WORDMARK_SRC" mode="widthFix" />
-                <text class="hero-wordmark-sub">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
             </view>
 
-            <!-- 黄色卡面（倾斜 + 圆角 + 黑边 + 贴纸阴影） -->
             <view class="hero-card">
-                <view class="hero-card-checker" aria-hidden="true"></view>
-
-                <!-- 气泡（左）+ 粉色吉祥物（右） -->
-                <view class="hero-card-stage">
-                    <view class="hero-bubble" :key="speechText">
-                        <text class="hero-bubble-text">{{ speechText }}</text>
-                    </view>
-                    <view class="hero-mascot" @click.stop="pokeLead">
-                        <HomeMascot :size="240" :poke-nonce="pokeNonce" :pose="mascotPose" />
-                    </view>
+                <view class="hero-card-bg" aria-hidden="true">
+                    <view class="hero-card-stripes"></view>
+                    <view class="hero-card-checker"></view>
                 </view>
 
-                <!-- 戳一戳提示 + 明日值班 -->
-                <view class="hero-card-foot">
-                    <view class="hero-poke-hint" @click.stop="pokeLead">
-                        <text>{{ pokeHint }}</text>
-                    </view>
-                    <view class="hero-next" @click.stop="onNextDutyTap">
-                        <text class="hero-next-label">明日值班</text>
-                        <view class="hero-next-pet">
-                            <PetMascot
-                                :visual="nextPet.visual"
-                                variant="badge"
-                                :size="40"
-                                :animated="false"
-                            />
-                        </view>
-                        <text class="hero-next-name">{{ nextName }}</text>
-                    </view>
+                <!-- 白气泡 -->
+                <view class="hero-bubble" :key="speechText">
+                    <text class="hero-bubble-text">{{ speechText }}</text>
                 </view>
 
-                <!-- 开始实验（素材包原图按钮，进每日一题） -->
+                <!-- 右上角粉仓鼠（点本体戳一戳） -->
+                <view class="hero-mascot" @click.stop="pokeLead">
+                    <HomeMascot :size="380" :poke-nonce="pokeNonce" :pose="mascotPose" />
+                </view>
+
+                <!-- 居中开始实验按钮（原图） -->
                 <view class="hero-start" @click="goDaily">
                     <image class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
-                </view>
-
-                <!-- 情绪天气 dock（选完收起）+ 已选态 / 重新选择（收进卡面内） -->
-                <view v-if="dockVisible" class="dock">
-                    <view
-                        v-for="m in moods"
-                        :key="m.key"
-                        class="mood-option"
-                        :class="{
-                            'mood-option--sel': selectedMoodKey === m.key,
-                            'mood-option--dark': selectedMoodKey === m.key && m.dark,
-                        }"
-                        :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
-                        @click="selectMood(m.key)"
-                    >
-                        <text class="mood-option-ico">{{ m.icon }}</text>
-                        <text class="mood-option-label">{{ m.label }}</text>
-                    </view>
-                </view>
-                <view class="mood-meta">
-                    <template v-if="!dockVisible && selectedMood">
-                        <view class="mood-chip mood-chip--accent">今天 · {{ selectedMood.label }}</view>
-                        <view class="mood-chip">连续 {{ streak }} 天</view>
-                        <view class="mood-reselect" @click="startReselect">
-                            <text class="mood-reselect-ico">↺</text>
-                            <text>重新选择</text>
-                        </view>
-                    </template>
-                    <text v-else class="mood-meta-hint">点一下，不用答题</text>
                 </view>
             </view>
         </view>
 
-        <!-- ========== 今日选项（整块 cream 容器 + 竖分隔线 + 3 入口） ========== -->
+        <!-- ========== 今日选项（5 格整块容器 + 竖分隔线） ========== -->
         <view class="section">
             <view class="today-options">
-                <view class="today-options-head">
-                    <view class="today-options-pill"><text>今日选项</text></view>
-                    <view class="today-options-swap" @click="onSwapEntries">
-                        <text>换一批</text>
-                        <text class="today-options-swap-ico">↻</text>
-                    </view>
+                <view class="today-options-pill"><text>今日选项</text></view>
+                <view class="today-options-swap" @click="onSwapEntries">
+                    <text>换一批</text>
+                    <text class="today-options-swap-ico">↻</text>
                 </view>
                 <view class="today-options-row">
                     <template v-for="(entry, i) in orderedEntries" :key="entry.key">
@@ -186,6 +136,53 @@
             <view class="robot-banner-checker" aria-hidden="true"></view>
         </view>
 
+        <!-- ========== 情绪天气 · 今日值班（老功能后置） ========== -->
+        <view class="mood-zone">
+            <view class="mood-zone-head">
+                <text class="mood-zone-title">情绪天气 · 今日值班</text>
+                <view class="hero-next" @click.stop="onNextDutyTap">
+                    <text class="hero-next-label">明日值班</text>
+                    <view class="hero-next-pet">
+                        <PetMascot
+                            :visual="nextPet.visual"
+                            variant="badge"
+                            :size="40"
+                            :animated="false"
+                        />
+                    </view>
+                    <text class="hero-next-name">{{ nextName }}</text>
+                </view>
+            </view>
+
+            <view v-if="dockVisible" class="dock">
+                <view
+                    v-for="m in moods"
+                    :key="m.key"
+                    class="mood-option"
+                    :class="{
+                        'mood-option--sel': selectedMoodKey === m.key,
+                        'mood-option--dark': selectedMoodKey === m.key && m.dark,
+                    }"
+                    :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
+                    @click="selectMood(m.key)"
+                >
+                    <text class="mood-option-ico">{{ m.icon }}</text>
+                    <text class="mood-option-label">{{ m.label }}</text>
+                </view>
+            </view>
+            <view class="mood-meta">
+                <template v-if="!dockVisible && selectedMood">
+                    <view class="mood-chip mood-chip--accent">今天 · {{ selectedMood.label }}</view>
+                    <view class="mood-chip">连续 {{ streak }} 天</view>
+                    <view class="mood-reselect" @click="startReselect">
+                        <text class="mood-reselect-ico">↺</text>
+                        <text>重新选择</text>
+                    </view>
+                </template>
+                <text v-else class="mood-meta-hint">点一下，不用答题</text>
+            </view>
+        </view>
+
         <!-- ===== 好友挑战（分享落地） ===== -->
         <view v-if="pkInvite" class="pk-card">
             <view class="pk-head">
@@ -236,6 +233,7 @@
 
         <!-- ========== 脚注 ========== -->
         <view class="home-footnote">
+            <text class="home-footnote-meta">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
             <text>仅供截图发朋友圈装酷 · 不构成任何心理诊断</text>
         </view>
     </view>
@@ -301,8 +299,9 @@ const selectedMood = computed(
 // 戳一戳互动会临时覆盖气泡文案，结束后回落到情绪天气态
 const pokeLine = ref("");
 const speechText = computed(
-    () => pokeLine.value || selectedMood.value?.reply || "今天，内耗几分？",
+    () => pokeLine.value || selectedMood.value?.reply || "今天状态不错，左脑请点肥吧。",
 );
+
 // 天气 → 吉祥物姿态（素材包 4 姿态）
 const MOOD_POSE: Record<string, MascotPose> = {
     sunny: "star", // 晴朗：抱星星
@@ -344,7 +343,7 @@ restoreTodayMood();
 
 const petTeam = getDailyPetTeam();
 
-// ===== 明日值班预告（右下角小头像胶囊） =====
+// ===== 明日值班预告 =====
 const DAY_MS = 86400000;
 function teamDayIndex(date: Date): number {
     return Math.floor(
@@ -383,9 +382,6 @@ let pokeResetTimer: ReturnType<typeof setTimeout> | null = null;
 let pokeLineTimer: ReturnType<typeof setTimeout> | null = null;
 
 const isCombo = computed(() => tapCount.value >= 5);
-const pokeHint = computed(() =>
-    isCombo.value ? `连击 ×${tapCount.value}` : "戳一戳",
-);
 
 function pokeLead() {
     try {
@@ -454,8 +450,8 @@ function measureStatusBar() {
 measureStatusBar();
 const heroPadding = computed(() => ({ paddingTop: `${statusBarHeight.value}px` }));
 
-// ===== 今日选项（3 入口，可在其中轮换顺序，无死链） =====
-type EntryKey = "daily" | "relax" | "quiz";
+// ===== 今日选项（5 入口，可在其中轮换顺序，无死链） =====
+type EntryKey = "daily" | "relax" | "fish" | "quiz" | "rank";
 interface Entry {
     key: EntryKey;
     label: string;
@@ -464,9 +460,11 @@ interface Entry {
 const entryDefs: Entry[] = [
     { key: "daily", label: "每日一题", icon: HOME_ICON.daily },
     { key: "relax", label: "放松一下", icon: HOME_ICON.relax },
+    { key: "fish", label: "摸鱼模式", icon: HOME_ICON.planet },
     { key: "quiz", label: "内耗小测", icon: HOME_ICON.quiz },
+    { key: "rank", label: "排行榜", icon: HOME_ICON.trophy },
 ];
-const entryOrder = ref<EntryKey[]>(["daily", "relax", "quiz"]);
+const entryOrder = ref<EntryKey[]>(["daily", "relax", "fish", "quiz", "rank"]);
 const orderedEntries = computed(() =>
     entryOrder.value.map((key) => entryDefs.find((e) => e.key === key) as Entry),
 );
@@ -479,7 +477,9 @@ function onSwapEntries() {
 function onEntryTap(key: EntryKey) {
     if (key === "daily") goDaily();
     else if (key === "relax") goRelease();
-    else startQuiz();
+    else if (key === "fish") goRelease();
+    else if (key === "quiz") startQuiz();
+    else onWeeklyClick();
 }
 
 onLoad((query) => {
@@ -685,17 +685,18 @@ const startQuiz = () => {
 
 <style>
 page {
-    background-color: #fff4d6;
+    background-color: #fbe6cd;
 }
 </style>
 
 <style scoped>
 /* ========================================
-   首页新设计稿：深色渐变顶 + 倾斜黄卡 + 素材原图
+   首页：100% 对齐设计稿布局
+   深色渐变顶 → 倾斜黄卡 → 今日选项 5 格 → 数据卡 2 张 → 机器人横幅 → 底栏
    ======================================== */
 .nh-page {
     padding: 0 0 64rpx;
-    background-color: #fff4d6;
+    background-color: #fbe6cd;
     min-height: 100vh;
     color: #1a1a1a;
     font-family:
@@ -704,90 +705,108 @@ page {
     box-sizing: border-box;
 }
 
-/* ===== Hero 容器（深色渐变顶，下接 cream） ===== */
+/* ===== Hero：深色渐变顶 + 词标 + 倾斜黄卡 ===== */
 .hero {
-    padding-left: 32rpx;
-    padding-right: 32rpx;
-    padding-bottom: 20rpx;
-    background: linear-gradient(180deg, #1e130c 0%, #33241a 46%, #fff4d6 100%);
+    position: relative;
+    padding-left: 24rpx;
+    padding-right: 24rpx;
+    padding-bottom: 18rpx;
+    background: linear-gradient(
+        180deg,
+        #14100e 0%,
+        #2a1c15 30%,
+        #7a5a33 52%,
+        #fbe6cd 74%
+    );
     box-sizing: border-box;
 }
 
-/* 品牌词标（素材包原图，置于深色顶部） */
+/* 品牌词标（素材包原图，压在深色顶部，略叠黄卡） */
 .hero-wordmark {
+    position: relative;
+    z-index: 4;
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6rpx;
-    padding: 10rpx 4rpx 14rpx;
+    justify-content: flex-start;
+    padding: 18rpx 0 0 6rpx;
+    margin-bottom: -38rpx;
 }
 .hero-wordmark-img {
-    width: 400rpx;
-    height: 168rpx;
+    width: 384rpx;
+    height: 153rpx;
     display: block;
-    transform: rotate(-2deg);
-}
-.hero-wordmark-sub {
-    font-size: 20rpx;
-    font-weight: 700;
-    letter-spacing: 2rpx;
-    color: #c9a06a;
+    transform: rotate(-3deg);
+    transform-origin: left center;
 }
 
-/* 黄色卡面（倾斜 + 圆角 + 黑边 + 贴纸双层描边） */
+/* 黄卡（约 700×322rpx，右高左低的倾斜，贴纸软阴影） */
 .hero-card {
     position: relative;
+    width: 702rpx;
+    height: 322rpx;
+    margin: 0 auto;
+    border-radius: 34rpx;
     border: 3rpx solid #1a1a1a;
-    border-radius: 28rpx;
-    overflow: hidden;
-    padding: 24rpx 24rpx 26rpx;
-    background: linear-gradient(180deg, #ffe9a0 0%, #ffd75e 100%);
+    background: linear-gradient(180deg, #ffe27a 0%, #ffd14d 100%);
     box-shadow:
-        0 0 0 4rpx #ffffff,
-        0 6rpx 0 rgba(26, 26, 26, 0.16);
-    transform: rotate(-1deg);
+        0 0 0 5rpx #fff7e2,
+        0 18rpx 30rpx rgba(150, 100, 30, 0.28);
+    transform: rotate(-3deg);
+    box-sizing: border-box;
+    overflow: visible;
 }
 
-/* 卡面左下角棋盘格装饰 */
-.hero-card-checker {
+/* 卡面装饰层（负责裁剪棋盘格 / 斜条纹） */
+.hero-card-bg {
     position: absolute;
-    left: -6rpx;
-    bottom: -6rpx;
-    width: 120rpx;
-    height: 64rpx;
-    opacity: 0.5;
-    background-image: repeating-linear-gradient(
-        -45deg,
-        rgba(26, 26, 26, 0.16) 0,
-        rgba(26, 26, 26, 0.16) 8rpx,
-        transparent 8rpx,
-        transparent 16rpx
-    );
+    inset: 0;
+    border-radius: 32rpx;
+    overflow: hidden;
     pointer-events: none;
 }
-
-/* 气泡（左）+ 吉祥物（右） */
-.hero-card-stage {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12rpx;
-    min-height: 240rpx;
+/* 右上斜条纹 */
+.hero-card-stripes {
+    position: absolute;
+    right: -30rpx;
+    top: -30rpx;
+    width: 240rpx;
+    height: 240rpx;
+    opacity: 0.28;
+    background-image: repeating-linear-gradient(
+        -45deg,
+        #fff6c9 0,
+        #fff6c9 10rpx,
+        transparent 10rpx,
+        transparent 26rpx
+    );
 }
+/* 左下棋盘格 */
+.hero-card-checker {
+    position: absolute;
+    left: 26rpx;
+    bottom: 14rpx;
+    width: 150rpx;
+    height: 100rpx;
+    opacity: 0.6;
+    background-image:
+        linear-gradient(45deg, #f5b321 25%, transparent 25%, transparent 75%, #f5b321 75%),
+        linear-gradient(45deg, #f5b321 25%, transparent 25%, transparent 75%, #f5b321 75%);
+    background-size: 34rpx 34rpx;
+    background-position: 0 0, 17rpx 17rpx;
+}
+
+/* 白气泡（左上） */
 .hero-bubble {
-    position: relative;
-    z-index: 1;
-    flex: 1;
-    min-width: 0;
-    align-self: flex-start;
-    margin-top: 24rpx;
+    position: absolute;
+    left: 20rpx;
+    top: 50rpx;
+    z-index: 2;
+    width: 306rpx;
+    box-sizing: border-box;
     background: #ffffff;
     border: 3rpx solid #1a1a1a;
-    border-radius: 20rpx;
-    padding: 16rpx 22rpx;
-    box-shadow: 3rpx 3rpx 0 rgba(26, 26, 26, 0.18);
+    border-radius: 26rpx;
+    padding: 18rpx 20rpx;
+    box-shadow: 4rpx 5rpx 0 rgba(120, 80, 20, 0.22);
     animation: bubblePop 0.25s ease;
 }
 @keyframes bubblePop {
@@ -803,76 +822,338 @@ page {
 .hero-bubble::after {
     content: "";
     position: absolute;
-    left: 40rpx;
+    right: 54rpx;
     bottom: -13rpx;
-    width: 20rpx;
-    height: 20rpx;
+    width: 22rpx;
+    height: 22rpx;
     background: #ffffff;
     border-right: 3rpx solid #1a1a1a;
     border-bottom: 3rpx solid #1a1a1a;
     transform: rotate(45deg);
 }
 .hero-bubble-text {
-    font-size: 28rpx;
-    font-weight: 800;
-    line-height: 1.4;
+    font-size: 32rpx;
+    font-weight: 900;
+    line-height: 1.32;
     color: #1a1a1a;
     letter-spacing: 1rpx;
 }
+
+/* 右上角粉仓鼠（头顶超出卡上边） */
 .hero-mascot {
-    flex-shrink: 0;
+    position: absolute;
+    right: -4rpx;
+    top: -66rpx;
+    z-index: 3;
+    width: 380rpx;
+    height: 380rpx;
     transform: rotate(2deg);
+    filter: drop-shadow(0 8rpx 10rpx rgba(120, 80, 30, 0.22));
+}
+.hero-mascot:active {
+    opacity: 0.92;
 }
 
-/* 戳一戳 + 明日值班（卡面内底部一行） */
-.hero-card-foot {
+/* 开始实验（约卡宽 44%，居中） */
+.hero-start {
+    position: absolute;
+    left: 50%;
+    bottom: 8rpx;
+    z-index: 4;
+    width: 310rpx;
+    transform: translateX(-50%);
+}
+.hero-start-img {
+    width: 310rpx;
+    height: 107rpx;
+    display: block;
+}
+.hero-start:active {
+    transform: translateX(-50%) translateY(3rpx);
+}
+
+/* ===== 今日选项（整块 cream 容器 + 黄 pill + 换一批 + 5 格竖分隔线） ===== */
+.section {
+    padding: 22rpx 20rpx 0;
+}
+.today-options {
     position: relative;
-    z-index: 2;
+    border-radius: 34rpx;
+    background: #fffdf8;
+    padding: 58rpx 10rpx 18rpx;
+    box-shadow: 0 10rpx 24rpx rgba(150, 110, 50, 0.14);
+    box-sizing: border-box;
+}
+.today-options-pill {
+    position: absolute;
+    left: 26rpx;
+    top: -24rpx;
+    display: inline-flex;
+    padding: 10rpx 30rpx;
+    border-radius: 999rpx;
+    background: #ffd23b;
+    font-size: 24rpx;
+    font-weight: 900;
+    letter-spacing: 2rpx;
+    color: #1a1a1a;
+    box-shadow: 0 6rpx 14rpx rgba(210, 160, 30, 0.34);
+}
+.today-options-swap {
+    position: absolute;
+    right: 28rpx;
+    top: 18rpx;
+    display: inline-flex;
+    align-items: center;
+    gap: 6rpx;
+    font-size: 22rpx;
+    font-weight: 600;
+    color: #746e68;
+    letter-spacing: 1rpx;
+    padding: 4rpx 6rpx;
+}
+.today-options-swap:active {
+    opacity: 0.65;
+}
+.today-options-swap-ico {
+    font-size: 28rpx;
+    line-height: 1;
+}
+.today-options-row {
+    display: flex;
+    align-items: stretch;
+}
+.today-options-divider {
+    width: 2rpx;
+    margin: 18rpx 0;
+    background: #eee2cf;
+    flex-shrink: 0;
+}
+.today-option {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8rpx;
+    padding: 2rpx 2rpx 0;
+    box-sizing: border-box;
+}
+.today-option:active {
+    transform: translateY(2rpx);
+}
+.today-option-icon-wrap {
+    position: relative;
+    width: 84rpx;
+    height: 84rpx;
+}
+.today-option-icon {
+    width: 84rpx;
+    height: 84rpx;
+    display: block;
+}
+.today-option-label {
+    font-size: 22rpx;
+    font-weight: 700;
+    color: #1a1a1a;
+    letter-spacing: 0;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+.entry-done {
+    position: absolute;
+    right: -8rpx;
+    top: -8rpx;
+    width: 30rpx;
+    height: 30rpx;
+    border-radius: 50%;
+    background: #cc4b37;
+    color: #ffffff;
+    font-size: 18rpx;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ===== 数据卡（奶油底 + 图标 + 暖黄进度条 + 右 chevron） ===== */
+.cards-row {
+    display: flex;
+    gap: 16rpx;
+    padding: 18rpx 20rpx 0;
+}
+.stat-card {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+    border-radius: 28rpx;
+    background: #fffdf8;
+    padding: 16rpx 14rpx;
+    box-sizing: border-box;
+    box-shadow: 0 10rpx 22rpx rgba(150, 110, 50, 0.12);
+}
+.stat-card:active {
+    transform: translateY(2rpx);
+}
+.stat-card-icon {
+    width: 54rpx;
+    height: 54rpx;
+    flex-shrink: 0;
+}
+.stat-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8rpx;
+}
+.stat-card-title {
+    font-size: 24rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+.stat-card-sub {
+    font-size: 16rpx;
+    color: #8a7560;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+.stat-card-bar {
+    height: 12rpx;
+    border-radius: 999rpx;
+    background: #f3e3c8;
+    overflow: hidden;
+}
+.stat-card-bar-fill {
+    height: 100%;
+    border-radius: 999rpx;
+    background: linear-gradient(90deg, #ffd23b 0%, #ff8a3c 100%);
+    transition: width 0.4s ease;
+}
+.stat-card-chevron {
+    font-size: 38rpx;
+    font-weight: 900;
+    color: #1a1a1a;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+/* ===== 机器人横幅 ===== */
+.robot-banner {
+    position: relative;
+    margin: 18rpx 20rpx 0;
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+    background: #1a1a1a;
+    border-radius: 28rpx;
+    padding: 14rpx 20rpx;
+    box-sizing: border-box;
+    overflow: hidden;
+    box-shadow: 0 10rpx 20rpx rgba(60, 40, 20, 0.22);
+}
+.robot-banner:active {
+    transform: translateY(2rpx);
+}
+.robot-banner-img {
+    width: 96rpx;
+    height: 81rpx;
+    flex-shrink: 0;
+}
+.robot-banner-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4rpx;
+    position: relative;
+    z-index: 1;
+}
+.robot-banner-title {
+    font-size: 26rpx;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: 1rpx;
+    line-height: 1.2;
+}
+.robot-banner-sub {
+    font-size: 20rpx;
+    color: #9ee8b0;
+    letter-spacing: 1rpx;
+}
+.robot-banner-arrow {
+    font-size: 40rpx;
+    font-weight: 900;
+    color: #3fe05a;
+    line-height: 1;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+}
+.robot-banner-checker {
+    position: absolute;
+    right: -10rpx;
+    bottom: -10rpx;
+    width: 120rpx;
+    height: 70rpx;
+    opacity: 0.55;
+    background-image:
+        linear-gradient(45deg, #3fe05a 25%, transparent 25%, transparent 75%, #3fe05a 75%),
+        linear-gradient(45deg, #3fe05a 25%, transparent 25%, transparent 75%, #3fe05a 75%);
+    background-size: 26rpx 26rpx;
+    background-position: 0 0, 13rpx 13rpx;
+    pointer-events: none;
+}
+
+/* ===== 情绪天气 · 今日值班（老功能后置区块） ===== */
+.mood-zone {
+    margin: 22rpx 20rpx 0;
+    border-radius: 28rpx;
+    background: #fffdf8;
+    padding: 20rpx 18rpx;
+    box-shadow: 0 10rpx 22rpx rgba(150, 110, 50, 0.12);
+    box-sizing: border-box;
+}
+.mood-zone-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12rpx;
-    margin-top: -8rpx;
-    margin-bottom: 20rpx;
+    margin-bottom: 14rpx;
 }
-.hero-poke-hint {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44rpx;
-    padding: 6rpx 22rpx;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 999rpx;
-    background: #ffffff;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.22);
-    font-size: 20rpx;
-    font-weight: 800;
-    letter-spacing: 1rpx;
+.mood-zone-title {
+    font-size: 22rpx;
+    font-weight: 900;
     color: #1a1a1a;
-}
-.hero-poke-hint:active {
-    opacity: 0.72;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
 }
 .hero-next {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8rpx;
     padding: 6rpx 14rpx 6rpx 10rpx;
-    border: 3rpx solid #1a1a1a;
+    border: 2rpx solid #1a1a1a;
     border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.22);
+    background: #ffffff;
+    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.16);
+    flex-shrink: 0;
 }
 .hero-next-label {
     font-size: 16rpx;
     font-weight: 700;
-    color: #8a6f4d;
+    color: #8a7560;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
 .hero-next-pet {
-    width: 40rpx;
-    height: 40rpx;
+    width: 38rpx;
+    height: 38rpx;
     flex-shrink: 0;
 }
 .hero-next-name {
@@ -886,33 +1167,13 @@ page {
     transform: translate(1rpx, 1rpx);
 }
 
-/* 开始实验按钮（素材包原图） */
-.hero-start {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    justify-content: center;
-}
-.hero-start-img {
-    width: 600rpx;
-    height: 206rpx;
-    display: block;
-}
-.hero-start:active {
-    transform: translateY(3rpx);
-}
-
-/* ===== 天气 dock（收进 hero-card 内） ===== */
 .dock {
     display: flex;
-    gap: 8rpx;
+    gap: 6rpx;
     width: 100%;
-    background: rgba(255, 255, 255, 0.92);
-    border: 3rpx solid #1a1a1a;
+    background: #fdf6e9;
     border-radius: 20rpx;
-    padding: 10rpx;
-    margin-top: 16rpx;
-    box-shadow: 0 3rpx 0 rgba(26, 26, 26, 0.12);
+    padding: 8rpx;
     box-sizing: border-box;
 }
 .mood-option {
@@ -922,11 +1183,11 @@ page {
     flex-direction: column;
     align-items: center;
     gap: 4rpx;
-    border: 3rpx solid transparent;
+    border: 2rpx solid transparent;
     border-radius: 16rpx;
     background: transparent;
     color: #1a1a1a;
-    padding: 12rpx 2rpx 10rpx;
+    padding: 10rpx 2rpx 8rpx;
     box-sizing: border-box;
     transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
@@ -942,7 +1203,7 @@ page {
     color: #ffffff;
 }
 .mood-option-ico {
-    font-size: 44rpx;
+    font-size: 40rpx;
     line-height: 1;
 }
 .mood-option-label {
@@ -952,9 +1213,8 @@ page {
     line-height: 1;
 }
 
-/* 固定高度 meta 行：未选中提示 / 选中 chips 同位置切换 */
 .mood-meta {
-    min-height: 64rpx;
+    min-height: 56rpx;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -965,11 +1225,11 @@ page {
 .mood-meta-hint {
     font-size: 20rpx;
     font-weight: 600;
-    color: rgba(26, 26, 26, 0.5);
+    color: rgba(26, 26, 26, 0.45);
     letter-spacing: 2rpx;
 }
 .mood-chip {
-    border: 3rpx solid #1a1a1a;
+    border: 2rpx solid #1a1a1a;
     border-radius: 999rpx;
     background: #ffffff;
     color: #1a1a1a;
@@ -998,7 +1258,7 @@ page {
     display: inline-flex;
     align-items: center;
     gap: 6rpx;
-    border: 3rpx solid #1a1a1a;
+    border: 2rpx solid #1a1a1a;
     border-radius: 999rpx;
     background: #ffffff;
     color: #cc4b37;
@@ -1007,275 +1267,29 @@ page {
     font-weight: 700;
     letter-spacing: 1rpx;
     line-height: 1;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.22);
+    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
     animation: chipIn 0.25s ease;
 }
 .mood-reselect:active {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(26, 26, 26, 0.22);
+    box-shadow: 0 0 0 rgba(26, 26, 26, 0.18);
 }
 .mood-reselect-ico {
     font-size: 22rpx;
     line-height: 1;
 }
 
-/* ===== 通用 section ===== */
-.section {
-    padding: 24rpx 32rpx 0;
-}
-
-/* 今日选项：整块 cream 容器 + 竖分隔线 */
-.today-options {
-    border: 3rpx solid #1a1a1a;
-    border-radius: 26rpx;
-    background: #fdf3dd;
-    padding: 22rpx 20rpx 24rpx;
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
-}
-.today-options-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20rpx;
-    padding: 0 6rpx;
-}
-.today-options-pill {
-    display: inline-flex;
-    padding: 10rpx 26rpx;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 999rpx;
-    background: #ffd23b;
-    font-size: 22rpx;
-    font-weight: 900;
-    letter-spacing: 2rpx;
-    color: #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.22);
-}
-.today-options-swap {
-    display: inline-flex;
-    align-items: center;
-    gap: 6rpx;
-    font-size: 20rpx;
-    font-weight: 700;
-    color: #8a6f4d;
-    letter-spacing: 1rpx;
-    padding: 4rpx 6rpx;
-}
-.today-options-swap:active {
-    opacity: 0.65;
-}
-.today-options-swap-ico {
-    font-size: 26rpx;
-    line-height: 1;
-}
-.today-options-row {
-    display: flex;
-    align-items: stretch;
-}
-.today-options-divider {
-    width: 2rpx;
-    margin: 8rpx 0;
-    background: #e0cfae;
-    flex-shrink: 0;
-}
-.today-option {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10rpx;
-    padding: 4rpx 8rpx 2rpx;
-}
-.today-option:active {
-    transform: translateY(2rpx);
-}
-.today-option-icon-wrap {
-    position: relative;
-    width: 88rpx;
-    height: 88rpx;
-}
-.today-option-icon {
-    width: 88rpx;
-    height: 88rpx;
-    display: block;
-}
-.today-option-label {
-    font-size: 22rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    letter-spacing: 1rpx;
-    line-height: 1.1;
-}
-.entry-done {
-    position: absolute;
-    right: -6rpx;
-    top: -6rpx;
-    width: 32rpx;
-    height: 32rpx;
-    border-radius: 50%;
-    background: #cc4b37;
-    color: #ffffff;
-    font-size: 20rpx;
-    font-weight: 900;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2rpx solid #1a1a1a;
-}
-
-/* ===== 数据卡（奶油底 + 图标徽章 + 暖黄进度条 + 右 chevron） ===== */
-.cards-row {
-    display: flex;
-    gap: 16rpx;
-    padding: 24rpx 32rpx 0;
-}
-.stat-card {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 12rpx;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 22rpx;
-    background: #fdf6e3;
-    padding: 20rpx 16rpx;
-    box-sizing: border-box;
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
-}
-.stat-card:active {
-    transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
-}
-.stat-card-icon {
-    width: 56rpx;
-    height: 56rpx;
-    flex-shrink: 0;
-}
-.stat-card-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8rpx;
-}
-.stat-card-title {
-    font-size: 24rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    line-height: 1.15;
-}
-.stat-card-sub {
-    font-size: 18rpx;
-    color: #8a6f4d;
-    font-weight: 500;
-    letter-spacing: 1rpx;
-    line-height: 1.3;
-}
-.stat-card-bar {
-    height: 14rpx;
-    border: 2rpx solid #1a1a1a;
-    border-radius: 999rpx;
-    background: #f2e3c4;
-    overflow: hidden;
-}
-.stat-card-bar-fill {
-    height: 100%;
-    border-radius: 999rpx;
-    background: linear-gradient(90deg, #ffd23b 0%, #ff8a3c 100%);
-    transition: width 0.4s ease;
-}
-.stat-card-chevron {
-    font-size: 40rpx;
-    font-weight: 900;
-    color: #1a1a1a;
-    line-height: 1;
-    flex-shrink: 0;
-}
-
-/* ===== 机器人横幅 ===== */
-.robot-banner {
-    position: relative;
-    margin: 24rpx 32rpx 0;
-    display: flex;
-    align-items: center;
-    gap: 16rpx;
-    background: #1a1a1a;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 22rpx;
-    padding: 20rpx 22rpx;
-    box-sizing: border-box;
-    overflow: hidden;
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.22);
-}
-.robot-banner:active {
-    transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.22);
-}
-.robot-banner-img {
-    width: 100rpx;
-    height: 84rpx;
-    flex-shrink: 0;
-}
-.robot-banner-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6rpx;
-    position: relative;
-    z-index: 1;
-}
-.robot-banner-title {
-    font-size: 26rpx;
-    font-weight: 900;
-    color: #ffffff;
-    letter-spacing: 1rpx;
-    line-height: 1.2;
-}
-.robot-banner-sub {
-    font-size: 20rpx;
-    color: #9ee8b0;
-    letter-spacing: 1rpx;
-}
-.robot-banner-arrow {
-    font-size: 40rpx;
-    font-weight: 900;
-    color: #3fe05a;
-    line-height: 1;
-    flex-shrink: 0;
-    position: relative;
-    z-index: 1;
-}
-.robot-banner-checker {
-    position: absolute;
-    right: -8rpx;
-    bottom: -8rpx;
-    width: 96rpx;
-    height: 56rpx;
-    opacity: 0.35;
-    background-image: repeating-linear-gradient(
-        -45deg,
-        #3fe05a 0,
-        #3fe05a 7rpx,
-        transparent 7rpx,
-        transparent 14rpx
-    );
-    pointer-events: none;
-}
-
 /* ===== 好友挑战卡片 ===== */
 .pk-card {
-    margin: 24rpx 32rpx 0;
-    border: 3rpx solid #1a1a1a;
-    background: #ffffff;
-    box-shadow: 0 4rpx 0 #cc4b37;
+    margin: 22rpx 20rpx 0;
+    background: #fffdf8;
+    box-shadow: 0 10rpx 22rpx rgba(150, 110, 50, 0.14);
     padding: 24rpx 28rpx;
     display: flex;
     flex-direction: column;
     gap: 8rpx;
     animation: fadeIn 0.4s ease;
-    border-radius: 22rpx;
+    border-radius: 28rpx;
 }
 .pk-head {
     display: flex;
@@ -1290,7 +1304,7 @@ page {
 }
 .pk-close {
     font-size: 26rpx;
-    color: #8a6f4d;
+    color: #8a7560;
     padding: 4rpx 10rpx;
 }
 .pk-line {
@@ -1302,7 +1316,7 @@ page {
 }
 .pk-sub {
     font-size: 20rpx;
-    color: #8a6f4d;
+    color: #8a7560;
     letter-spacing: 2rpx;
 }
 .pk-btn {
@@ -1332,7 +1346,7 @@ page {
 .scene-grid {
     display: flex;
     gap: 8rpx;
-    padding: 24rpx 32rpx 0;
+    padding: 22rpx 20rpx 0;
 }
 .scene-card {
     position: relative;
@@ -1391,7 +1405,7 @@ page {
 .tools-row {
     display: flex;
     gap: 16rpx;
-    padding: 24rpx 32rpx 0;
+    padding: 22rpx 20rpx 0;
 }
 .tool {
     flex: 1;
@@ -1401,7 +1415,7 @@ page {
     gap: 10rpx;
     border: 3rpx solid #1a1a1a;
     border-radius: 22rpx;
-    background: #ffffff;
+    background: #fffdf8;
     padding: 20rpx 0;
     box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
 }
@@ -1427,11 +1441,21 @@ page {
 }
 
 .home-footnote {
-    margin-top: 28rpx;
+    margin-top: 26rpx;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6rpx;
     font-size: 20rpx;
     color: #b39b76;
     text-align: center;
     line-height: 1.6;
+}
+.home-footnote-meta {
+    font-size: 18rpx;
+    font-weight: 600;
+    letter-spacing: 2rpx;
+    color: #b39b76;
 }
 
 /* ===== 首次访问引导浮层 ===== */

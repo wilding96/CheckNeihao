@@ -34,7 +34,9 @@ const ASSETS = [
     { src: "pixel_robot.png", targetW: 160 },
     { src: "icon_sun.png", targetW: 132 },
     { src: "icon_bed.png", targetW: 132 },
+    { src: "icon_planet.png", targetW: 132 },
     { src: "icon_chart.png", targetW: 132 },
+    { src: "icon_trophy.png", targetW: 132 },
     { src: "icon_calendar.png", targetW: 96 },
     { src: "icon_flame.png", targetW: 96 },
 ];

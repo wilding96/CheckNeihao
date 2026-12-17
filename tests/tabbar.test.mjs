@@ -12,7 +12,7 @@ const pagesConfig = JSON.parse(
 test("底栏使用新的两个菜单名", () => {
     assert.deepEqual(
         pagesConfig.tabBar.list.map((item) => item.text),
-        ["实验室", "心情卡"],
+        ["实验室", "我的"],
     );
 });
 
