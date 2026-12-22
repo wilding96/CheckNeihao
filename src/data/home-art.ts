@@ -24,6 +24,7 @@ import iconCalendar from "@/static/home-art/icon_calendar.png";
 import iconFlame from "@/static/home-art/icon_flame.png";
 import mascotCheer from "@/static/home-art/mascot_cheer.png";
 import iconRainbow from "@/static/home-art/icon_rainbow.png";
+import iconRainbowSquare from "@/static/home-art/icon_rainbow_square.png";
 
 /** 吉祥物姿态（对应素材包 4 张原图） */
 export type MascotPose = "main" | "back" | "peek" | "star";
@@ -48,6 +49,8 @@ export const ROBOT_SRC = robot;
 export const HAPPY_MASCOT_SRC = mascotCheer;
 /** 每日一题今日诊断屏：内耗正常档彩虹图标（同上裁切透明化） */
 export const ICON_RAINBOW_SRC = iconRainbow;
+/** 首页「今日选项 · 心情卡」方版彩虹贴纸图标（scripts/generate-home-rainbow-icon.mjs 生成） */
+export const ICON_RAINBOW_SQUARE_SRC = iconRainbowSquare;
 
 /** 功能 / 数据卡小图标 */
 export type HomeIconKind =

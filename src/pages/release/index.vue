@@ -60,7 +60,7 @@
                     </view>
                 </view>
 
-                <text v-if="isFishMode" class="rl-fish-hint">摸鱼模式 · 已默认给你选好摸狗狗，点下面直接开摸</text>
+                <text v-if="isFishMode" class="rl-fish-hint">摸鱼模式 · 已默认选好摸狗狗，点「开始释放」直接开摸</text>
                 <text class="rl-section-label">选一个释放器</text>
                 <view class="rl-mech-grid">
                     <view

@@ -189,8 +189,21 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
     assert.match(home, /mode=fish/);
     assert.match(home, /switchTab/);
     assert.match(home, /\/pages\/mood-card\/index/);
-    assert.match(home, /\/14 天解锁混题/);
+    assert.match(home, /打卡 \$\{progress\}\/14 天解锁混题/);
     assert.match(home, /· 排行榜（当前/);
+    assert.match(home, /ICON_RAINBOW_SQUARE_SRC/);
+    assert.ok(
+        readFileSync(
+            resolvePath(root, "src/static/home-art/icon_rainbow_square.png"),
+        ).length > 0,
+        "缺少方版彩虹图标",
+    );
+    const rainbowPng = readFileSync(
+        resolvePath(root, "src/static/home-art/icon_rainbow_square.png"),
+    );
+    assert.equal(rainbowPng.readUInt32BE(16), rainbowPng.readUInt32BE(20), "彩虹图标应为方版");
+    assert.match(read("scripts/generate-home-rainbow-icon.mjs"), /icon_rainbow_square\.png/);
+    assert.match(home, /hero-start-done-arrow/);
     assert.match(home, /trackHomeEntry/);
     assert.match(home, /hover-class=/);
     for (const cls of [
@@ -239,6 +252,7 @@ test("释放页接入 mode=fish：顶栏 tag 与默认摸狗狗", () => {
     assert.match(release, /selectedMech\.value = "puppy"/);
     assert.match(release, /纯属解压/);
     assert.match(release, /:tag="navTag"/);
+    assert.match(release, /已默认选好摸狗狗，点「开始释放」直接开摸/);
 });
 
 test("use-analytics 注册 home_entry_click 与 trackHomeEntry", () => {

@@ -73,7 +73,7 @@
                     <view v-else class="hero-start-done">
                         <view class="hero-start-done-play"></view>
                         <text class="hero-start-done-text">看今日诊断</text>
-                        <text class="hero-start-done-arrow">›</text>
+                        <view class="hero-start-done-arrow"></view>
                     </view>
                 </view>
             </view>
@@ -275,7 +275,7 @@ import {
     START_BUTTON_SRC,
     HERO_MARKS_SRC,
     ROBOT_SRC,
-    ICON_RAINBOW_SRC,
+    ICON_RAINBOW_SQUARE_SRC,
     HOME_ICON,
     type MascotPose,
 } from "@/data/home-art";
@@ -489,7 +489,7 @@ const entryDefs: Record<HomeEntryKey, Entry> = {
     quiz: { key: "quiz", label: "内耗小测", icon: HOME_ICON.quiz },
     rank: { key: "rank", label: "排行榜", icon: HOME_ICON.trophy },
     calendar: { key: "calendar", label: "日历", icon: HOME_ICON.calendar },
-    mood: { key: "mood", label: "心情卡", icon: ICON_RAINBOW_SRC },
+    mood: { key: "mood", label: "心情卡", icon: ICON_RAINBOW_SQUARE_SRC },
 };
 // offset 0 = 设计稿原 5 格（首次/无存档）；读回上次批次在 onMounted
 const entryOffset = ref(0);
@@ -611,7 +611,7 @@ const onMixClick = () => {
     } else {
         trackHomeEntry("mix_locked", { streak: streak.value });
         const progress = Math.min(streak.value, 14);
-        uni.showToast({ title: `连续打卡 ${progress}/14 天解锁混题`, icon: "none" });
+        uni.showToast({ title: `打卡 ${progress}/14 天解锁混题`, icon: "none" });
     }
 };
 
@@ -933,46 +933,56 @@ page {
     opacity: 0.94;
 }
 
-/* 已答态：CSS 画的同款黑底黄边白字胶囊（尺寸/圆角/视觉重量对齐 start_button 原图） */
+/* 已答态：CSS 画的同款黑底黄边白字胶囊（对齐 start_button 原图：可见胶囊 ≈290×86rpx，上留 ~11rpx） */
 .hero-start--done {
-    border-radius: 999rpx;
+    height: 107rpx;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 15rpx;
+    box-sizing: border-box;
 }
 .hero-start-done {
-    width: 310rpx;
-    height: 107rpx;
+    width: 282rpx;
+    height: 78rpx;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10rpx;
+    gap: 7rpx;
     background: #1a1a1a;
-    border: 5rpx solid #ffd34e;
+    border: 4rpx solid #ffd34e;
     border-radius: 999rpx;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    /* 贴纸式双圈（黑缝 + 外细黄圈）+ 右下硬阴影：可见外沿 ≈290×86rpx */
+    box-shadow: 0 0 0 2rpx #1a1a1a, 0 0 0 4rpx #ffd34e, 6rpx 6rpx 0 #1a1a1a;
     animation: heroStartDoneIn 0.26s ease;
 }
 .hero-start-done-play {
     width: 0;
     height: 0;
     border-style: solid;
-    border-width: 11rpx 0 11rpx 18rpx;
+    border-width: 14rpx 0 14rpx 24rpx;
     border-color: transparent transparent transparent #ffffff;
-    margin-right: 2rpx;
+    margin-right: 1rpx;
 }
 .hero-start-done-text {
-    font-size: 36rpx;
+    font-size: 32rpx;
     font-weight: 900;
     color: #ffffff;
-    letter-spacing: 2rpx;
+    letter-spacing: 1rpx;
     line-height: 1;
     white-space: nowrap;
 }
 .hero-start-done-arrow {
-    font-size: 42rpx;
-    font-weight: 900;
-    color: #ffd34e;
-    line-height: 1;
-    margin-left: -2rpx;
+    width: 16rpx;
+    height: 16rpx;
+    box-sizing: border-box;
+    border-right: 6rpx solid #ffd34e;
+    border-bottom: 6rpx solid #ffd34e;
+    border-bottom-right-radius: 3rpx;
+    transform: rotate(-45deg);
+    margin-left: 1rpx;
+    margin-right: 2rpx;
 }
 @keyframes heroStartDoneIn {
     from {
