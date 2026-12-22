@@ -19,8 +19,16 @@
             <!-- ================= 正面 ================= -->
             <view class="mood-card__face mood-card__face--front">
                 <view v-if="card" class="mood-card__clip">
-                    <view class="mood-card__paper" />
-                    <view class="mood-card__hatch" />
+                    <image
+                        v-if="isSecret"
+                        class="mood-card__art"
+                        :src="frontImage"
+                        mode="aspectFill"
+                    />
+                    <template v-if="!isSecret">
+                        <view class="mood-card__paper" />
+                        <view class="mood-card__hatch" />
+                    </template>
 
                     <template v-if="isSecret">
                         <view class="mood-card__egg-glow" />
@@ -39,7 +47,6 @@
                         <view
                             class="mood-card__holo-edge mood-card__holo-edge--right"
                         />
-                        <view class="mood-card__metal-frame" />
                         <view class="mood-card__sparkles">
                             <view
                                 v-for="(spark, index) in eggSparks"
@@ -50,11 +57,21 @@
                         </view>
                     </template>
 
-                    <view class="mood-card__frame" />
-                    <view class="mood-card__corner mood-card__corner--tl" />
-                    <view class="mood-card__corner mood-card__corner--tr" />
-                    <view class="mood-card__corner mood-card__corner--bl" />
-                    <view class="mood-card__corner mood-card__corner--br" />
+                    <template v-if="!isSecret">
+                        <view class="mood-card__frame" />
+                        <view
+                            class="mood-card__corner mood-card__corner--tl"
+                        />
+                        <view
+                            class="mood-card__corner mood-card__corner--tr"
+                        />
+                        <view
+                            class="mood-card__corner mood-card__corner--bl"
+                        />
+                        <view
+                            class="mood-card__corner mood-card__corner--br"
+                        />
+                    </template>
 
                     <view class="mood-card__edition-row">
                         <view
@@ -230,7 +247,16 @@
 
             <!-- ================= 背面 ================= -->
             <view class="mood-card__face mood-card__face--back">
-                <view class="rx-paper">
+                <image
+                    v-if="card && isSecret"
+                    class="mood-card__art mood-card__art--back"
+                    :src="backImage"
+                    mode="aspectFill"
+                />
+                <view
+                    class="rx-paper"
+                    :class="{ 'rx-paper--secret': isSecret }"
+                >
                     <view class="rx-hatch" />
                     <view class="rx-frame" />
                     <view class="rx-star">
@@ -376,11 +402,13 @@ import type {
 } from "@/data/desktop-pets";
 import {
     MOOD_CARD_ART,
+    MOOD_CARD_BACK_IMAGE,
     MOOD_CARD_PRESCRIPTIONS,
     MOOD_CARD_SPECIES_ART,
     MOOD_CARD_SPECIES_DISPLAY,
     MOOD_CARD_SPECIES_MARK,
     MOOD_CARD_SPECIES_SEAL,
+    MOOD_CARD_TEMPLATES,
     formatMoodCardEdition,
     isSecretMoodCardKind,
     parseMoodCardSequence,
@@ -412,6 +440,12 @@ const isSecret = computed(() =>
     props.card ? isSecretMoodCardKind(props.card.kind) : false,
 );
 const isDuo = computed(() => props.card?.kind === "duo");
+
+// 彩蛋 / DUO 用回旧卡面底图（普通卡保持新皮肤，不引用普通卡旧底图）
+const frontImage = computed(() =>
+    props.card ? MOOD_CARD_TEMPLATES[props.card.kind].frontImage : "",
+);
+const backImage = MOOD_CARD_BACK_IMAGE;
 
 const kickerLabel = computed(() => {
     if (!props.card) return "";
@@ -489,6 +523,9 @@ const showPetDeco = computed(
 
 const petSize = computed(() => {
     if (!props.card) return 0;
+    if (isSecret.value) {
+        return Math.round(props.width * (isDuo.value ? 0.34 : 0.48));
+    }
     if (props.card.kind === "duo") return Math.round(props.width * 0.36);
     return Math.round(props.width * 0.56);
 });
@@ -502,7 +539,8 @@ function petArtStyle(entry: PetEntry) {
     } else if (entry.species === "bear") {
         width = Math.round(props.width * 0.44);
     } else {
-        width = Math.round(props.width * 0.77);
+        // 彩蛋卡左侧要让出底图右下角圆章，单宠略收一点
+        width = Math.round(props.width * (isSecret.value ? 0.72 : 0.77));
     }
     const height = Math.round(width / (entry.ratio || 1));
     return {
@@ -522,6 +560,17 @@ const editionStyle = computed(() => ({
 }));
 
 const badgeStyle = computed(() => {
+    if (isSecret.value) {
+        // front-egg.jpg 右下角自带空心圆：圆心 (82.06%, 86.54%)，直径约 20.8% 卡宽
+        const size = Math.round(props.width * 0.21);
+        const offset = Math.round(props.width * 0.0745);
+        return {
+            width: `${size}rpx`,
+            height: `${size}rpx`,
+            right: `${offset}rpx`,
+            bottom: `${offset}rpx`,
+        };
+    }
     const size = Math.round(props.width * 0.2);
     return {
         width: `${size}rpx`,
@@ -605,48 +654,69 @@ const sealLabelStyle = computed(() => ({
 }));
 
 const sealStyle = computed(() => {
-    const size = Math.round(props.width * 0.18);
+    const size = Math.round(props.width * 0.17);
     return {
         width: `${size}rpx`,
         height: `${size}rpx`,
-        top: `${Math.round(props.width * 0.072)}rpx`,
-        right: `${Math.round(props.width * 0.015)}rpx`,
+        top: `${Math.round(props.width * 0.08)}rpx`,
+        right: `${Math.round(props.width * 0.05)}rpx`,
     };
 });
 
 // ── 处方笺背面排版 ──
+// 彩蛋 / DUO 背面是「back.jpg 画面 + 下方奶油纸面板」，字号按纸面板高度收紧
 const rxTitleStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.118)}rpx`,
-    letterSpacing: `${Math.round(props.width * 0.008)}rpx`,
+    fontSize: `${Math.round(props.width * (isSecret.value ? 0.056 : 0.118))}rpx`,
+    letterSpacing: `${Math.round(props.width * (isSecret.value ? 0.004 : 0.008))}rpx`,
 }));
 
-const rxLabelStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * (isDuo.value ? 0.04 : 0.044))}rpx`,
-}));
+const rxLabelStyle = computed(() => {
+    if (isSecret.value) {
+        return {
+            fontSize: `${Math.round(props.width * (isDuo.value ? 0.034 : 0.038))}rpx`,
+        };
+    }
+    return {
+        fontSize: `${Math.round(props.width * (isDuo.value ? 0.04 : 0.044))}rpx`,
+    };
+});
 
-const rxKickerStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * (isDuo.value ? 0.028 : 0.03))}rpx`,
-}));
+const rxKickerStyle = computed(() => {
+    if (isSecret.value) {
+        return { fontSize: `${Math.round(props.width * 0.027)}rpx` };
+    }
+    return {
+        fontSize: `${Math.round(props.width * (isDuo.value ? 0.028 : 0.03))}rpx`,
+    };
+});
 
 const rxTinyStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.032)}rpx`,
+    fontSize: `${Math.round(props.width * (isSecret.value ? 0.028 : 0.032))}rpx`,
 }));
 
 const rxTagStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.038)}rpx`,
+    fontSize: `${Math.round(props.width * (isSecret.value ? 0.032 : 0.038))}rpx`,
 }));
 
-const rxAdviceStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.053)}rpx`,
-}));
+const rxAdviceStyle = computed(() => {
+    if (isSecret.value) {
+        return {
+            fontSize: `${Math.round(props.width * (isDuo.value ? 0.0385 : 0.044))}rpx`,
+        };
+    }
+    return { fontSize: `${Math.round(props.width * 0.053)}rpx` };
+});
 
 const rxNoteStyle = computed(() => ({
-    fontSize: `${Math.round(props.width * 0.05)}rpx`,
+    fontSize: `${Math.round(props.width * (isSecret.value ? 0.04 : 0.05))}rpx`,
 }));
 
-const rxAvatarSize = computed(() =>
-    Math.round(props.width * (isDuo.value ? 0.09 : 0.185)),
-);
+const rxAvatarSize = computed(() => {
+    if (isSecret.value) {
+        return Math.round(props.width * (isDuo.value ? 0.072 : 0.1));
+    }
+    return Math.round(props.width * (isDuo.value ? 0.09 : 0.185));
+});
 
 const rxAvatarStyle = computed(() => ({
     width: `${rxAvatarSize.value}rpx`,
@@ -656,6 +726,14 @@ const rxAvatarStyle = computed(() => ({
 const rxMascotSize = computed(() => Math.round(rxAvatarSize.value * 0.82));
 
 const rxStampStyle = computed(() => {
+    if (isSecret.value) {
+        const size = Math.round(props.width * 0.15);
+        return {
+            width: `${size}rpx`,
+            height: `${size}rpx`,
+            fontSize: `${Math.round(props.width * 0.062)}rpx`,
+        };
+    }
     const size = Math.round(props.width * 0.2);
     return {
         width: `${size}rpx`,
@@ -937,21 +1015,27 @@ const cardStyle = computed(() => ({
         linear-gradient(165deg, #fffdf7 0%, #fef8ee 48%, #fbf1e0 100%);
 }
 
+/* 彩蛋 / DUO：旧卡面底图铺满，去掉与底图打架的奶油纸底和描边 */
 .mood-card--egg .mood-card__clip {
-    border-color: #5b4a3a;
-    background:
-        radial-gradient(
-            circle at 20% 12%,
-            rgba(255, 255, 255, 0.75) 0%,
-            rgba(255, 255, 255, 0) 46%
-        ),
-        linear-gradient(
-            158deg,
-            #fffaf4 0%,
-            #fdf0f7 30%,
-            #f0f4ff 60%,
-            #fff4e6 100%
-        );
+    border: 0;
+    background: transparent;
+}
+
+.mood-card__art {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.mood-card__art--back {
+    z-index: 0;
 }
 
 .mood-card__paper {
@@ -1109,19 +1193,7 @@ const cardStyle = computed(() => ({
 }
 
 .mood-card__metal-frame {
-    position: absolute;
-    top: 2.2%;
-    right: 4.6%;
-    bottom: 2.2%;
-    left: 4.6%;
-    z-index: 4;
-    border: 3rpx solid rgba(206, 202, 222, 0.95);
-    border-radius: 24rpx;
-    box-shadow:
-        inset 0 0 0 1rpx rgba(255, 255, 255, 0.78),
-        inset 0 0 16rpx rgba(170, 190, 220, 0.24),
-        0 0 12rpx rgba(196, 210, 232, 0.4);
-    pointer-events: none;
+    display: none;
 }
 
 /* ── 内金线框 + 四角金线角花 ── */
@@ -1219,6 +1291,22 @@ const cardStyle = computed(() => ({
     right: 5.9%;
     bottom: 3.4%;
     transform: scale(-1, -1);
+}
+
+/* ── 彩蛋 / DUO 正面：内容收进旧底图的浅色中区，避开四角电路装饰 ── */
+.mood-card--egg .mood-card__content {
+    top: 12.5%;
+    right: 11.5%;
+    bottom: 12.5%;
+    left: 11.5%;
+}
+
+.mood-card--egg .mood-card__edition-row {
+    top: 3%;
+}
+
+.mood-card--egg .mood-card__holo-edge {
+    opacity: 0.45;
 }
 
 /* ── 顶部限量编号 pill ── */
@@ -2071,6 +2159,145 @@ const cardStyle = computed(() => ({
 
 .rx-footer-sign {
     font-weight: 700;
+}
+
+/* ── 彩蛋 / DUO 背面：back.jpg 画面铺满 + 下方内缩奶油纸面板 ── */
+.rx-paper.rx-paper--secret {
+    top: 51.5%;
+    right: 4.2%;
+    bottom: 1.2%;
+    left: 4.2%;
+    padding: 9rpx 16rpx 8rpx;
+    border: 3rpx solid #24201f;
+    border-radius: 26rpx 26rpx 34rpx 34rpx;
+    background:
+        radial-gradient(
+            circle at 86% 10%,
+            rgba(255, 235, 190, 0.5) 0%,
+            rgba(255, 235, 190, 0) 46%
+        ),
+        linear-gradient(165deg, #fffaf0 0%, #fff6ea 55%, #fcebd4 100%);
+    box-shadow: 4rpx 5rpx 0 rgba(36, 32, 31, 0.88);
+}
+
+.rx-paper--secret .rx-hatch {
+    opacity: 0.7;
+}
+
+.rx-paper--secret .rx-frame,
+.rx-paper--secret .rx-corner {
+    display: none;
+}
+
+.rx-paper--secret .rx-star {
+    top: 4rpx;
+    right: 8rpx;
+    width: 32rpx;
+    height: 32rpx;
+}
+
+.rx-paper--secret .rx-header {
+    margin-top: 0;
+    gap: 1.4%;
+}
+
+.rx-paper--secret .rx-avatar-group {
+    gap: 6rpx;
+}
+
+.rx-paper--secret .rx-pet-label {
+    line-height: 1.1;
+}
+
+.rx-paper--secret .rx-kicker {
+    padding: 4rpx 10rpx;
+    border-width: 2rpx;
+    line-height: 1.1;
+}
+
+.rx-paper--secret .rx-title-row {
+    margin-top: 5rpx;
+    gap: 3%;
+}
+
+.rx-paper--secret .rx-title-line {
+    height: 2rpx;
+    background-image: repeating-linear-gradient(
+        90deg,
+        rgba(74, 55, 40, 0.42) 0,
+        rgba(74, 55, 40, 0.42) 8rpx,
+        rgba(74, 55, 40, 0) 8rpx,
+        rgba(74, 55, 40, 0) 15rpx
+    );
+}
+
+.rx-paper--secret .rx-body {
+    padding-top: 4rpx;
+}
+
+.rx-paper--secret .rx-advice-list {
+    gap: 3rpx;
+}
+
+.rx-paper--secret .rx-advice-tag {
+    margin-bottom: 0;
+    line-height: 1.15;
+}
+
+.rx-paper--secret .rx-pet-advice {
+    line-height: 1.38;
+}
+
+.rx-paper--secret .rx-note-zone {
+    margin-top: 4rpx;
+    padding: 4rpx 14rpx;
+    border-radius: 16rpx;
+    background: rgba(255, 253, 247, 0.72);
+}
+
+.rx-paper--secret .rx-note-zone--stamped:not(.rx-note-zone--stamp-only) {
+    padding-right: 28%;
+}
+
+.rx-paper--secret .rx-note-placeholder {
+    max-width: 96%;
+    line-height: 1.5;
+}
+
+.rx-paper--secret .rx-note-text {
+    line-height: 1.4;
+}
+
+.rx-paper--secret .rx-stamp {
+    border-width: 2rpx;
+    box-shadow:
+        inset 0 0 0 1rpx rgba(242, 90, 78, 0.26),
+        0 0 8rpx rgba(242, 90, 78, 0.16);
+}
+
+.rx-paper--secret .rx-note-zone:not(.rx-note-zone--stamp-only) .rx-stamp {
+    right: 3%;
+}
+
+.rx-paper--secret .rx-stamp-cn {
+    font-size: 0.56em;
+    letter-spacing: 0;
+}
+
+.rx-paper--secret .rx-stamp-date {
+    margin-top: 1rpx;
+    font-size: 0.34em;
+    letter-spacing: 0;
+}
+
+.rx-paper--secret .rx-footer {
+    gap: 8rpx;
+    padding-top: 4rpx;
+}
+
+.rx-paper--secret .rx-footer-copy,
+.rx-paper--secret .rx-footer-sign {
+    letter-spacing: 0;
 }
 
 @keyframes eggGlow {

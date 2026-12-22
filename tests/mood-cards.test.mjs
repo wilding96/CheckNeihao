@@ -327,3 +327,25 @@ test("五审修复：图鉴墙等比缩放、正面提示顺序、能量格与 D
     // DUO 正面 kicker 收短为「双宠 · NEI HAO」
     assert.match(cardComponent, /if \(props\.card\.kind === "duo"\) return "双宠";/);
 });
+
+test("彩蛋/DUO 用回旧卡面底图，普通卡保持新皮肤", () => {
+    const cardComponent = read("src/components/mood-card.vue");
+
+    // 正面底图只在彩蛋/DUO 分支渲染，路径取自 MOOD_CARD_TEMPLATES
+    assert.match(cardComponent, /MOOD_CARD_TEMPLATES/);
+    assert.match(cardComponent, /const frontImage = computed/);
+    assert.match(cardComponent, /MOOD_CARD_BACK_IMAGE/);
+    assert.match(cardComponent, /v-if="isSecret"[\s\S]{0,120}mood-card__art/);
+    assert.match(cardComponent, /:src="frontImage"/);
+
+    // 背面：back.jpg 铺满 + 内缩奶油纸面板
+    assert.match(cardComponent, /mood-card__art--back/);
+    assert.match(cardComponent, /:src="backImage"/);
+    assert.match(cardComponent, /'rx-paper--secret': isSecret/);
+    assert.match(cardComponent, /\.rx-paper\.rx-paper--secret\s*\{/);
+
+    // 普通卡继续保持 item 36 新皮肤，不引用普通卡旧底图 front-normal
+    assert.doesNotMatch(cardComponent, /front-normal/);
+    assert.match(cardComponent, /mood-card__paper/);
+    assert.match(cardComponent, /class="rx-paper"/);
+});

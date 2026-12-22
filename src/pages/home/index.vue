@@ -291,7 +291,7 @@ const selectedMood = computed(
 // 戳一戳互动会临时覆盖气泡文案，结束后回落到情绪天气态
 const pokeLine = ref("");
 const speechText = computed(
-    () => pokeLine.value || selectedMood.value?.reply || "今天状态不错，左脑请点肥吧。",
+    () => pokeLine.value || selectedMood.value?.reply || "今天状态不错，给自己点个赞吧。",
 );
 
 // 天气 → 吉祥物姿态（素材包 4 姿态）
