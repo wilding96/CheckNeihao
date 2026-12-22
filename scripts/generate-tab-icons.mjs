@@ -2,6 +2,18 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PNG } from "pngjs";
 
+/**
+ * 底栏 tab 图标生成脚本（81×81 透明底 PNG，4× 超采样）。
+ *
+ * 新设计规范（对齐心情卡 / 首页贴纸风）：
+ * - 未选中：暖灰 #746E68 单色手绘线稿，白底上清晰，不铺色块
+ * - 选中：暖黄 #FFD34E 圆角贴纸底块（粗墨黑描边 + 右下错位硬阴影 + 微旋转），
+ *   图案墨黑粗线 + 珊瑚红 / 奶油白点缀
+ * - 实验室 = 手绘烧瓶 + 气泡 + 小星星；心情卡 = 橘猫头（wink）
+ *
+ * 运行：node scripts/generate-tab-icons.mjs
+ */
+
 const ROOT = resolve(import.meta.dirname, "..");
 const OUTPUT_DIR = resolve(ROOT, "src/static/tabbar");
 const SIZE = 81;
@@ -10,9 +22,11 @@ const WORK_SIZE = SIZE * SCALE;
 
 const COLORS = {
     inactive: "#746E68",
-    activeIcon: "#FFFCF7",
-    active: "#CC4B37",
-    shadow: "#933427",
+    ink: "#24201F",
+    yellow: "#FFD34E",
+    coral: "#FF6659",
+    cream: "#FFF6EA",
+    cat: "#F5A64B",
 };
 
 function parseColor(hex) {
@@ -51,188 +65,572 @@ function segmentDistance(px, py, x1, y1, x2, y2) {
     return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
 }
 
-function renderIcon(drawShapes) {
-    const highResolution = Buffer.alloc(WORK_SIZE * WORK_SIZE * 4);
+function pointInPolygon(x, y, points) {
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+        const [xi, yi] = points[i];
+        const [xj, yj] = points[j];
+        const intersect =
+            yi > y !== yj > y &&
+            x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+        if (intersect) inside = !inside;
+    }
+    return inside;
+}
+
+function polylineDistance(px, py, points, closed) {
+    let best = Infinity;
+    for (let i = 0; i < points.length - 1; i += 1) {
+        const [x1, y1] = points[i];
+        const [x2, y2] = points[i + 1];
+        best = Math.min(best, segmentDistance(px, py, x1, y1, x2, y2));
+    }
+    if (closed) {
+        const [x1, y1] = points[points.length - 1];
+        const [x2, y2] = points[0];
+        best = Math.min(best, segmentDistance(px, py, x1, y1, x2, y2));
+    }
+    return best;
+}
+
+function boundsOfPoints(points) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of points) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+    }
+    return { minX, minY, maxX, maxY };
+}
+
+function ellipsePoints(cx, cy, rx, ry, steps = 40) {
+    const points = [];
+    for (let i = 0; i < steps; i += 1) {
+        const angle = (i / steps) * Math.PI * 2;
+        points.push([cx + Math.cos(angle) * rx, cy + Math.sin(angle) * ry]);
+    }
+    points.push(points[0]);
+    return points;
+}
+
+function createRenderer() {
+    const buffer = Buffer.alloc(WORK_SIZE * WORK_SIZE * 4);
+    let transform = { cx: 0, cy: 0, cos: 1, sin: 0, dx: 0, dy: 0 };
 
     const paint = (x, y, color) => {
         if (x < 0 || y < 0 || x >= WORK_SIZE || y >= WORK_SIZE) return;
         const offset = (y * WORK_SIZE + x) * 4;
-        highResolution[offset] = color.r;
-        highResolution[offset + 1] = color.g;
-        highResolution[offset + 2] = color.b;
-        highResolution[offset + 3] = color.a;
+        buffer[offset] = color.r;
+        buffer[offset + 1] = color.g;
+        buffer[offset + 2] = color.b;
+        buffer[offset + 3] = color.a;
     };
 
-    const fillRoundedRect = (box, color) => {
-        const minX = Math.floor(box.x * SCALE);
-        const maxX = Math.ceil((box.x + box.width) * SCALE);
-        const minY = Math.floor(box.y * SCALE);
-        const maxY = Math.ceil((box.y + box.height) * SCALE);
-        for (let y = minY; y < maxY; y += 1) {
-            for (let x = minX; x < maxX; x += 1) {
-                const px = (x + 0.5) / SCALE;
-                const py = (y + 0.5) / SCALE;
-                if (roundedRectDistance(px, py, box) <= 0) {
+    const toGlobal = (x, y) => {
+        const rx = x - transform.cx;
+        const ry = y - transform.cy;
+        return [
+            transform.cx +
+                transform.cos * rx -
+                transform.sin * ry +
+                transform.dx,
+            transform.cy +
+                transform.sin * rx +
+                transform.cos * ry +
+                transform.dy,
+        ];
+    };
+
+    const toLocal = (x, y) => {
+        const gx = x - transform.cx - transform.dx;
+        const gy = y - transform.cy - transform.dy;
+        return [
+            transform.cx + transform.cos * gx + transform.sin * gy,
+            transform.cy - transform.sin * gx + transform.cos * gy,
+        ];
+    };
+
+    const rasterize = (box, predicate, color) => {
+        const corners = [
+            toGlobal(box.minX, box.minY),
+            toGlobal(box.maxX, box.minY),
+            toGlobal(box.maxX, box.maxY),
+            toGlobal(box.minX, box.maxY),
+        ];
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const [x, y] of corners) {
+            minX = Math.min(minX, x);
+            minY = Math.min(minY, y);
+            maxX = Math.max(maxX, x);
+            maxY = Math.max(maxY, y);
+        }
+        const startX = Math.max(0, Math.floor(minX * SCALE) - 1);
+        const endX = Math.min(WORK_SIZE, Math.ceil(maxX * SCALE) + 1);
+        const startY = Math.max(0, Math.floor(minY * SCALE) - 1);
+        const endY = Math.min(WORK_SIZE, Math.ceil(maxY * SCALE) + 1);
+        for (let y = startY; y < endY; y += 1) {
+            for (let x = startX; x < endX; x += 1) {
+                const [lx, ly] = toLocal((x + 0.5) / SCALE, (y + 0.5) / SCALE);
+                if (lp_ok(lx, ly, box) && predicate(lx, ly)) {
                     paint(x, y, color);
                 }
             }
         }
     };
 
-    const strokeRoundedRect = (box, thickness, color) => {
-        const minX = Math.floor(box.x * SCALE);
-        const maxX = Math.ceil((box.x + box.width) * SCALE);
-        const minY = Math.floor(box.y * SCALE);
-        const maxY = Math.ceil((box.y + box.height) * SCALE);
-        for (let y = minY; y < maxY; y += 1) {
-            for (let x = minX; x < maxX; x += 1) {
-                const px = (x + 0.5) / SCALE;
-                const py = (y + 0.5) / SCALE;
-                if (
-                    Math.abs(roundedRectDistance(px, py, box)) <=
-                    thickness / 2
-                ) {
-                    paint(x, y, color);
-                }
-            }
-        }
-    };
+    const lp_ok = (x, y, box) =>
+        x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
 
-    const strokeCircle = (cx, cy, radius, thickness, color) => {
-        const minX = Math.floor((cx - radius - thickness) * SCALE);
-        const maxX = Math.ceil((cx + radius + thickness) * SCALE);
-        const minY = Math.floor((cy - radius - thickness) * SCALE);
-        const maxY = Math.ceil((cy + radius + thickness) * SCALE);
-        for (let y = minY; y < maxY; y += 1) {
-            for (let x = minX; x < maxX; x += 1) {
-                const px = (x + 0.5) / SCALE;
-                const py = (y + 0.5) / SCALE;
-                if (
-                    Math.abs(Math.hypot(px - cx, py - cy) - radius) <=
-                    thickness / 2
-                ) {
-                    paint(x, y, color);
-                }
-            }
-        }
-    };
+    const renderer = {
+        transform: { ...transform },
 
-    const drawLine = (x1, y1, x2, y2, thickness, color) => {
-        const minX = Math.floor((Math.min(x1, x2) - thickness) * SCALE);
-        const maxX = Math.ceil((Math.max(x1, x2) + thickness) * SCALE);
-        const minY = Math.floor((Math.min(y1, y2) - thickness) * SCALE);
-        const maxY = Math.ceil((Math.max(y1, y2) + thickness) * SCALE);
-        for (let y = minY; y < maxY; y += 1) {
-            for (let x = minX; x < maxX; x += 1) {
-                const px = (x + 0.5) / SCALE;
-                const py = (y + 0.5) / SCALE;
-                if (
-                    segmentDistance(px, py, x1, y1, x2, y2) <=
-                    thickness / 2
-                ) {
-                    paint(x, y, color);
-                }
-            }
-        }
-    };
+        rotate(angleDeg, cx, cy, dx, dy, draw) {
+            const previous = transform;
+            const radians = (angleDeg * Math.PI) / 180;
+            transform = {
+                cx,
+                cy,
+                cos: Math.cos(radians),
+                sin: Math.sin(radians),
+                dx,
+                dy,
+            };
+            draw();
+            transform = previous;
+        },
 
-    drawShapes({
-        fillRoundedRect,
-        strokeRoundedRect,
-        strokeCircle,
-        drawLine,
-    });
-
-    const png = new PNG({ width: SIZE, height: SIZE });
-    for (let y = 0; y < SIZE; y += 1) {
-        for (let x = 0; x < SIZE; x += 1) {
-            let alphaSum = 0;
-            let redSum = 0;
-            let greenSum = 0;
-            let blueSum = 0;
-            for (let sy = 0; sy < SCALE; sy += 1) {
-                for (let sx = 0; sx < SCALE; sx += 1) {
-                    const offset =
-                        (((y * SCALE + sy) * WORK_SIZE + x * SCALE + sx) * 4);
-                    const alpha = highResolution[offset + 3];
-                    alphaSum += alpha;
-                    redSum += highResolution[offset] * alpha;
-                    greenSum += highResolution[offset + 1] * alpha;
-                    blueSum += highResolution[offset + 2] * alpha;
-                }
-            }
-            const outputOffset = (y * SIZE + x) * 4;
-            png.data[outputOffset + 3] = Math.round(
-                alphaSum / (SCALE * SCALE),
+        fillRoundedRect(box, color) {
+            rasterize(
+                {
+                    minX: box.x - 0.5,
+                    maxX: box.x + box.width + 0.5,
+                    minY: box.y - 0.5,
+                    maxY: box.y + box.height + 0.5,
+                },
+                (x, y) => roundedRectDistance(x, y, box) <= 0,
+                color,
             );
-            if (alphaSum > 0) {
-                png.data[outputOffset] = Math.round(redSum / alphaSum);
-                png.data[outputOffset + 1] = Math.round(greenSum / alphaSum);
-                png.data[outputOffset + 2] = Math.round(blueSum / alphaSum);
+        },
+
+        strokeRoundedRect(box, thickness, color) {
+            rasterize(
+                {
+                    minX: box.x - thickness,
+                    maxX: box.x + box.width + thickness,
+                    minY: box.y - thickness,
+                    maxY: box.y + box.height + thickness,
+                },
+                (x, y) =>
+                    Math.abs(roundedRectDistance(x, y, box)) <= thickness / 2,
+                color,
+            );
+        },
+
+        fillCircle(cx, cy, radius, color) {
+            rasterize(
+                {
+                    minX: cx - radius - 0.5,
+                    maxX: cx + radius + 0.5,
+                    minY: cy - radius - 0.5,
+                    maxY: cy + radius + 0.5,
+                },
+                (x, y) => Math.hypot(x - cx, y - cy) <= radius,
+                color,
+            );
+        },
+
+        strokeCircle(cx, cy, radius, thickness, color) {
+            rasterize(
+                {
+                    minX: cx - radius - thickness,
+                    maxX: cx + radius + thickness,
+                    minY: cy - radius - thickness,
+                    maxY: cy + radius + thickness,
+                },
+                (x, y) =>
+                    Math.abs(Math.hypot(x - cx, y - cy) - radius) <=
+                    thickness / 2,
+                color,
+            );
+        },
+
+        fillEllipse(cx, cy, rx, ry, color) {
+            rasterize(
+                {
+                    minX: cx - rx - 0.5,
+                    maxX: cx + rx + 0.5,
+                    minY: cy - ry - 0.5,
+                    maxY: cy + ry + 0.5,
+                },
+                (x, y) =>
+                    ((x - cx) * (x - cx)) / (rx * rx) +
+                        ((y - cy) * (y - cy)) / (ry * ry) <=
+                    1,
+                color,
+            );
+        },
+
+        fillPolygon(points, color) {
+            const { minX, minY, maxX, maxY } = boundsOfPoints(points);
+            rasterize(
+                {
+                    minX: minX - 0.5,
+                    maxX: maxX + 0.5,
+                    minY: minY - 0.5,
+                    maxY: maxY + 0.5,
+                },
+                (x, y) => pointInPolygon(x, y, points),
+                color,
+            );
+        },
+
+        strokePolyline(points, thickness, color, closed = false) {
+            const { minX, minY, maxX, maxY } = boundsOfPoints(points);
+            rasterize(
+                {
+                    minX: minX - thickness,
+                    maxX: maxX + thickness,
+                    minY: minY - thickness,
+                    maxY: maxY + thickness,
+                },
+                (x, y) =>
+                    polylineDistance(x, y, points, closed) <= thickness / 2,
+                color,
+            );
+        },
+
+        drawLine(x1, y1, x2, y2, thickness, color) {
+            renderer.strokePolyline(
+                [
+                    [x1, y1],
+                    [x2, y2],
+                ],
+                thickness,
+                color,
+            );
+        },
+
+        star(cx, cy, outer, inner, points, rotationDeg, color) {
+            const polygon = [];
+            const count = points * 2;
+            for (let i = 0; i < count; i += 1) {
+                const radius = i % 2 === 0 ? outer : inner;
+                const angle =
+                    ((rotationDeg + (i / count) * 360) * Math.PI) / 180;
+                polygon.push([
+                    cx + Math.cos(angle) * radius,
+                    cy + Math.sin(angle) * radius,
+                ]);
             }
-        }
-    }
-    return PNG.sync.write(png);
+            renderer.fillPolygon(polygon, color);
+            return polygon;
+        },
+
+        downsample() {
+            const png = new PNG({ width: SIZE, height: SIZE });
+            for (let y = 0; y < SIZE; y += 1) {
+                for (let x = 0; x < SIZE; x += 1) {
+                    let alphaSum = 0;
+                    let redSum = 0;
+                    let greenSum = 0;
+                    let blueSum = 0;
+                    for (let sy = 0; sy < SCALE; sy += 1) {
+                        for (let sx = 0; sx < SCALE; sx += 1) {
+                            const offset =
+                                ((y * SCALE + sy) * WORK_SIZE +
+                                    x * SCALE +
+                                    sx) *
+                                4;
+                            const alpha = buffer[offset + 3];
+                            alphaSum += alpha;
+                            redSum += buffer[offset] * alpha;
+                            greenSum += buffer[offset + 1] * alpha;
+                            blueSum += buffer[offset + 2] * alpha;
+                        }
+                    }
+                    const outputOffset = (y * SIZE + x) * 4;
+                    png.data[outputOffset + 3] = Math.round(
+                        alphaSum / (SCALE * SCALE),
+                    );
+                    if (alphaSum > 0) {
+                        png.data[outputOffset] = Math.round(redSum / alphaSum);
+                        png.data[outputOffset + 1] = Math.round(
+                            greenSum / alphaSum,
+                        );
+                        png.data[outputOffset + 2] = Math.round(
+                            blueSum / alphaSum,
+                        );
+                    }
+                }
+            }
+            return PNG.sync.write(png);
+        },
+    };
+
+    return renderer;
 }
 
-function drawFlask({ strokeCircle, drawLine }, color) {
+function renderIcon(drawShapes) {
+    const renderer = createRenderer();
+    const colors = Object.fromEntries(
+        Object.entries(COLORS).map(([key, hex]) => [key, parseColor(hex)]),
+    );
+    drawShapes(renderer, colors);
+    return renderer.downsample();
+}
+
+// ── 贴纸底块：暖黄圆角块 + 墨黑粗描边 + 右下错位硬阴影 + 微旋转 ──
+const STICKER_BOX = { x: 9, y: 10.5, width: 51, height: 51, radius: 15.5 };
+const STICKER_CENTER = [34.5, 36];
+const STICKER_ROTATE = -5;
+const STICKER_STROKE = 5.5;
+const STICKER_SHADOW = [4.5, 4.5];
+
+function drawSticker(renderer, colors) {
+    renderer.rotate(
+        STICKER_ROTATE,
+        STICKER_CENTER[0],
+        STICKER_CENTER[1],
+        STICKER_SHADOW[0],
+        STICKER_SHADOW[1],
+        () => {
+            renderer.fillRoundedRect(STICKER_BOX, colors.ink);
+        },
+    );
+    renderer.rotate(
+        STICKER_ROTATE,
+        STICKER_CENTER[0],
+        STICKER_CENTER[1],
+        0,
+        0,
+        () => {
+            renderer.fillRoundedRect(STICKER_BOX, colors.yellow);
+            renderer.strokeRoundedRect(
+                STICKER_BOX,
+                STICKER_STROKE,
+                colors.ink,
+            );
+        },
+    );
+}
+
+function withSticker(renderer, colors, drawIcon) {
+    drawSticker(renderer, colors);
+    renderer.rotate(
+        STICKER_ROTATE,
+        STICKER_CENTER[0],
+        STICKER_CENTER[1],
+        0,
+        0,
+        () => {
+            drawIcon();
+        },
+    );
+}
+
+// ── 实验室：手绘烧瓶 + 珊瑚红气泡 + 奶油白小星星 ──
+function drawLabActive(renderer, colors) {
+    withSticker(renderer, colors, () => {
+        // 液体（珊瑚红）先铺，再压墨黑描边
+        renderer.fillPolygon(
+            [
+                [24.2, 40.4],
+                [45.2, 40.4],
+                [47.8, 46.8],
+                [21.8, 46.8],
+            ],
+            colors.coral,
+        );
+        // 瓶口
+        renderer.drawLine(28.2, 21.4, 41.2, 21.4, 4.6, colors.ink);
+        // 瓶颈
+        renderer.drawLine(28.8, 21.4, 28.8, 30, 4.4, colors.ink);
+        renderer.drawLine(40.6, 21.4, 40.6, 30, 4.4, colors.ink);
+        // 瓶身斜边 + 圆润瓶底
+        renderer.drawLine(28.8, 30, 20.8, 48.4, 4.4, colors.ink);
+        renderer.drawLine(40.6, 30, 48.6, 48.4, 4.4, colors.ink);
+        renderer.drawLine(20.8, 48.4, 48.6, 48.4, 4.8, colors.ink);
+        // 液面高光
+        renderer.drawLine(28.6, 43.8, 36.4, 43.8, 1.8, colors.cream);
+        // 气泡（珊瑚红 + 墨黑细描边）
+        renderer.fillCircle(37.4, 34.4, 3.2, colors.coral);
+        renderer.strokeCircle(37.4, 34.4, 3.2, 1.8, colors.ink);
+        renderer.fillCircle(29.8, 37.4, 1.9, colors.coral);
+        renderer.strokeCircle(29.8, 37.4, 1.9, 1.4, colors.ink);
+        // 瓶口右侧飘出的气泡
+        renderer.fillCircle(47.2, 25.6, 2.8, colors.coral);
+        renderer.strokeCircle(47.2, 25.6, 2.8, 1.8, colors.ink);
+        // 奶油白小星星（呼应「实验室」+ 新设计星星元素）
+        renderer.star(20.6, 25.8, 5.2, 2.0, 4, -90, colors.ink);
+        renderer.star(20.6, 25.8, 3.8, 1.4, 4, -90, colors.cream);
+    });
+}
+
+function drawLabInactive(renderer, colors) {
+    const gray = colors.inactive;
+    const thickness = 5;
     // 瓶口
-    drawLine(32, 19, 49, 19, 5, color);
+    renderer.drawLine(28.5, 15.5, 52, 15.5, thickness, gray);
     // 瓶颈
-    drawLine(32, 19, 32, 31, 5, color);
-    drawLine(49, 19, 49, 31, 5, color);
-    // 瓶身斜边（三角烧瓶）
-    drawLine(32, 31, 20, 57, 5, color);
-    drawLine(49, 31, 61, 57, 5, color);
-    // 瓶底
-    drawLine(20, 57, 61, 57, 5, color);
+    renderer.drawLine(29.6, 15.5, 29.6, 30, thickness, gray);
+    renderer.drawLine(50.9, 15.5, 50.9, 30, thickness, gray);
+    // 瓶身斜边 + 瓶底
+    renderer.drawLine(29.6, 30, 18.4, 57.5, thickness, gray);
+    renderer.drawLine(50.9, 30, 62.1, 57.5, thickness, gray);
+    renderer.drawLine(18.4, 57.5, 62.1, 57.5, thickness, gray);
     // 液面
-    drawLine(24, 48, 57, 48, 4.5, color);
+    renderer.drawLine(23.4, 45.6, 57.1, 45.6, 4.4, gray);
     // 气泡
-    strokeCircle(34, 53, 3, 3, color);
-    strokeCircle(47, 53, 2.4, 3, color);
+    renderer.strokeCircle(33.4, 51.8, 3, 3.2, gray);
+    renderer.strokeCircle(45.6, 51.8, 2.4, 3.2, gray);
+    // 瓶口上方的小气泡
+    renderer.strokeCircle(43.4, 24.4, 3, 3.4, gray);
 }
 
-function drawCatHead({ strokeCircle, drawLine }, color) {
-    // 猫头轮廓
-    strokeCircle(40.5, 45, 21, 5, color);
-    // 双耳（左耳 / 右耳）
-    drawLine(23, 33, 17, 13, 5, color);
-    drawLine(17, 13, 36, 23, 5, color);
-    drawLine(58, 33, 64, 13, 5, color);
-    drawLine(64, 13, 45, 23, 5, color);
-    // 双眼
-    strokeCircle(32, 44, 2.4, 4.5, color);
-    strokeCircle(49, 44, 2.4, 4.5, color);
-    // 小嘴
-    drawLine(37, 52, 40.5, 55.5, 3.5, color);
-    drawLine(44, 52, 40.5, 55.5, 3.5, color);
-}
-
-function saveIcon(name, iconDrawer, active) {
-    const iconColor = parseColor(active ? COLORS.activeIcon : COLORS.inactive);
-    const activeColor = parseColor(COLORS.active);
-    const shadowColor = parseColor(COLORS.shadow);
-    const png = renderIcon((shapes) => {
-        if (active) {
-            shapes.fillRoundedRect(
-                { x: 7, y: 11, width: 69, height: 60, radius: 16 },
-                shadowColor,
-            );
-            shapes.fillRoundedRect(
-                { x: 5, y: 9, width: 69, height: 60, radius: 16 },
-                activeColor,
-            );
+// ── 心情卡：橘猫头（左眼圆点 + 右眼 wink，奶油白口鼻、珊瑚红鼻头） ──
+function drawCatActive(renderer, colors) {
+    withSticker(renderer, colors, () => {
+        // 耳朵（在头后面）
+        const leftEar = [
+            [23.6, 33.2],
+            [21.4, 19.6],
+            [35.4, 26.4],
+        ];
+        const rightEar = [
+            [49.4, 33.2],
+            [51.6, 19.6],
+            [37.6, 26.4],
+        ];
+        for (const ear of [leftEar, rightEar]) {
+            renderer.fillPolygon(ear, colors.cat);
+            renderer.strokePolyline(ear, 5, colors.ink, true);
         }
-        iconDrawer(shapes, iconColor);
+        // 内耳（珊瑚红）
+        renderer.fillPolygon(
+            [
+                [26.0, 29.4],
+                [24.6, 22.6],
+                [31.6, 26.8],
+            ],
+            colors.coral,
+        );
+        renderer.fillPolygon(
+            [
+                [47.0, 29.4],
+                [48.4, 22.6],
+                [41.4, 26.8],
+            ],
+            colors.coral,
+        );
+        // 猫头
+        renderer.fillCircle(36.5, 38.6, 15.4, colors.cat);
+        renderer.strokeCircle(36.5, 38.6, 15.4, 4.4, colors.ink);
+        // 奶油白口鼻
+        renderer.fillEllipse(36.5, 45.2, 8.6, 5.4, colors.cream);
+        // 左眼：墨黑圆点；右眼：wink 眯眼弧线
+        renderer.fillCircle(30.2, 37.6, 2.5, colors.ink);
+        renderer.strokePolyline(
+            [
+                [41.2, 36.2],
+                [43.8, 38.8],
+                [46.4, 36.2],
+            ],
+            2.6,
+            colors.ink,
+        );
+        // 珊瑚红鼻头
+        renderer.fillPolygon(
+            [
+                [34.9, 42.3],
+                [38.1, 42.3],
+                [36.5, 44.4],
+            ],
+            colors.coral,
+        );
+        // 小嘴
+        renderer.drawLine(36.5, 44.4, 36.5, 45.8, 1.8, colors.ink);
+        renderer.strokePolyline(
+            [
+                [33.8, 46.6],
+                [36.5, 45.8],
+                [39.2, 46.6],
+            ],
+            1.8,
+            colors.ink,
+        );
     });
+}
+
+function drawCatInactive(renderer, colors) {
+    const gray = colors.inactive;
+    const stroke = 5;
+    // 耳朵
+    const leftEar = [
+        [25.4, 31.8],
+        [20.6, 13.4],
+        [37.2, 23.6],
+    ];
+    const rightEar = [
+        [55.6, 31.8],
+        [60.4, 13.4],
+        [43.8, 23.6],
+    ];
+    for (const ear of [leftEar, rightEar]) {
+        renderer.strokePolyline(ear, stroke, gray, true);
+    }
+    // 猫头
+    renderer.strokeCircle(40.5, 44.6, 19.4, stroke, gray);
+    // 左眼圆点 + 右眼 wink
+    renderer.fillCircle(33.8, 43.2, 2.9, gray);
+    renderer.strokePolyline(
+        [
+            [44.6, 41.4],
+            [47.4, 44.2],
+            [44.6, 47],
+        ],
+        3.2,
+        gray,
+        false,
+    );
+    // 鼻头 + 小嘴
+    renderer.fillPolygon(
+        [
+            [38.6, 48.2],
+            [42.4, 48.2],
+            [40.5, 50.6],
+        ],
+        gray,
+    );
+    renderer.strokePolyline(
+        [
+            [36.8, 53.2],
+            [40.5, 52],
+            [44.2, 53.2],
+        ],
+        2.8,
+        gray,
+    );
+}
+
+function saveIcon(name, renderIconFn, active) {
+    const png = renderIcon((shapes, colors) => renderIconFn(shapes, colors));
     const suffix = active ? "-active" : "";
     const outputPath = resolve(OUTPUT_DIR, `${name}${suffix}.png`);
     writeFileSync(outputPath, png);
+    console.log(
+        `generated ${name}${suffix}.png (${png.length} bytes)`,
+    );
 }
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
-saveIcon("lab", drawFlask, false);
-saveIcon("lab", drawFlask, true);
-saveIcon("my", drawCatHead, false);
-saveIcon("my", drawCatHead, true);
+saveIcon("lab", drawLabInactive, false);
+saveIcon("lab", drawLabActive, true);
+saveIcon("mood", drawCatInactive, false);
+saveIcon("mood", drawCatActive, true);

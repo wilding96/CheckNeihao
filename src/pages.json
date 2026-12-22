@@ -88,8 +88,8 @@
       {
         "pagePath": "pages/mood-card/index",
         "text": "心情卡",
-        "iconPath": "static/tabbar/my.png",
-        "selectedIconPath": "static/tabbar/my-active.png"
+        "iconPath": "static/tabbar/mood.png",
+        "selectedIconPath": "static/tabbar/mood-active.png"
       }
     ]
   }
