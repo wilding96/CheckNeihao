@@ -30,7 +30,7 @@
                         </view>
                     </view>
                 </view>
-                <view class="onboard-cta" @click="dismissOnboarding">
+                <view class="onboard-cta" hover-class="onboard-cta--pressed" :hover-stay-time="60" @click="dismissOnboarding">
                     <text>OK，开始实验</text>
                 </view>
             </view>
@@ -54,16 +54,27 @@
                 </view>
 
                 <!-- 右上角粉仓鼠（点本体戳一戳） -->
-                <view class="hero-mascot" @click.stop="pokeLead">
+                <view class="hero-mascot" hover-class="hero-mascot--pressed" :hover-stay-time="60" @click.stop="pokeLead">
                     <HomeMascot :size="380" :poke-nonce="pokeNonce" :pose="mascotPose" />
                 </view>
 
                 <!-- 黄卡右上角两个黄色「!!」（仓鼠头顶上方） -->
                 <image class="hero-marks" :src="HERO_MARKS_SRC" mode="aspectFit" aria-hidden="true" />
 
-                <!-- 居中开始实验按钮（原图） -->
-                <view class="hero-start" @click="goDaily">
-                    <image class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
+                <!-- 居中开始实验按钮（未答态原图 / 已答态 CSS 同款胶囊「看今日诊断」） -->
+                <view
+                    class="hero-start"
+                    :class="{ 'hero-start--done': hasAnswered }"
+                    hover-class="hero-start--pressed"
+                    :hover-stay-time="60"
+                    @click="onHeroStart"
+                >
+                    <image v-if="!hasAnswered" class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
+                    <view v-else class="hero-start-done">
+                        <view class="hero-start-done-play"></view>
+                        <text class="hero-start-done-text">看今日诊断</text>
+                        <text class="hero-start-done-arrow">›</text>
+                    </view>
                 </view>
             </view>
         </view>
@@ -72,14 +83,14 @@
         <view class="section">
             <view class="today-options">
                 <view class="today-options-pill"><text>今日选项</text></view>
-                <view class="today-options-swap" @click="onSwapEntries">
+                <view class="today-options-swap" hover-class="today-options-swap--pressed" :hover-stay-time="60" @click="onSwapEntries">
                     <text>换一批</text>
                     <text class="today-options-swap-ico">↻</text>
                 </view>
                 <view class="today-options-row">
                     <template v-for="(entry, i) in orderedEntries" :key="entry.key">
                         <view v-if="i > 0" class="today-options-divider" aria-hidden="true"></view>
-                        <view class="today-option" @click="onEntryTap(entry.key)">
+                        <view class="today-option" hover-class="today-option--pressed" :hover-stay-time="60" @click="onEntryTap(entry.key)">
                             <view class="today-option-icon-wrap">
                                 <image class="today-option-icon" :src="entry.icon" mode="aspectFit" />
                                 <view v-if="entry.key === 'daily' && hasAnswered" class="entry-done"><text>✓</text></view>
@@ -93,15 +104,15 @@
 
         <!-- ========== 两张数据卡 ========== -->
         <view class="cards-row">
-            <view class="stat-card" @click="goDaily">
+            <view class="stat-card" hover-class="stat-card--pressed" :hover-stay-time="60" @click="onStatAnsweredTap">
                 <image class="stat-card-icon" :src="HOME_ICON.calendar" mode="aspectFit" />
                 <view class="stat-card-body">
                     <text class="stat-card-title">今日已答 {{ todayAnswerCount }} 题</text>
-                    <text class="stat-card-sub">再答一题，击败内耗吧！</text>
+                    <text class="stat-card-sub">{{ hasAnswered ? "今日已打卡，明天再来" : "再答一题，击败内耗吧！" }}</text>
                 </view>
                 <text class="stat-card-chevron">›</text>
             </view>
-            <view class="stat-card" @click="startQuiz">
+            <view class="stat-card" hover-class="stat-card--pressed" :hover-stay-time="60" @click="onStatNeihaoTap">
                 <image class="stat-card-icon" :src="HOME_ICON.flame" mode="aspectFit" />
                 <view class="stat-card-body">
                     <text class="stat-card-title">
@@ -118,12 +129,12 @@
             </view>
         </view>
 
-        <!-- ========== 像素机器人横幅（进每日一题） ========== -->
-        <view class="robot-banner" @click="goDaily">
+        <!-- ========== 像素机器人横幅（未答进每日一题 / 已答去心情卡） ========== -->
+        <view class="robot-banner" hover-class="robot-banner--pressed" :hover-stay-time="60" @click="onRobotBannerTap">
             <image class="robot-banner-img" :src="ROBOT_SRC" mode="aspectFit" />
             <view class="robot-banner-body">
-                <text class="robot-banner-title">不想内耗，先来一题！</text>
-                <text class="robot-banner-sub">轻松一下，生活更有趣</text>
+                <text class="robot-banner-title">{{ hasAnswered ? "今日已打卡，去心情卡抽一张" : "不想内耗，先来一题！" }}</text>
+                <text class="robot-banner-sub">{{ hasAnswered ? "每天一张，收进你的展柜" : "轻松一下，生活更有趣" }}</text>
             </view>
             <text class="robot-banner-arrow">›</text>
             <view class="robot-banner-checker" aria-hidden="true"></view>
@@ -133,7 +144,7 @@
         <view class="mood-zone">
             <view class="mood-zone-head">
                 <text class="mood-zone-title">情绪天气 · 今日值班</text>
-                <view class="hero-next" @click.stop="onNextDutyTap">
+                <view class="hero-next" hover-class="hero-next--pressed" :hover-stay-time="60" @click.stop="onNextDutyTap">
                     <text class="hero-next-label">明日值班</text>
                     <view class="hero-next-pet">
                         <PetMascot
@@ -157,6 +168,8 @@
                         'mood-option--dark': selectedMoodKey === m.key && m.dark,
                     }"
                     :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
+                    hover-class="mood-option--pressed"
+                    :hover-stay-time="60"
                     @click="selectMood(m.key)"
                 >
                     <text class="mood-option-ico">{{ m.icon }}</text>
@@ -167,7 +180,7 @@
                 <template v-if="!dockVisible && selectedMood">
                     <view class="mood-chip mood-chip--accent">今天 · {{ selectedMood.label }}</view>
                     <view class="mood-chip">连续 {{ streak }} 天</view>
-                    <view class="mood-reselect" @click="startReselect">
+                    <view class="mood-reselect" hover-class="mood-reselect--pressed" :hover-stay-time="60" @click="startReselect">
                         <text class="mood-reselect-ico">↺</text>
                         <text>重新选择</text>
                     </view>
@@ -180,11 +193,11 @@
         <view v-if="pkInvite" class="pk-card">
             <view class="pk-head">
                 <text class="pk-eyebrow">⚡ 好友战书</text>
-                <text class="pk-close" @click="pkInvite = null">✕</text>
+                <text class="pk-close" hover-class="pk-close--pressed" :hover-stay-time="60" @click="pkInvite = null">✕</text>
             </view>
             <text class="pk-line">TA 的「{{ pkInvite.sceneName }}」内耗值 {{ pkInvite.score }}%</text>
             <text class="pk-sub">不服？来测测你的内耗值</text>
-            <view class="pk-btn" @click="acceptPk">
+            <view class="pk-btn" hover-class="pk-btn--pressed" :hover-stay-time="60" @click="acceptPk">
                 <text>接受挑战</text>
                 <text class="pk-btn-arrow">→</text>
             </view>
@@ -203,7 +216,9 @@
                             ? 'scene-card-mix'
                             : 'scene-card-mix scene-card-mix-locked'
                 "
-                @click="cell ? startScene(cell.id) : onMixClick()"
+                hover-class="scene-card--pressed"
+                :hover-stay-time="60"
+                @click="cell ? onSceneCardTap(cell.id) : onMixClick()"
             >
                 <text class="scene-card-name">{{ cell ? cell.short : "混题" }}</text>
                 <text v-if="!cell && !isMixUnlocked" class="scene-card-lock">🔒</text>
@@ -212,11 +227,11 @@
 
         <!-- ========== 日历 / 周报入口 ========== -->
         <view class="tools-row">
-            <view class="tool" @click="goCalendar">
+            <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolCalendarTap">
                 <text class="tool-ico">📅</text>
                 <text class="tool-label">日历</text>
             </view>
-            <view class="tool" @click="onWeeklyClick">
+            <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolWeeklyTap">
                 <text class="tool-ico">{{ weeklyUnlocked ? "📊" : "🔒" }}</text>
                 <text class="tool-label">
                     周报<text v-if="!weeklyUnlocked" class="tool-badge">{{ totalChecked }}/7</text>
@@ -246,12 +261,28 @@ import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
 import { getTodayAnswerCount, getLatestNeihaoValue } from "@/composables/use-home-stats";
+import {
+    getEntryBatch,
+    loadHomeEntryOffset,
+    saveHomeEntryOffset,
+    nextEntryOffset,
+    pickNextQuizScene,
+    type HomeEntryKey,
+} from "@/composables/use-home-entries";
 import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
-import { WORDMARK_SRC, START_BUTTON_SRC, HERO_MARKS_SRC, ROBOT_SRC, HOME_ICON, type MascotPose } from "@/data/home-art";
+import {
+    WORDMARK_SRC,
+    START_BUTTON_SRC,
+    HERO_MARKS_SRC,
+    ROBOT_SRC,
+    ICON_RAINBOW_SRC,
+    HOME_ICON,
+    type MascotPose,
+} from "@/data/home-art";
 import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
 
-const { trackPageView, trackSceneSelect, trackShare } = useAnalytics();
+const { trackPageView, trackSceneSelect, trackShare, trackHomeEntry } = useAnalytics();
 const { has: hasUnlock } = useUnlocks();
 const isMixUnlocked = computed(() => hasUnlock("mix-mode"));
 
@@ -320,6 +351,7 @@ function restoreTodayMood() {
 }
 
 function selectMood(key: string) {
+    trackHomeEntry("mood_" + key);
     selectedMoodKey.value = key;
     reselecting.value = false;
     setTodayMoodKey(key);
@@ -327,6 +359,7 @@ function selectMood(key: string) {
 }
 
 function startReselect() {
+    trackHomeEntry("mood_reselect");
     reselecting.value = true;
 }
 
@@ -347,6 +380,7 @@ const nextPet = petTeam.pets[teamDayIndex(tomorrow) % petTeam.pets.length] ?? pe
 const nextName = getPetCoatName(nextPet.visual.coat);
 
 function onNextDutyTap() {
+    trackHomeEntry("mood_next_duty");
     uni.showToast({ title: `明天轮到「${nextName}」值班`, icon: "none" });
 }
 
@@ -442,36 +476,42 @@ function measureStatusBar() {
 measureStatusBar();
 const heroPadding = computed(() => ({ paddingTop: `${statusBarHeight.value}px` }));
 
-// ===== 今日选项（5 入口，可在其中轮换顺序，无死链） =====
-type EntryKey = "daily" | "relax" | "fish" | "quiz" | "rank";
+// ===== 今日选项（候选池 7 个，每批展示 5 格，「换一批」环形轮换并本地持久化） =====
 interface Entry {
-    key: EntryKey;
+    key: HomeEntryKey;
     label: string;
     icon: string;
 }
-const entryDefs: Entry[] = [
-    { key: "daily", label: "每日一题", icon: HOME_ICON.daily },
-    { key: "relax", label: "放松一下", icon: HOME_ICON.relax },
-    { key: "fish", label: "摸鱼模式", icon: HOME_ICON.planet },
-    { key: "quiz", label: "内耗小测", icon: HOME_ICON.quiz },
-    { key: "rank", label: "排行榜", icon: HOME_ICON.trophy },
-];
-const entryOrder = ref<EntryKey[]>(["daily", "relax", "fish", "quiz", "rank"]);
+const entryDefs: Record<HomeEntryKey, Entry> = {
+    daily: { key: "daily", label: "每日一题", icon: HOME_ICON.daily },
+    relax: { key: "relax", label: "放松一下", icon: HOME_ICON.relax },
+    fish: { key: "fish", label: "摸鱼模式", icon: HOME_ICON.planet },
+    quiz: { key: "quiz", label: "内耗小测", icon: HOME_ICON.quiz },
+    rank: { key: "rank", label: "排行榜", icon: HOME_ICON.trophy },
+    calendar: { key: "calendar", label: "日历", icon: HOME_ICON.calendar },
+    mood: { key: "mood", label: "心情卡", icon: ICON_RAINBOW_SRC },
+};
+// offset 0 = 设计稿原 5 格（首次/无存档）；读回上次批次在 onMounted
+const entryOffset = ref(0);
 const orderedEntries = computed(() =>
-    entryOrder.value.map((key) => entryDefs.find((e) => e.key === key) as Entry),
+    getEntryBatch(entryOffset.value).map((key) => entryDefs[key]),
 );
 
 function onSwapEntries() {
-    const [first, ...rest] = entryOrder.value;
-    entryOrder.value = [...rest, first];
+    const next = nextEntryOffset(entryOffset.value);
+    entryOffset.value = saveHomeEntryOffset(next);
+    trackHomeEntry("swap", { offset: entryOffset.value });
 }
 
-function onEntryTap(key: EntryKey) {
+function onEntryTap(key: HomeEntryKey) {
+    trackHomeEntry(key);
     if (key === "daily") goDaily();
     else if (key === "relax") goRelease();
-    else if (key === "fish") goRelease();
+    else if (key === "fish") goRelease("fish");
     else if (key === "quiz") startQuiz();
-    else onWeeklyClick();
+    else if (key === "rank") onWeeklyClick("rank");
+    else if (key === "calendar") goCalendar();
+    else goMoodCard();
 }
 
 onLoad((query) => {
@@ -559,11 +599,19 @@ const startScene = (id: string) => {
     });
 };
 
+const onSceneCardTap = (id: string) => {
+    trackHomeEntry("scene_" + id);
+    startScene(id);
+};
+
 const onMixClick = () => {
     if (isMixUnlocked.value) {
+        trackHomeEntry("scene_mix");
         uni.navigateTo({ url: "/pages/quiz/index?sceneId=mix" });
     } else {
-        uni.showToast({ title: "连续打卡14天解锁", icon: "none" });
+        trackHomeEntry("mix_locked", { streak: streak.value });
+        const progress = Math.min(streak.value, 14);
+        uni.showToast({ title: `连续打卡 ${progress}/14 天解锁混题`, icon: "none" });
     }
 };
 
@@ -588,16 +636,31 @@ const goCalendar = () => {
     uni.navigateTo({ url: "/pages/calendar/index" });
 };
 
-const onWeeklyClick = () => {
+const onToolCalendarTap = () => {
+    trackHomeEntry("tool_calendar");
+    goCalendar();
+};
+
+const onWeeklyClick = (from: "weekly" | "rank" = "weekly") => {
     if (!weeklyUnlocked.value) {
-        uni.showToast({ title: `打卡满 7 天解锁周报（当前 ${totalChecked.value}/7）`, icon: "none" });
+        const title =
+            from === "rank"
+                ? `打卡满 7 天解锁周报 · 排行榜（当前 ${totalChecked.value}/7）`
+                : `打卡满 7 天解锁周报（当前 ${totalChecked.value}/7）`;
+        uni.showToast({ title, icon: "none" });
         return;
     }
     uni.navigateTo({ url: "/pages/weekly/index" });
 };
 
+const onToolWeeklyTap = () => {
+    trackHomeEntry("tool_weekly");
+    onWeeklyClick("weekly");
+};
+
 onMounted(() => {
     measureStatusBar();
+    entryOffset.value = loadHomeEntryOffset();
     streak.value = getStreak();
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
@@ -619,14 +682,46 @@ const goDaily = () => {
     });
 };
 
-const goRelease = () => {
-    uni.navigateTo({
-        url: "/pages/release/index",
+const goMoodCard = () => {
+    uni.switchTab({
+        url: "/pages/mood-card/index",
     });
 };
 
+const goRelease = (mode?: "fish") => {
+    uni.navigateTo({
+        url: mode === "fish" ? "/pages/release/index?mode=fish" : "/pages/release/index",
+    });
+};
+
+// ===== 首页主入口（按今日是否已答切换去处 + 埋点） =====
+const onHeroStart = () => {
+    trackHomeEntry("hero_start", { state: hasAnswered.value ? "done" : "todo" });
+    goDaily();
+};
+
+const onRobotBannerTap = () => {
+    const state = hasAnswered.value ? "done" : "todo";
+    trackHomeEntry("robot_banner", { state });
+    if (hasAnswered.value) goMoodCard();
+    else goDaily();
+};
+
+const onStatAnsweredTap = () => {
+    trackHomeEntry("stat_answered");
+    goDaily();
+};
+
+const onStatNeihaoTap = () => {
+    trackHomeEntry("stat_neihao");
+    startQuiz();
+};
+
+// 内耗小测：从 5 个场景随机抽一个（连续两次不重复），不走 mix
+const QUIZ_SCENE_IDS = sceneList.map((s) => s.id);
 const startQuiz = () => {
-    startScene("life");
+    const sceneId = pickNextQuizScene(QUIZ_SCENE_IDS);
+    if (sceneId) startScene(sceneId);
 };
 
 </script>
@@ -801,6 +896,9 @@ page {
 .hero-mascot:active {
     opacity: 0.92;
 }
+.hero-mascot--pressed {
+    opacity: 0.9;
+}
 
 /* 黄卡右上角两个黄色「!!」贴纸（悬在仓鼠头顶上方，随卡一起倾斜） */
 .hero-marks {
@@ -829,6 +927,62 @@ page {
 }
 .hero-start:active {
     transform: translateX(-50%) translateY(3rpx);
+}
+.hero-start--pressed {
+    transform: translateX(-50%) translateY(3rpx);
+    opacity: 0.94;
+}
+
+/* 已答态：CSS 画的同款黑底黄边白字胶囊（尺寸/圆角/视觉重量对齐 start_button 原图） */
+.hero-start--done {
+    border-radius: 999rpx;
+}
+.hero-start-done {
+    width: 310rpx;
+    height: 107rpx;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10rpx;
+    background: #1a1a1a;
+    border: 5rpx solid #ffd34e;
+    border-radius: 999rpx;
+    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    animation: heroStartDoneIn 0.26s ease;
+}
+.hero-start-done-play {
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 11rpx 0 11rpx 18rpx;
+    border-color: transparent transparent transparent #ffffff;
+    margin-right: 2rpx;
+}
+.hero-start-done-text {
+    font-size: 36rpx;
+    font-weight: 900;
+    color: #ffffff;
+    letter-spacing: 2rpx;
+    line-height: 1;
+    white-space: nowrap;
+}
+.hero-start-done-arrow {
+    font-size: 42rpx;
+    font-weight: 900;
+    color: #ffd34e;
+    line-height: 1;
+    margin-left: -2rpx;
+}
+@keyframes heroStartDoneIn {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(4rpx);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
 }
 
 /* ===== 今日选项（整块 cream 容器 + 黄 pill + 换一批 + 5 格竖分隔线） ===== */
@@ -873,6 +1027,10 @@ page {
 .today-options-swap:active {
     opacity: 0.65;
 }
+.today-options-swap--pressed {
+    opacity: 0.6;
+    transform: translateY(1rpx);
+}
 .today-options-swap-ico {
     font-size: 28rpx;
     line-height: 1;
@@ -899,6 +1057,10 @@ page {
 }
 .today-option:active {
     transform: translateY(2rpx);
+}
+.today-option--pressed {
+    transform: translateY(2rpx);
+    opacity: 0.82;
 }
 .today-option-icon-wrap {
     position: relative;
@@ -954,6 +1116,10 @@ page {
 }
 .stat-card:active {
     transform: translateY(2rpx);
+}
+.stat-card--pressed {
+    transform: translateY(2rpx);
+    box-shadow: 0 4rpx 12rpx rgba(150, 110, 50, 0.12);
 }
 .stat-card-icon {
     width: 54rpx;
@@ -1018,6 +1184,11 @@ page {
 }
 .robot-banner:active {
     transform: translateY(2rpx);
+}
+.robot-banner--pressed {
+    transform: translateY(2rpx);
+    opacity: 0.94;
+    box-shadow: 0 4rpx 12rpx rgba(60, 40, 20, 0.2);
 }
 .robot-banner-img {
     width: 96rpx;
@@ -1125,6 +1296,10 @@ page {
 .hero-next:active {
     transform: translate(1rpx, 1rpx);
 }
+.hero-next--pressed {
+    transform: translate(1rpx, 1rpx);
+    box-shadow: 0 0 0 rgba(26, 26, 26, 0.16);
+}
 
 .dock {
     display: flex;
@@ -1151,6 +1326,10 @@ page {
     transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 .mood-option:active {
+    transform: translate(1rpx, 1rpx);
+}
+.mood-option--pressed {
+    opacity: 0.86;
     transform: translate(1rpx, 1rpx);
 }
 .mood-option--sel {
@@ -1233,6 +1412,11 @@ page {
     transform: translate(1rpx, 1rpx);
     box-shadow: 0 0 0 rgba(26, 26, 26, 0.18);
 }
+.mood-reselect--pressed {
+    transform: translate(1rpx, 1rpx);
+    box-shadow: 0 0 0 rgba(26, 26, 26, 0.18);
+    opacity: 0.9;
+}
 .mood-reselect-ico {
     font-size: 22rpx;
     line-height: 1;
@@ -1266,6 +1450,9 @@ page {
     color: #8a7560;
     padding: 4rpx 10rpx;
 }
+.pk-close--pressed {
+    opacity: 0.5;
+}
 .pk-line {
     font-size: 26rpx;
     font-weight: 700;
@@ -1297,6 +1484,10 @@ page {
     opacity: 0.85;
     transform: translate(2rpx, 2rpx);
 }
+.pk-btn--pressed {
+    opacity: 0.85;
+    transform: translate(2rpx, 2rpx);
+}
 .pk-btn-arrow {
     color: #ffd23b;
 }
@@ -1322,6 +1513,10 @@ page {
     box-sizing: border-box;
 }
 .scene-card:active {
+    transform: translateY(2rpx);
+    box-shadow: 0 1rpx 0 rgba(26, 26, 26, 0.14);
+}
+.scene-card--pressed {
     transform: translateY(2rpx);
     box-shadow: 0 1rpx 0 rgba(26, 26, 26, 0.14);
 }
@@ -1379,6 +1574,10 @@ page {
     box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
 }
 .tool:active {
+    transform: translateY(2rpx);
+    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
+}
+.tool--pressed {
     transform: translateY(2rpx);
     box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
 }
@@ -1513,6 +1712,9 @@ page {
 .onboard-cta:active {
     opacity: 0.8;
 }
+.onboard-cta--pressed {
+    opacity: 0.82;
+}
 
 /* ===== 通用动效 ===== */
 @keyframes fadeIn {
@@ -1529,7 +1731,8 @@ page {
 @media (prefers-reduced-motion: reduce) {
     .hero-bubble,
     .mood-chip,
-    .mood-reselect {
+    .mood-reselect,
+    .hero-start-done {
         animation: none !important;
     }
 }

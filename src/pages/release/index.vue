@@ -1,7 +1,7 @@
 <template>
     <view class="rl-page">
-        <!-- 通用顶栏 -->
-        <TopNavBar title="只想释放" tag="纯属解压" @back="goBack" />
+        <!-- 通用顶栏（mode=fish 摸鱼模式 / 默认纯属解压） -->
+        <TopNavBar title="只想释放" :tag="navTag" @back="goBack" />
 
         <view class="rl-body">
             <!-- 选机制 -->
@@ -60,6 +60,7 @@
                     </view>
                 </view>
 
+                <text v-if="isFishMode" class="rl-fish-hint">摸鱼模式 · 已默认给你选好摸狗狗，点下面直接开摸</text>
                 <text class="rl-section-label">选一个释放器</text>
                 <view class="rl-mech-grid">
                     <view
@@ -141,7 +142,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, getCurrentInstance } from "vue";
-import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
+import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import TopNavBar from "@/components/top-nav-bar.vue";
 import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
@@ -154,6 +155,18 @@ const mechanism = ref<Mech>("campfire");
 const selectedMech = ref<Mech | null>(null);
 const score = ref(70);
 const { combo, randomize } = useRelease();
+
+// ===== 摸鱼模式落点（首页「摸鱼模式」入口带 mode=fish） =====
+const isFishMode = ref(false);
+const navTag = computed(() => (isFishMode.value ? "摸鱼模式" : "纯属解压"));
+
+onLoad((query) => {
+    const mode = query && (query as any).mode;
+    if (mode === "fish") {
+        isFishMode.value = true;
+        selectedMech.value = "puppy";
+    }
+});
 
 // 预设档位：低 20% / 中 55% / 高 90%（保留三档情绪色）
 const SCORE_PRESETS = [
@@ -553,6 +566,14 @@ page {
 }
 
 /* 机制选择 */
+.rl-fish-hint {
+    display: block;
+    margin-bottom: 12rpx;
+    font-size: 20rpx;
+    font-weight: 700;
+    color: #cc4b37;
+    letter-spacing: 1rpx;
+}
 .rl-section-label {
     font-size: 20rpx;
     font-weight: 700;

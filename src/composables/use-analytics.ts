@@ -11,6 +11,7 @@
  *   daily_answer    — 完成每日一题 (params: score, sceneName)
  *   release_trigger — 触发释放器 (params: type: campfire|bubble|tub)
  *   share_click     — 点击分享 (params: from: result|daily|home)
+ *   home_entry_click — 首页入口点击 (params: entry, 可带 state/offset/streak)
  */
 
 type EventName =
@@ -19,7 +20,8 @@ type EventName =
   | "quiz_complete"
   | "daily_answer"
   | "release_trigger"
-  | "share_click";
+  | "share_click"
+  | "home_entry_click";
 
 /** 判断是否为开发环境 */
 function isDev(): boolean {
@@ -102,6 +104,11 @@ export function useAnalytics() {
     track("share_click", { from });
   }
 
+  /** 首页入口点击（统一用 entry 标识入口，可附带 state/offset/streak） */
+  function trackHomeEntry(entry: string, data?: Record<string, string | number>) {
+    track("home_entry_click", { ...(data ?? {}), entry });
+  }
+
   return {
     track,
     trackPageView,
@@ -110,5 +117,6 @@ export function useAnalytics() {
     trackDailyAnswer,
     trackRelease,
     trackShare,
+    trackHomeEntry,
   };
 }
