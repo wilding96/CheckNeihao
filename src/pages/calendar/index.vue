@@ -27,6 +27,10 @@ import { getStreak } from "@/composables/use-question-generator";
 const streak = ref(getStreak());
 
 const goBack = () => {
+    if (getCurrentPages().length <= 1) {
+        uni.reLaunch({ url: "/pages/home/index" });
+        return;
+    }
     uni.navigateBack({
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });

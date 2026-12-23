@@ -333,6 +333,10 @@ const reset = () => {
 };
 
 const goBack = () => {
+    if (getCurrentPages().length <= 1) {
+        uni.reLaunch({ url: "/pages/home/index" });
+        return;
+    }
     uni.navigateBack({
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });

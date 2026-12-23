@@ -75,7 +75,25 @@ test("五个旧页统一接 cream 顶栏；结果页补齐 TopNavBar 与返回�
     const result = read("src/pages/result/index.vue");
     assert.match(result, /import TopNavBar from "@\/components\/top-nav-bar\.vue"/);
     assert.match(result, /<TopNavBar title="检测结果" variant="cream" @back="goBack" \/>/);
-    assert.match(result, /const goBack = \(\) => \{\s*uni\.navigateBack\(\{\s*fail: \(\) => uni\.reLaunch\(\{ url: "\/pages\/home\/index" \}\),\s*\}\);/);
+
+    // 冷启（页面栈只有 1 层）时 navigateBack 不会回调 fail，需先用 getCurrentPages 判断再 reLaunch
+    const guardedGoBack = new RegExp(
+        String.raw`const goBack = \(\) => \{\s*` +
+            String.raw`if \(getCurrentPages\(\)\.length <= 1\) \{\s*` +
+            String.raw`uni\.reLaunch\(\{ url: "\/pages\/home\/index" \}\);\s*` +
+            String.raw`return;\s*\}\s*` +
+            String.raw`uni\.navigateBack\(\{\s*` +
+            String.raw`fail: \(\) => uni\.reLaunch\(\{ url: "\/pages\/home\/index" \}\),\s*` +
+            String.raw`\}\);\s*\};`,
+    );
+    for (const file of [
+        "src/pages/result/index.vue",
+        "src/pages/release/index.vue",
+        "src/pages/calendar/index.vue",
+        "src/pages/weekly/index.vue",
+    ]) {
+        assert.match(read(file), guardedGoBack, `${file} 的 goBack 缺少冷启兜底`);
+    }
 });
 
 test("emoji 占位替换为已有素材，未替换的 emoji 保持原样", () => {
