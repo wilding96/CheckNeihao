@@ -1,0 +1,324 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { resolve as resolvePath, relative, sep } from "node:path";
+
+const root = resolvePath(import.meta.dirname, "..");
+const read = (rel) => readFileSync(resolvePath(root, rel), "utf8");
+
+let store = {};
+let throwOnStorage = false;
+globalThis.uni = {
+    getStorageSync(key) {
+        if (throwOnStorage) throw new Error("storage unavailable");
+        return store[key];
+    },
+    setStorageSync(key, value) {
+        if (throwOnStorage) throw new Error("storage unavailable");
+        store[key] = value;
+    },
+    removeStorageSync(key) {
+        delete store[key];
+    },
+};
+
+const { hasSeenGuide, markGuideSeen } = await import(
+    "../src/composables/use-guide.ts"
+);
+
+test("use-guide：未写为 false，markGuideSeen 后为 true", () => {
+    store = {};
+    throwOnStorage = false;
+    assert.equal(hasSeenGuide("neihao_guide_demo_v1"), false);
+    markGuideSeen("neihao_guide_demo_v1");
+    assert.equal(store.neihao_guide_demo_v1, true);
+    assert.equal(hasSeenGuide("neihao_guide_demo_v1"), true);
+    // 只有严格 true 才算已看过（避免旧数据/异常值误判）
+    store.neihao_guide_demo_v1 = "true";
+    assert.equal(hasSeenGuide("neihao_guide_demo_v1"), false);
+});
+
+test("use-guide：storage 抛错时 hasSeenGuide 返回 false，markGuideSeen 不抛", () => {
+    store = {};
+    throwOnStorage = true;
+    assert.equal(hasSeenGuide("neihao_guide_throw_v1"), false);
+    assert.doesNotThrow(() => markGuideSeen("neihao_guide_throw_v1"));
+    // 恢复后可正常写入
+    throwOnStorage = false;
+    markGuideSeen("neihao_guide_throw_v1");
+    assert.equal(hasSeenGuide("neihao_guide_throw_v1"), true);
+});
+
+test("guide-tour.vue 关键实现齐全", () => {
+    const guide = read("src/components/guide-tour.vue");
+    for (const token of [
+        "createSelectorQuery().in(",
+        "z-index: 2000",
+        "#FFD34E",
+        "#FFFDF8",
+        "#24201F",
+        "mascot_peek",
+        "prefers-reduced-motion",
+        'hover-class="guide-next--pressed"',
+        ".guide-next--pressed",
+        "cubic-bezier(0.22, 1, 0.36, 1)",
+        "pageScrollTo",
+        "markGuideSeen",
+        "hasSeenGuide",
+        "guide-bubble-in 240ms",
+        "guide-ring-pulse 1.8s ease-out infinite",
+        "280ms",
+        "180ms ease-out",
+        "guide-next--pressed",
+        ":hover-stay-time=\"60\"",
+        "update:visible",
+        "finish",
+        "skip",
+    ]) {
+        assert.ok(guide.includes(token), `guide-tour.vue 缺少 ${token}`);
+    }
+    // 不用 setInterval，定时器统一清理
+    assert.doesNotMatch(guide, /setInterval\(/);
+    assert.match(guide, /clearTimeout/);
+    assert.match(guide, /onBeforeUnmount/);
+    assert.match(guide, /@touchmove\.stop\.prevent/);
+    assert.match(guide, /@click\.stop/);
+    // 显示时不写 key：markGuideSeen 只在完成/跳过/无可用目标路径出现
+    const markCalls = guide.match(/markGuideSeen\(/g) ?? [];
+    assert.ok(markCalls.length >= 3, "markGuideSeen 调用次数不足");
+});
+
+test("17 个引导 key 均落在对应宿主文件", () => {
+    const mapping = {
+        "src/pages/home/index.vue": ["neihao_guide_home_v1"],
+        "src/pages/daily/index.vue": [
+            "neihao_guide_daily_answer_v1",
+            "neihao_guide_daily_trick_v1",
+        ],
+        "src/components/daily-diagnosis-screen.vue": [
+            "neihao_guide_daily_diagnosis_v1",
+        ],
+        "src/components/daily-complete-screen.vue": [
+            "neihao_guide_daily_complete_v1",
+        ],
+        "src/pages/quiz/index.vue": [
+            "neihao_guide_quiz_v1",
+            "neihao_guide_quiz_next_v1",
+        ],
+        "src/components/result-section.vue": ["neihao_guide_result_v1"],
+        "src/pages/release/index.vue": ["neihao_guide_release_pick_v1"],
+        "src/components/release-machine.vue": [
+            "neihao_guide_release_campfire_v1",
+            "neihao_guide_release_bubbles_v1",
+            "neihao_guide_release_tub_v1",
+            "neihao_guide_release_puppy_v1",
+        ],
+        "src/components/release-poster.vue": [
+            "neihao_guide_release_poster_v1",
+        ],
+        "src/pages/mood-card/gallery.vue": ["neihao_guide_gallery_v1"],
+        "src/components/checkin-calendar.vue": ["neihao_guide_calendar_v1"],
+        "src/components/weekly-report.vue": ["neihao_guide_weekly_v1"],
+    };
+    const allKeys = Object.values(mapping).flat();
+    assert.equal(allKeys.length, 17);
+    assert.equal(new Set(allKeys).size, 17);
+    for (const key of allKeys) {
+        assert.match(key, /^neihao_guide_[a-z_]+_v1$/, `key 命名不合规：${key}`);
+    }
+    for (const [file, keys] of Object.entries(mapping)) {
+        const src = read(file);
+        assert.ok(src.includes("<GuideTour"), `${file} 未挂载 <GuideTour>`);
+        assert.ok(src.includes("storage-key="), `${file} 缺少 storage-key`);
+        for (const key of keys) {
+            assert.ok(src.includes(key), `${file} 缺少 key ${key}`);
+        }
+    }
+});
+
+test("30 步引导文案（定稿）在对应宿主文件中存在", () => {
+    const texts = {
+        "src/pages/home/index.vue": [
+            "点这里回看今天的诊断。",
+            "点这里开始今天的「每日一题」，30 秒看出今天的内耗值。",
+            "这 5 格是快捷入口；点右上角「换一批」还能轮出日历、心情卡等其它入口。",
+            "顺手记一下今天的心情——不用答题，点一下就存。",
+            "想测别的场景点这里；「混题模式」累计打卡 14 天解锁。",
+        ],
+        "src/pages/daily/index.vue": [
+            "点一下选中，选错了还能改选；点 A 可能会被整蛊——再点一次才算选上。",
+            "选好后点「下一题」提交；不想答点「跳过此题」，也算今天已打卡。",
+            "这题在逗你～再点一次 A 才算选上。",
+        ],
+        "src/components/daily-diagnosis-screen.vue": [
+            "不想只看诊断？点这里去「只想释放」捏泡泡、揉狗狗。",
+            "点「知道了」看今天的挑战完成奖励。",
+            "点「知道了」回首页。",
+        ],
+        "src/components/daily-complete-screen.vue": [
+            "解锁的新奖励会列在这里：7 天专属释放主题、14 天混题模式、30 天大师勋章。",
+            "「再来一题」会去生活场景再测一次，不是每日一题；回首页点下面的「返回首页」。",
+        ],
+        "src/pages/quiz/index.vue": [
+            "全部答完自动出结果。",
+            "选一个选项就自动锁定；点 A 可能会被整蛊，再点一次才算数。",
+            "选好了？点这里继续；最后一题这里会变成「查看诊断报告」。",
+        ],
+        "src/components/result-section.vue": [
+            "读完判词，点一下这里的「释放内耗」，把今天的",
+            "% 内耗清零。",
+        ],
+        "src/pages/release/index.vue": [
+            "先假装给今天打个内耗分：拖滑块，或点下面的低 / 中 / 高。",
+            "挑一个释放器——都是解压小游戏；选好后下面会出现「开始释放」，点它开玩。",
+        ],
+        "src/components/release-machine.vue": [
+            "点一下篝火，把今天的",
+            "% 内耗烧个干净。",
+            "手指按住滑过泡泡，连续捏爆，全部捏完就释放啦。",
+            "点一下拔掉塞子，把内耗放掉。",
+            "手指在狗狗头顶左右滑动，揉一揉，把内耗揉走。",
+        ],
+        "src/components/release-poster.vue": [
+            "戳戳它，会有反应。",
+            "保存这一页发给朋友，或长按识别一起测测。",
+        ],
+        "src/pages/mood-card/gallery.vue": [
+            "展柜有两种摆法：「图鉴墙」一墙看全，「展台」一张张翻。",
+            "点卡片就能放大预览、保存分享图；底部「重新演示」会清空展柜，慎点。",
+        ],
+        "src/components/checkin-calendar.vue": [
+            "左右箭头切换月份，看看之前哪天打了卡。",
+            "打过卡的格子有圆点；点一下有记录的日子能看当天详情。",
+        ],
+        "src/components/weekly-report.vue": [
+            "这是本周每天的内耗分：柱子越高，那天越内耗；没打卡的日子显示「待」。",
+            "这里汇总本周平均分、最内耗的场景和最松弛的一天。",
+            "最后是一句本周总结，看完就去睡个好觉吧。",
+        ],
+    };
+    for (const [file, list] of Object.entries(texts)) {
+        const src = read(file);
+        for (const text of list) {
+            assert.ok(src.includes(text), `${file} 缺少引导文案：${text}`);
+        }
+    }
+
+    // 各页面/组件的引导目标 class 选择器存在
+    const targets = {
+        "src/pages/home/index.vue": [".hero-start", ".today-options", ".mood-zone", ".scene-grid"],
+        "src/pages/daily/index.vue": [".ans-options", ".ans-actions"],
+        "src/components/daily-diagnosis-screen.vue": [".diag-release", ".diag-know"],
+        "src/components/daily-complete-screen.vue": [".done-unlocks", ".done-retry"],
+        "src/pages/quiz/index.vue": [".qz-progress-line", ".qz-block", ".qz-next-btn"],
+        "src/components/result-section.vue": [".rs-release-trigger"],
+        "src/pages/release/index.vue": [".rl-score-box", ".rl-mech-grid"],
+        "src/components/release-machine.vue": [".rm-cf-btn", ".rm-bb-grid", ".rm-tb-plug", ".rm-pu-rub-zone"],
+        "src/components/release-poster.vue": [".poster-pet", ".poster-save"],
+        "src/pages/mood-card/gallery.vue": [".mode-switch", ".wall-slot"],
+        "src/components/checkin-calendar.vue": [".cal-nav", ".cal-grid"],
+        "src/components/weekly-report.vue": [".wr-chart", ".wr-stats", ".wr-summary"],
+    };
+    for (const [file, list] of Object.entries(targets)) {
+        const src = read(file);
+        for (const target of list) {
+            assert.ok(src.includes(`"${target}"`), `${file} 缺少 target ${target}`);
+        }
+    }
+});
+
+test("宿主触发/守卫与结果页开关正确接入", () => {
+    const resultPage = read("src/pages/result/index.vue");
+    assert.match(resultPage, /guide-enabled/);
+    const resultSection = read("src/components/result-section.vue");
+    assert.match(resultSection, /guideEnabled\?: boolean/);
+    assert.match(resultSection, /props\.guideEnabled/);
+    assert.match(resultSection, /props\.isScored/);
+    assert.match(resultSection, /clearingPhase\.value !== "idle"/);
+
+    const daily = read("src/pages/daily/index.vue");
+    assert.match(daily, /:will-show-complete="showCompleteAfterDiagnosis"/);
+    assert.match(daily, /maybeShowDailyTrickGuide/);
+    assert.match(daily, /dailyAnswerGuideVisible\.value/);
+
+    const diagnosis = read("src/components/daily-diagnosis-screen.vue");
+    assert.match(diagnosis, /willShowComplete\?: boolean/);
+    assert.match(diagnosis, /willShowComplete: true/);
+    assert.match(diagnosis, /props\.willShowComplete/);
+
+    const gallery = read("src/pages/mood-card/gallery.vue");
+    assert.match(gallery, /if \(!cards\.value\.length\) return;/);
+
+    const weekly = read("src/components/weekly-report.vue");
+    assert.match(weekly, /if \(!report\.value\) return;/);
+
+    const release = read("src/pages/release/index.vue");
+    assert.match(release, /phase\.value !== "pick"/);
+
+    const machine = read("src/components/release-machine.vue");
+    assert.match(machine, /RELEASE_GUIDE_KEYS/);
+    assert.match(machine, /mechanism\.value/);
+});
+
+test("首页旧静态引导弹窗已完全移除", () => {
+    const home = read("src/pages/home/index.vue");
+    assert.doesNotMatch(home, /showOnboarding/);
+    assert.doesNotMatch(home, /onboard-cta/);
+    assert.doesNotMatch(home, /onboard-overlay/);
+    assert.doesNotMatch(home, /onboard-card/);
+    assert.doesNotMatch(home, /checkFirstVisit/);
+    assert.doesNotMatch(home, /has_visited/);
+    assert.match(home, /neihao_guide_home_v1/);
+});
+
+test("未新增任何 src/static 图片素材", () => {
+    const expected = [
+        "erweima.jpg",
+        "home-art/brand_wordmark.png",
+        "home-art/hero_marks.png",
+        "home-art/icon_bed.png",
+        "home-art/icon_calendar.png",
+        "home-art/icon_chart.png",
+        "home-art/icon_flame.png",
+        "home-art/icon_planet.png",
+        "home-art/icon_rainbow.png",
+        "home-art/icon_rainbow_square.png",
+        "home-art/icon_sun.png",
+        "home-art/icon_trophy.png",
+        "home-art/mascot_back.png",
+        "home-art/mascot_cheer.png",
+        "home-art/mascot_main.png",
+        "home-art/mascot_peek.png",
+        "home-art/mascot_star.png",
+        "home-art/pixel_robot.png",
+        "home-art/start_button.png",
+        "mood-cards/art/bear-front.png",
+        "mood-cards/art/cat-avatar.png",
+        "mood-cards/art/cat-idle.png",
+        "mood-cards/art/cat-lie.png",
+        "mood-cards/back.jpg",
+        "mood-cards/front-egg.jpg",
+        "mood-cards/front-normal.jpg",
+        "mood-cards/gallery-stage.jpg",
+        "mood-cards/gallery-wall.jpg",
+        "tabbar/lab-active.png",
+        "tabbar/lab.png",
+        "tabbar/mood-active.png",
+        "tabbar/mood.png",
+    ];
+    const walk = (dir) => {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = resolvePath(dir, entry.name);
+            if (entry.isDirectory()) out.push(...walk(full));
+            else out.push(relative(resolvePath(root, "src/static"), full).split(sep).join("/"));
+        }
+        return out;
+    };
+    const actual = walk(resolvePath(root, "src/static")).sort();
+    assert.deepEqual(actual, expected);
+    // 引导仓鼠复用现有 mascot_peek，不新增位图
+    const guide = read("src/components/guide-tour.vue");
+    assert.match(guide, /\/static\/home-art\/mascot_peek\.png/);
+    assert.doesNotMatch(guide, /background-image:\s*url\(/);
+});

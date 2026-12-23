@@ -220,7 +220,6 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
         "pk-close--pressed",
         "scene-card--pressed",
         "tool--pressed",
-        "onboard-cta--pressed",
     ]) {
         assert.ok(home.includes(`hover-class="${cls}"`), `缺少 hover-class="${cls}"`);
         assert.ok(home.includes(`.${cls}`), `缺少样式 .${cls}`);

@@ -14,7 +14,8 @@
     "test:mood": "node --test tests/mood-cards.test.mjs",
     "test:mood-weather": "node --test tests/mood-weather.test.mjs",
     "test:home": "node --test tests/home-stats.test.mjs tests/home-entries.test.mjs",
-    "test:daily": "node --test tests/daily-flow.test.mjs"
+    "test:daily": "node --test tests/daily-flow.test.mjs",
+    "test:guide": "node --test tests/guide-tour.test.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4080420251103001",
