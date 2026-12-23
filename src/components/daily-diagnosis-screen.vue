@@ -25,12 +25,9 @@
 
         <!-- 奶油白大卡 -->
         <view class="diag-card">
-            <!-- 手绘感红色圆印章：按今日分数档换字 -->
-            <view class="diag-stamp" :class="'stamp--' + band">
-                <view class="diag-stamp-inner">
-                    <text class="diag-stamp-line">{{ stampLines[0] }}</text>
-                    <text class="diag-stamp-line">{{ stampLines[1] }}</text>
-                </view>
+            <!-- 手绘感诊断印章（1223 P1 切图，三档自带倾斜/底色/硬阴影，按 band 换图） -->
+            <view class="diag-stamp">
+                <image class="diag-stamp-img" :src="stampSrc" mode="aspectFit" />
             </view>
 
             <view class="diag-days">
@@ -125,12 +122,13 @@ defineEmits<{
     (e: "subscribe"): void;
 }>();
 
-/** 印章两行文案：极度=设计稿原文；轻度/正常同版式换字 */
-const stampLines = computed<[string, string]>(() => {
-    if (props.band === "high") return ["过于", "内耗!"];
-    if (props.band === "mid") return ["轻度", "内耗!"];
-    return ["内耗", "正常!"];
-});
+/** 印章图：三档切图（过于/内耗!、轻度/内耗!、内耗/正常!） */
+const STAMP_SRC: Record<NeihaoBand, string> = {
+    high: "/static/daily/stamp-high.png",
+    mid: "/static/daily/stamp-mid.png",
+    low: "/static/daily/stamp-low.png",
+};
+const stampSrc = computed(() => STAMP_SRC[props.band]);
 
 // ===== 新手漫游引导（一次性） =====
 const DIAGNOSIS_GUIDE_KEY = "neihao_guide_daily_diagnosis_v1";
@@ -275,44 +273,21 @@ onMounted(() => {
     box-sizing: border-box;
 }
 
-/* 手绘感红色圆印章 */
+/* 手绘感诊断印章（切图自带倾斜/底色/硬阴影，容器保持 164rpx 盒子不改总高） */
 .diag-stamp {
     width: 164rpx;
     height: 164rpx;
-    border-radius: 50%;
-    border: 6rpx solid #e5503f;
-    box-shadow:
-        0 0 0 4rpx #fffdf7,
-        0 0 0 7rpx rgba(229, 80, 63, 0.42),
-        inset 0 0 0 3rpx #fffdf7,
-        inset 0 0 0 6rpx rgba(229, 80, 63, 0.55);
-    transform: rotate(-12deg);
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
     flex-shrink: 0;
 }
-.diag-stamp-inner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    transform: rotate(2deg);
-}
-.diag-stamp-line {
-    font-size: 34rpx;
-    font-weight: 900;
-    line-height: 1.15;
-    color: #e5503f;
-    letter-spacing: 2rpx;
-    white-space: nowrap;
-}
-.stamp--mid {
-    transform: rotate(-8deg);
-}
-.stamp--low {
-    transform: rotate(-10deg);
+.diag-stamp-img {
+    width: 190rpx;
+    height: 190rpx;
+    display: block;
+    flex-shrink: 0;
 }
 
 .diag-days {

@@ -203,7 +203,7 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
     );
     assert.equal(rainbowPng.readUInt32BE(16), rainbowPng.readUInt32BE(20), "彩虹图标应为方版");
     assert.match(read("scripts/generate-home-rainbow-icon.mjs"), /icon_rainbow_square\.png/);
-    assert.match(home, /hero-start-done-arrow/);
+    assert.match(home, /START_BUTTON_DONE_SRC/);
     assert.match(home, /trackHomeEntry/);
     assert.match(home, /hover-class=/);
     for (const cls of [

@@ -1,5 +1,7 @@
 <template>
     <view class="rl-page">
+        <image class="page-paper-bg" src="/static/home-art/bg-paper-cream.jpg" mode="aspectFill" aria-hidden="true" />
+        <view class="page-paper-glow" aria-hidden="true"></view>
         <!-- 通用顶栏（mode=fish 摸鱼模式 / 默认纯属解压） -->
         <TopNavBar title="只想释放" :tag="navTag" variant="cream" @back="goBack" />
 
@@ -71,7 +73,7 @@
                     >
                         <image
                             class="rl-mech-icon rl-mech-icon--img"
-                            src="/static/home-art/icon_flame.png"
+                            src="/static/release/mech-campfire.png"
                             mode="aspectFit"
                         />
                         <text class="rl-mech-name">篝火</text>
@@ -83,7 +85,7 @@
                         :style="{ background: MECH_BG.bubbles }"
                         @click="select('bubbles')"
                     >
-                        <text class="rl-mech-icon">🫧</text>
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-bubbles.png" mode="aspectFit" />
                         <text class="rl-mech-name">泡泡纸</text>
                         <text class="rl-mech-desc">逐个捏爆</text>
                     </view>
@@ -93,7 +95,7 @@
                         :style="{ background: MECH_BG.tub }"
                         @click="select('tub')"
                     >
-                        <text class="rl-mech-icon">🛁</text>
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-tub.png" mode="aspectFit" />
                         <text class="rl-mech-name">水槽</text>
                         <text class="rl-mech-desc">拔塞放掉</text>
                     </view>
@@ -103,7 +105,7 @@
                         :style="{ background: MECH_BG.puppy }"
                         @click="select('puppy')"
                     >
-                        <text class="rl-mech-icon">🐶</text>
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-puppy.png" mode="aspectFit" />
                         <text class="rl-mech-name">摸狗狗</text>
                         <text class="rl-mech-desc">摸摸狗头</text>
                     </view>
@@ -112,7 +114,7 @@
                         :style="{ background: DEFAULT_BG }"
                         @click="selectRandom"
                     >
-                        <text class="rl-mech-icon">🎲</text>
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-random.png" mode="aspectFit" />
                         <text class="rl-mech-name">随机</text>
                         <text class="rl-mech-desc">交给运气</text>
                     </view>
@@ -361,14 +363,37 @@ page {
 <style scoped>
 .rl-page {
     background-color: #FFF6EA;
-    background-image: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 380rpx);
     min-height: 100vh;
     color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
+    position: relative;
+}
+.page-paper-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+.page-paper-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 380rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 100%);
 }
 .rl-body {
+    position: relative;
+    z-index: 1;
     padding: 28rpx 48rpx 80rpx;
 }
 

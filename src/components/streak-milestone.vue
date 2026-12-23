@@ -3,7 +3,7 @@
         <template v-if="milestone">
             <!-- 折叠态：单行 -->
             <view class="sm-head" @click="toggle">
-                <text class="sm-icon">{{ milestone.icon }}</text>
+                <image class="sm-icon sm-icon--img" :src="milestone.icon" mode="aspectFit" />
                 <view class="sm-main">
                     <text class="sm-strong">连续 {{ streak }} 天</text>
                     <text class="sm-sep">·</text>
@@ -23,7 +23,7 @@
             </view>
         </template>
         <template v-else>
-            <text class="sm-done-icon">⚡</text>
+            <image class="sm-done-icon sm-done-icon--img" src="/static/home-art/unlock-master.png" mode="aspectFit" />
             <text class="sm-done-text">全部里程碑已解锁 · 内耗大师</text>
         </template>
     </view>
@@ -70,6 +70,12 @@ const percent = computed(() => {
 .sm-head:active { opacity: 0.7; }
 .sm-icon {
     font-size: 28rpx;
+    flex-shrink: 0;
+}
+.sm-icon--img {
+    width: 36rpx;
+    height: 36rpx;
+    display: block;
     flex-shrink: 0;
 }
 .sm-main {
@@ -150,6 +156,12 @@ const percent = computed(() => {
 }
 .sm-done-icon {
     font-size: 30rpx;
+}
+.sm-done-icon--img {
+    width: 36rpx;
+    height: 36rpx;
+    display: block;
+    flex-shrink: 0;
 }
 .sm-done-text {
     font-size: 22rpx;

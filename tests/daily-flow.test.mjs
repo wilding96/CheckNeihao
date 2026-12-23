@@ -140,9 +140,24 @@ test("诊断 / 完成屏组件与新增素材存在", () => {
     const diagnosis = read("src/components/daily-diagnosis-screen.vue");
     assert.match(diagnosis, /今日诊断/);
     assert.match(diagnosis, /来自内耗实验室/);
-    assert.match(diagnosis, /过于/);
+    assert.doesNotMatch(diagnosis, /stampLines/);
     assert.match(diagnosis, /轻度/);
     assert.match(diagnosis, /正常/);
+    for (const stamp of ["high", "mid", "low"]) {
+        assert.match(
+            diagnosis,
+            new RegExp(`/static/daily/stamp-${stamp}\\.png`),
+            `诊断屏缺少 stamp-${stamp}.png 引用`,
+        );
+        const stampPath = resolvePath(root, `src/static/daily/stamp-${stamp}.png`);
+        assert.ok(existsSync(stampPath), `stamp-${stamp}.png 不存在`);
+        const stampBuf = readFileSync(stampPath);
+        assert.deepEqual(
+            stampBuf.subarray(0, 8),
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            `stamp-${stamp}.png 不是 PNG`,
+        );
+    }
     assert.match(diagnosis, /知道了/);
     assert.match(diagnosis, /释放一下/);
     assert.match(diagnosis, /ICON_RAINBOW_SRC/);

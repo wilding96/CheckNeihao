@@ -1,5 +1,7 @@
 <template>
     <view class="gq-container">
+        <image class="page-paper-bg" src="/static/home-art/bg-paper-cream.jpg" mode="aspectFill" aria-hidden="true" />
+        <view class="page-paper-glow" aria-hidden="true"></view>
         <TopNavBar title="检测结果" variant="cream" @back="goBack" />
 
         <!-- 弹幕吐槽层 -->
@@ -43,7 +45,7 @@
             >
                 <template #before-verdict>
                     <view v-if="isMasterBadgeUnlocked" class="badge-master-chip">
-                        <text class="badge-master-icon">⚡</text>
+                        <image class="badge-master-icon badge-master-icon--img" src="/static/home-art/unlock-master.png" mode="aspectFit" />
                         <text class="badge-master-text">内耗大师</text>
                     </view>
                 </template>
@@ -290,7 +292,6 @@ page {
 .gq-container {
     padding: 0 0 80rpx;
     background-color: #FFF6EA;
-    background-image: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 380rpx);
     min-height: 100vh;
     color: #24201F;
     font-family:
@@ -298,8 +299,31 @@ page {
         "Microsoft YaHei", sans-serif;
     position: relative;
 }
+.page-paper-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+.page-paper-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 380rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 100%);
+}
 
 .result-area {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     padding: 20rpx 48rpx 0;
@@ -398,6 +422,11 @@ page {
     box-shadow: 4rpx 4rpx 0 #FF6659;
 }
 .badge-master-icon { font-size: 32rpx; }
+.badge-master-icon--img {
+    width: 40rpx;
+    height: 40rpx;
+    display: block;
+}
 .badge-master-text {
     font-size: 24rpx;
     font-weight: 900;

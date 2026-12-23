@@ -25,20 +25,16 @@
                 <!-- 黄卡右上角两个黄色「!!」（仓鼠头顶上方） -->
                 <image class="hero-marks" :src="HERO_MARKS_SRC" mode="aspectFit" aria-hidden="true" />
 
-                <!-- 居中开始实验按钮（未答态原图 / 已答态 CSS 同款胶囊「看今日诊断」） -->
+                <!-- 居中开始实验按钮（未答态原图 / 已答态切图「看今日诊断」，同尺寸同盒子） -->
                 <view
                     class="hero-start"
-                    :class="{ 'hero-start--done': hasAnswered }"
                     hover-class="hero-start--pressed"
                     :hover-stay-time="60"
                     @click="onHeroStart"
                 >
                     <image v-if="!hasAnswered" class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
-                    <view v-else class="hero-start-done">
-                        <view class="hero-start-done-play"></view>
-                        <text class="hero-start-done-text">看今日诊断</text>
-                        <view class="hero-start-done-arrow"></view>
-                    </view>
+                    <!-- 已答态切图自带「看今日诊断」文字 -->
+                    <image v-else class="hero-start-img hero-start-img--done" :src="START_BUTTON_DONE_SRC" mode="widthFix" />
                 </view>
             </view>
         </view>
@@ -136,7 +132,7 @@
                     :hover-stay-time="60"
                     @click="selectMood(m.key)"
                 >
-                    <text class="mood-option-ico">{{ m.icon }}</text>
+                    <image class="mood-option-ico mood-option-ico--img" :src="m.icon" mode="aspectFit" />
                     <text class="mood-option-label">{{ m.label }}</text>
                 </view>
             </view>
@@ -185,7 +181,7 @@
                 @click="cell ? onSceneCardTap(cell.id) : onMixClick()"
             >
                 <text class="scene-card-name">{{ cell ? cell.short : "混题" }}</text>
-                <text v-if="!cell && !isMixUnlocked" class="scene-card-lock">🔒</text>
+                <image v-if="!cell && !isMixUnlocked" class="scene-card-lock scene-card-lock--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
             </view>
         </view>
 
@@ -206,7 +202,7 @@
                     src="/static/home-art/icon_chart.png"
                     mode="aspectFit"
                 />
-                <text v-else class="tool-ico">🔒</text>
+                <image v-else class="tool-ico tool-ico--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
                 <text class="tool-label">
                     周报<text v-if="!weeklyUnlocked" class="tool-badge">{{ totalChecked }}/7</text>
                 </text>
@@ -258,6 +254,8 @@ import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
 import {
     WORDMARK_SRC,
     START_BUTTON_SRC,
+    START_BUTTON_DONE_SRC,
+    WEATHER_ICON,
     HERO_MARKS_SRC,
     ROBOT_SRC,
     ICON_RAINBOW_SQUARE_SRC,
@@ -294,11 +292,11 @@ interface MoodWeather {
 }
 
 const moods: MoodWeather[] = [
-    { key: "sunny", icon: "☀️", label: "晴朗", color: "#F6C445", dark: false, reply: "今天状态不错，去晒晒太阳吧。", petAction: "happy" },
-    { key: "breeze", icon: "⛅", label: "微风", color: "#9DD9C5", dark: false, reply: "有点飘也没关系，站稳就好。", petAction: "wave" },
-    { key: "cloudy", icon: "☁️", label: "阴天", color: "#A8B0BC", dark: false, reply: "闷闷的，喝口水缓缓。", petAction: "sleep" },
-    { key: "rain", icon: "🌧️", label: "小雨", color: "#6E8FB0", dark: true, reply: "下雨也没关系，我陪你待一会儿。", petAction: "heart" },
-    { key: "storm", icon: "⛈️", label: "暴雨", color: "#4B4E6D", dark: true, reply: "雨大就先躲躲，我在这儿。", petAction: "idle" },
+    { key: "sunny", icon: WEATHER_ICON.sunny, label: "晴朗", color: "#F6C445", dark: false, reply: "今天状态不错，去晒晒太阳吧。", petAction: "happy" },
+    { key: "breeze", icon: WEATHER_ICON.breeze, label: "微风", color: "#9DD9C5", dark: false, reply: "有点飘也没关系，站稳就好。", petAction: "wave" },
+    { key: "cloudy", icon: WEATHER_ICON.cloudy, label: "阴天", color: "#A8B0BC", dark: false, reply: "闷闷的，喝口水缓缓。", petAction: "sleep" },
+    { key: "rain", icon: WEATHER_ICON.rain, label: "小雨", color: "#6E8FB0", dark: true, reply: "下雨也没关系，我陪你待一会儿。", petAction: "heart" },
+    { key: "storm", icon: WEATHER_ICON.storm, label: "暴雨", color: "#4B4E6D", dark: true, reply: "雨大就先躲躲，我在这儿。", petAction: "idle" },
 ];
 
 const selectedMoodKey = ref<string | null>(null);
@@ -935,56 +933,9 @@ page {
     opacity: 0.94;
 }
 
-/* 已答态：CSS 画的同款黑底黄边白字胶囊（对齐 start_button 原图：可见胶囊 ≈290×86rpx，上留 ~11rpx） */
-.hero-start--done {
-    height: 107rpx;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding-top: 15rpx;
-    box-sizing: border-box;
-}
-.hero-start-done {
-    width: 282rpx;
-    height: 78rpx;
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7rpx;
-    background: #24201F;
-    border: 4rpx solid #ffd34e;
-    border-radius: 999rpx;
-    /* 贴纸式双圈（黑缝 + 外细黄圈）+ 右下硬阴影：可见外沿 ≈290×86rpx */
-    box-shadow: 0 0 0 2rpx #24201F, 0 0 0 4rpx #ffd34e, 6rpx 6rpx 0 #24201F;
+/* 已答态：owner 1223 切图「看今日诊断」，与未答态共用 .hero-start-img 盒子（310×107rpx） */
+.hero-start-img--done {
     animation: heroStartDoneIn 0.26s ease;
-}
-.hero-start-done-play {
-    width: 0;
-    height: 0;
-    border-style: solid;
-    border-width: 14rpx 0 14rpx 24rpx;
-    border-color: transparent transparent transparent #ffffff;
-    margin-right: 1rpx;
-}
-.hero-start-done-text {
-    font-size: 32rpx;
-    font-weight: 900;
-    color: #ffffff;
-    letter-spacing: 1rpx;
-    line-height: 1;
-    white-space: nowrap;
-}
-.hero-start-done-arrow {
-    width: 16rpx;
-    height: 16rpx;
-    box-sizing: border-box;
-    border-right: 6rpx solid #ffd34e;
-    border-bottom: 6rpx solid #ffd34e;
-    border-bottom-right-radius: 3rpx;
-    transform: rotate(-45deg);
-    margin-left: 1rpx;
-    margin-right: 2rpx;
 }
 @keyframes heroStartDoneIn {
     from {
@@ -1356,6 +1307,11 @@ page {
     font-size: 40rpx;
     line-height: 1;
 }
+.mood-option-ico--img {
+    width: 44rpx;
+    height: 44rpx;
+    display: block;
+}
 .mood-option-label {
     font-size: 20rpx;
     font-weight: 800;
@@ -1545,6 +1501,13 @@ page {
     margin-top: 4rpx;
     opacity: 0.55;
 }
+.scene-card-lock--img {
+    width: 28rpx;
+    height: 28rpx;
+    display: block;
+    margin-top: 4rpx;
+    opacity: 1;
+}
 .scene-card-work {
     background-color: #e3eaf4;
 }
@@ -1653,7 +1616,7 @@ page {
     .hero-bubble,
     .mood-chip,
     .mood-reselect,
-    .hero-start-done {
+    .hero-start-img--done {
         animation: none !important;
     }
 }

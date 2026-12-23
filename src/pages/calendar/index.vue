@@ -1,5 +1,7 @@
 <template>
     <view class="cp-page">
+        <image class="page-paper-bg" src="/static/home-art/bg-paper-cream.jpg" mode="aspectFill" aria-hidden="true" />
+        <view class="page-paper-glow" aria-hidden="true"></view>
         <TopNavBar
             title="打卡日历"
             :tag="streak > 1 ? `已连续 ${streak} 天` : ''"
@@ -51,14 +53,37 @@ page {
 <style scoped>
 .cp-page {
     background-color: #FFF6EA;
-    background-image: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 380rpx);
     min-height: 100vh;
     color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
+    position: relative;
+}
+.page-paper-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+.page-paper-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 380rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 100%);
 }
 .cp-body {
+    position: relative;
+    z-index: 1;
     padding: 24rpx 48rpx 80rpx;
 }
 </style>

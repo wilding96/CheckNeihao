@@ -1,5 +1,7 @@
 <template>
     <view class="gq-container">
+        <image class="page-paper-bg" src="/static/home-art/bg-paper-cream.jpg" mode="aspectFill" aria-hidden="true" />
+        <view class="page-paper-glow" aria-hidden="true"></view>
         <!-- 自定义确认弹窗 -->
         <view v-if="showExitModal" class="exit-overlay" @click="dismissExitModal">
             <view class="exit-card" @click.stop>
@@ -456,18 +458,37 @@ page {
     min-height: 100vh;
     box-sizing: border-box;
     background-color: #fff6ea;
-    background-image: linear-gradient(
-        180deg,
-        #ffeec6 0%,
-        rgba(255, 238, 198, 0) 380rpx
-    );
     color: #24201f;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
+    position: relative;
+}
+.page-paper-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+.page-paper-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 380rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, #ffeec6 0%, rgba(255, 238, 198, 0) 100%);
 }
 
 .quiz-area {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     padding: 28rpx 36rpx 0;

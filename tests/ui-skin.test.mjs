@@ -102,21 +102,37 @@ test("emoji 占位替换为已有素材，未替换的 emoji 保持原样", () =
     assert.match(home, /\/static\/home-art\/icon_chart\.png/);
     assert.doesNotMatch(home, /📅/);
     assert.doesNotMatch(home, /📊/);
-    // 未解锁/场景锁仍保留锁字符
-    assert.match(home, /🔒/);
+    // 情绪天气 5 个切图 + 锁图标切图（1223 P0/P1），旧 emoji 清零
+    for (const weather of ["sunny", "breeze", "cloudy", "rain", "storm"]) {
+        assert.match(
+            read("src/data/home-art.ts"),
+            new RegExp(`weather-${weather}\\.png`),
+            `home-art.ts 缺少 weather-${weather}.png`,
+        );
+    }
+    assert.match(home, /WEATHER_ICON/);
+    assert.match(home, /\/static\/home-art\/icon_lock\.png/);
+    for (const emoji of ["☀️", "⛅", "☁️", "🌧️", "⛈️", "🔒"]) {
+        assert.ok(!home.includes(emoji), `首页不应再保留占位 emoji ${emoji}`);
+    }
 
     const release = read("src/pages/release/index.vue");
-    assert.match(release, /\/static\/home-art\/icon_flame\.png/);
-    assert.doesNotMatch(release, /🔥/);
-    // 其余机制 emoji 本轮不动
-    for (const emoji of ["🫧", "🛁", "🐶", "🎲"]) {
-        assert.ok(release.includes(emoji), `释放页应保留 ${emoji}`);
+    for (const mech of ["campfire", "bubbles", "tub", "puppy", "random"]) {
+        assert.match(
+            release,
+            new RegExp(`/static/release/mech-${mech}\\.png`),
+            `释放页缺少 mech-${mech}.png`,
+        );
+    }
+    for (const emoji of ["🔥", "🫧", "🛁", "🐶", "🎲"]) {
+        assert.ok(!release.includes(emoji), `释放页不应再保留机制 emoji ${emoji}`);
     }
 
     const weekly = read("src/pages/weekly/index.vue");
     assert.match(weekly, /\/static\/home-art\/icon_calendar\.png/);
     assert.doesNotMatch(weekly, /🗓/);
-    assert.match(weekly, /🔒/);
+    assert.match(weekly, /\/static\/home-art\/icon_lock\.png/);
+    assert.ok(!weekly.includes("🔒"), "周报页不应再保留锁 emoji");
 });
 
 test("GuideTour 目标类名未改", () => {
@@ -148,13 +164,18 @@ test("GuideTour 目标类名未改", () => {
 
 test("src/static 图片资源清单保持不变", () => {
     const expected = [
+        "daily/stamp-high.png",
+        "daily/stamp-low.png",
+        "daily/stamp-mid.png",
         "erweima.jpg",
+        "home-art/bg-paper-cream.jpg",
         "home-art/brand_wordmark.png",
         "home-art/hero_marks.png",
         "home-art/icon_bed.png",
         "home-art/icon_calendar.png",
         "home-art/icon_chart.png",
         "home-art/icon_flame.png",
+        "home-art/icon_lock.png",
         "home-art/icon_planet.png",
         "home-art/icon_rainbow.png",
         "home-art/icon_rainbow_square.png",
@@ -166,7 +187,17 @@ test("src/static 图片资源清单保持不变", () => {
         "home-art/mascot_peek.png",
         "home-art/mascot_star.png",
         "home-art/pixel_robot.png",
+        "home-art/release-trigger.png",
         "home-art/start_button.png",
+        "home-art/start_button_done.png",
+        "home-art/unlock-master.png",
+        "home-art/unlock-mix.png",
+        "home-art/unlock-theme.png",
+        "home-art/weather-breeze.png",
+        "home-art/weather-cloudy.png",
+        "home-art/weather-rain.png",
+        "home-art/weather-storm.png",
+        "home-art/weather-sunny.png",
         "mood-cards/art/bear-front.png",
         "mood-cards/art/cat-avatar.png",
         "mood-cards/art/cat-idle.png",
@@ -176,6 +207,11 @@ test("src/static 图片资源清单保持不变", () => {
         "mood-cards/front-normal.jpg",
         "mood-cards/gallery-stage.jpg",
         "mood-cards/gallery-wall.jpg",
+        "release/mech-bubbles.png",
+        "release/mech-campfire.png",
+        "release/mech-puppy.png",
+        "release/mech-random.png",
+        "release/mech-tub.png",
         "tabbar/lab-active.png",
         "tabbar/lab.png",
         "tabbar/mood-active.png",

@@ -51,7 +51,7 @@
         <view v-if="unlocks.length" class="done-unlocks">
             <text class="done-unlocks-title">解锁新奖励</text>
             <view v-for="item in unlocks" :key="item.name" class="done-unlock-item">
-                <text class="done-unlock-icon">{{ item.icon }}</text>
+                <image class="done-unlock-icon done-unlock-icon--img" :src="item.icon" mode="aspectFit" />
                 <text class="done-unlock-name">{{ item.name }}</text>
             </view>
         </view>
@@ -412,6 +412,11 @@ onMounted(() => {
     font-size: 20rpx;
     color: #ff6659;
     font-weight: 900;
+}
+.done-unlock-icon--img {
+    width: 32rpx;
+    height: 32rpx;
+    display: block;
 }
 .done-unlock-name {
     font-size: 20rpx;

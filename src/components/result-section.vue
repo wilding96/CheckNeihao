@@ -74,7 +74,7 @@
             <view class="rs-trigger-btn">
                 <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
                 <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
-                <view class="rs-trigger-icon"></view>
+                <image class="rs-trigger-icon rs-trigger-icon--img" src="/static/home-art/release-trigger.png" mode="aspectFit" />
             </view>
             <text class="rs-trigger-hint">释放内耗</text>
         </view>
@@ -745,33 +745,10 @@ onBeforeUnmount(() => {
     border: 2rpx solid transparent;
     pointer-events: none;
 }
-.rs-trigger-icon {
-    position: relative;
-    width: 64rpx;
-    height: 64rpx;
-}
-.rs-trigger-icon::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 6rpx;
-    height: 36rpx;
-    border-radius: 3rpx;
-}
-.rs-trigger-icon::after {
-    content: "";
-    position: absolute;
-    bottom: 6rpx;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 38rpx;
-    height: 18rpx;
-    border-width: 6rpx;
-    border-style: solid;
-    border-top: none;
-    border-radius: 0 0 22rpx 22rpx;
+.rs-trigger-icon--img {
+    width: 96rpx;
+    height: 96rpx;
+    display: block;
 }
 .rs-trigger-hint {
     margin-top: 8rpx;
@@ -824,14 +801,6 @@ onBeforeUnmount(() => {
     animation: ringCounter 4s linear infinite;
 }
 .lt-theme.theme-a .rs-trigger-icon { animation: a-icon 3s ease-in-out infinite; }
-.lt-theme.theme-a .rs-trigger-icon::before {
-    background: #ffffff;
-    box-shadow: 0 0 8rpx rgba(255, 255, 255, 0.6);
-}
-.lt-theme.theme-a .rs-trigger-icon::after {
-    border-color: #ffffff;
-    filter: drop-shadow(4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3)) drop-shadow(-4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3));
-}
 @keyframes a-icon { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
 .lt-theme.theme-a .rs-trigger-hint {
     color: #5599cc;
@@ -883,14 +852,6 @@ onBeforeUnmount(() => {
     animation: ringCounter 5s linear infinite;
 }
 .lt-theme.theme-b .rs-trigger-icon { animation: b-icon 4s ease-in-out infinite; }
-.lt-theme.theme-b .rs-trigger-icon::before {
-    background: #24201F;
-    box-shadow: 0 0 4rpx rgba(0, 0, 0, 0.15);
-}
-.lt-theme.theme-b .rs-trigger-icon::after {
-    border-color: #24201F;
-    filter: drop-shadow(3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15)) drop-shadow(-3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15));
-}
 @keyframes b-icon { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
 .lt-theme.theme-b .rs-trigger-hint { color: #6F645C; font-weight: 300; letter-spacing: 6rpx; }
 .lt-theme.theme-b .bolt-group {
