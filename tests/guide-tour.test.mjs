@@ -322,3 +322,14 @@ test("未新增任何 src/static 图片素材", () => {
     assert.match(guide, /\/static\/home-art\/mascot_peek\.png/);
     assert.doesNotMatch(guide, /background-image:\s*url\(/);
 });
+
+test("高目标：洞从顶部截短到 ≤50% 可用视口高，气泡与洞保留安全间距不重叠", () => {
+    const guide = read("src/components/guide-tour.vue");
+    assert.match(guide, /const HOLE_MAX_RATIO = 0\.5/);
+    assert.match(guide, /const BUBBLE_GAP_RPX = 56/);
+    assert.match(guide, /const trimmedHeight = allowedBottom - hole\.top/);
+    assert.match(guide, /const fitsBelow =/);
+    assert.match(guide, /const fitsAbove =/);
+    // 旧的「贴视口底部」兜底会与高目标洞重叠，必须已移除
+    assert.doesNotMatch(guide, /top = bottomSafe - bubbleH;\s*\/\/|side = "top";\s*\n\s*top = bottomSafe/);
+});

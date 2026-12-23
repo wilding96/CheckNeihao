@@ -387,6 +387,15 @@ async function locateTarget(
 
 /* ===================== 几何计算 ===================== */
 
+/** 高目标时洞最多占可用视口高的 50%（从目标顶部起截短，不切目标顶部） */
+const HOLE_MAX_RATIO = 0.5;
+/** 洞超过可用视口高的 38% 视为高目标：优先截短洞让气泡留在下方 */
+const HOLE_TALL_RATIO = 0.38;
+/** 气泡与洞的间距（rpx）：尾巴约 16rpx、阴影 8rpx、仓鼠约 52rpx，留足 12rpx 以上净空 */
+const BUBBLE_GAP_RPX = 56;
+/** 气泡高度首次估算（rpx），渲染后会用实测高度再校一次 */
+const BUBBLE_ESTIMATE_RPX = 320;
+
 function computeHole(rect: TargetRect, vp: ViewportInfo): HoleBox {
     const pad = rpxToPx(12, vp.w);
     let left = Math.max(0, rect.left - pad);
@@ -394,13 +403,12 @@ function computeHole(rect: TargetRect, vp: ViewportInfo): HoleBox {
     let right = Math.min(vp.w, rect.right + pad);
     let bottom = Math.min(vp.h, rect.bottom + pad);
 
-    // 目标超高：洞从目标顶部起截为可用高度的 70%
+    // 目标超高：洞从目标顶部起截为可用高度的 50%
     const available = Math.max(1, vp.h - vp.sb);
-    const maxH = available * 0.7;
+    const maxH = available * HOLE_MAX_RATIO;
     if (bottom - top > maxH) {
         top = Math.max(top, vp.sb);
-        bottom = Math.min(vp.h, top + maxH);
-        top = Math.max(0, bottom - maxH);
+        bottom = Math.min(bottom, top + maxH);
     }
     if (right < left) right = left;
     if (bottom < top) bottom = top;
@@ -408,41 +416,83 @@ function computeHole(rect: TargetRect, vp: ViewportInfo): HoleBox {
     return { left, top, width: right - left, height: bottom - top };
 }
 
+/**
+ * 计算气泡位置；若上下都放不下，会把洞从底部收短，
+ * 保证气泡（含尾巴/阴影）与洞之间保留完整 gap，不再贴底重叠。
+ */
 function computeBubble(
-    hole: HoleBox,
+    holeInput: HoleBox,
     vp: ViewportInfo,
     bubbleH: number,
-): BubbleBox {
+): { hole: HoleBox; bubble: BubbleBox } {
     const width = Math.max(1, Math.min(rpxToPx(620, vp.w), vp.w - rpxToPx(64, vp.w)));
     const marginX = rpxToPx(32, vp.w);
-    const gap = rpxToPx(28, vp.w);
+    const gap = rpxToPx(BUBBLE_GAP_RPX, vp.w);
     const topSafe = vp.sb + rpxToPx(16, vp.w);
     const bottomSafe = vp.h - rpxToPx(16, vp.w);
+    const available = Math.max(1, vp.h - vp.sb);
 
-    const holeRight = hole.left + hole.width;
-    const holeBottom = hole.top + hole.height;
+    let hole = holeInput;
     const centerX = hole.left + hole.width / 2;
 
     let left = centerX - width / 2;
     const maxLeft = Math.max(marginX, vp.w - marginX - width);
     left = Math.min(Math.max(left, marginX), maxLeft);
 
-    const belowTop = holeBottom + gap;
-    const aboveTop = hole.top - gap - bubbleH;
+    const belowTopFor = (h: HoleBox) => h.top + h.height + gap;
+    const aboveTopFor = (h: HoleBox) => h.top - gap - bubbleH;
+    const fitsBelow = (h: HoleBox) => belowTopFor(h) + bubbleH <= bottomSafe;
+    const fitsAbove = (h: HoleBox) => aboveTopFor(h) >= topSafe;
+
     let side: "top" | "bottom" = "top";
     let top: number;
 
-    if (belowTop + bubbleH <= bottomSafe && belowTop >= topSafe) {
+    if (fitsBelow(hole)) {
         side = "top";
-        top = belowTop;
-    } else if (aboveTop >= topSafe) {
-        side = "bottom";
-        top = aboveTop;
+        top = belowTopFor(hole);
+    } else if (fitsAbove(hole)) {
+        // 高目标优先保持气泡在下方：把洞下沿收到气泡顶以上（顶部保持不动）
+        const allowedBottom = bottomSafe - bubbleH - gap;
+        const trimmedHeight = allowedBottom - hole.top;
+        const minUseful = Math.min(
+            hole.height,
+            Math.max(rpxToPx(160, vp.w), available * 0.35),
+        );
+        if (hole.height > available * HOLE_TALL_RATIO && trimmedHeight >= minUseful) {
+            hole = { ...hole, height: trimmedHeight };
+            side = "top";
+            top = belowTopFor(hole);
+        } else {
+            side = "bottom";
+            top = aboveTopFor(hole);
+        }
     } else {
-        // 上下都放不下：气泡贴视口底部
-        side = "top";
-        top = bottomSafe - bubbleH;
+        // 上下都放不下：同样把洞从底部收短后放下方，避免气泡与洞重叠
+        const allowedBottom = bottomSafe - bubbleH - gap;
+        const trimmedHeight = allowedBottom - hole.top;
+        if (trimmedHeight > 0) {
+            hole = { ...hole, height: Math.min(hole.height, trimmedHeight) };
+            side = "top";
+            top = belowTopFor(hole);
+        } else {
+            // 极端矮屏兜底：气泡贴安全边，洞收到最小高度
+            const maxTop = bottomSafe - bubbleH;
+            top = maxTop < topSafe ? topSafe : maxTop;
+            const maxHoleBottom = top - gap;
+            if (maxHoleBottom > hole.top) {
+                hole = {
+                    ...hole,
+                    height: Math.min(hole.height, maxHoleBottom - hole.top),
+                };
+                side = "top";
+            } else {
+                hole = { ...hole, height: 0 };
+                side = "bottom";
+                top = Math.max(topSafe, hole.top - gap - bubbleH);
+            }
+        }
     }
+
     const maxTop = bottomSafe - bubbleH;
     top = maxTop < topSafe ? topSafe : Math.min(Math.max(top, topSafe), maxTop);
 
@@ -450,7 +500,25 @@ function computeBubble(
     const maxArrow = Math.max(minArrow, width - minArrow);
     const arrowLeft = Math.min(Math.max(centerX - left, minArrow), maxArrow);
 
-    return { left, top, width, side, arrowLeft };
+    return {
+        hole,
+        bubble: { left, top, width, side, arrowLeft },
+    };
+}
+
+function computeGuideLayout(
+    rect: TargetRect,
+    vp: ViewportInfo,
+    bubbleH: number,
+): GuideLayout {
+    const baseHole = computeHole(rect, vp);
+    const fitted = computeBubble(baseHole, vp, bubbleH);
+    return {
+        hole: fitted.hole,
+        bubble: fitted.bubble,
+        vw: vp.w,
+        vh: vp.h,
+    };
 }
 
 /* ===================== H5：把 fixed 根节点挪到 body，脱离祖先 transform ===================== */
@@ -483,10 +551,8 @@ async function measureBubbleHeight(): Promise<number> {
 
 async function applyLayout(rect: TargetRect, token: number) {
     const vp = getViewport();
-    const hole = computeHole(rect, vp);
-    const estimated = rpxToPx(240, vp.w);
-    const bubble = computeBubble(hole, vp, estimated);
-    layout.value = { hole, bubble, vw: vp.w, vh: vp.h };
+    const estimated = rpxToPx(BUBBLE_ESTIMATE_RPX, vp.w);
+    layout.value = computeGuideLayout(rect, vp, estimated);
 
     await nextTick();
     if (token !== runToken || !active.value) return;
@@ -495,8 +561,7 @@ async function applyLayout(rect: TargetRect, token: number) {
     const measured = await measureBubbleHeight();
     if (token !== runToken || !active.value) return;
     if (measured > 0 && layout.value) {
-        const refined = computeBubble(hole, vp, measured);
-        layout.value = { ...layout.value, bubble: refined };
+        layout.value = computeGuideLayout(rect, vp, measured);
     }
 }
 
@@ -514,22 +579,24 @@ async function refineLayoutWhileSettling(step: GuideStep, token: number) {
         const rect = await measureTarget(step.target, props.scope);
         if (!rect || token !== runToken || !active.value || !layout.value) return;
         const vp = getViewport();
-        const hole = computeHole(rect, vp);
-        const cur = layout.value.hole;
-        const moved =
-            Math.abs(cur.left - hole.left) > 1 ||
-            Math.abs(cur.top - hole.top) > 1 ||
-            Math.abs(cur.width - hole.width) > 1 ||
-            Math.abs(cur.height - hole.height) > 1;
-        if (!moved) continue;
         const measured = await measureBubbleHeight();
         if (token !== runToken || !active.value) return;
-        const bubble = computeBubble(
-            hole,
+        const next = computeGuideLayout(
+            rect,
             vp,
-            measured > 0 ? measured : rpxToPx(240, vp.w),
+            measured > 0 ? measured : rpxToPx(BUBBLE_ESTIMATE_RPX, vp.w),
         );
-        layout.value = { hole, bubble, vw: vp.w, vh: vp.h };
+        const cur = layout.value;
+        const changed =
+            Math.abs(cur.hole.left - next.hole.left) > 1 ||
+            Math.abs(cur.hole.top - next.hole.top) > 1 ||
+            Math.abs(cur.hole.width - next.hole.width) > 1 ||
+            Math.abs(cur.hole.height - next.hole.height) > 1 ||
+            Math.abs(cur.bubble.top - next.bubble.top) > 1 ||
+            Math.abs(cur.bubble.left - next.bubble.left) > 1 ||
+            cur.bubble.side !== next.bubble.side;
+        if (!changed) continue;
+        layout.value = next;
     }
 }
 
