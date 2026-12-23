@@ -395,6 +395,11 @@ const HOLE_TALL_RATIO = 0.38;
 const BUBBLE_GAP_RPX = 56;
 /** 气泡高度首次估算（rpx），渲染后会用实测高度再校一次 */
 const BUBBLE_ESTIMATE_RPX = 320;
+/**
+ * 洞裁短容差（rpx，375 宽约 10px）：只为 1–10px 的细缝裁短会把高亮环下沿切进目标底，
+ * 此时宁可保留完整目标、把气泡挪到上方（有空间时），不再为细缝牺牲目标底。
+ */
+const HOLE_TRIM_TOLERANCE_RPX = 20;
 
 function computeHole(rect: TargetRect, vp: ViewportInfo): HoleBox {
     const pad = rpxToPx(12, vp.w);
@@ -403,10 +408,11 @@ function computeHole(rect: TargetRect, vp: ViewportInfo): HoleBox {
     let right = Math.min(vp.w, rect.right + pad);
     let bottom = Math.min(vp.h, rect.bottom + pad);
 
-    // 目标超高：洞从目标顶部起截为可用高度的 50%
+    // 目标超高：洞从目标顶部起截为可用高度的 50%（仅超出 ≤ 容差时保留完整目标底）
     const available = Math.max(1, vp.h - vp.sb);
     const maxH = available * HOLE_MAX_RATIO;
-    if (bottom - top > maxH) {
+    const slack = rpxToPx(HOLE_TRIM_TOLERANCE_RPX, vp.w);
+    if (bottom - top > maxH + slack) {
         top = Math.max(top, vp.sb);
         bottom = Math.min(bottom, top + maxH);
     }
@@ -458,7 +464,15 @@ function computeBubble(
             hole.height,
             Math.max(rpxToPx(160, vp.w), available * 0.35),
         );
-        if (hole.height > available * HOLE_TALL_RATIO && trimmedHeight >= minUseful) {
+        // 裁短量只够切掉一条细缝（≤ 容差）时不裁：保留完整洞，把气泡挪到上方，
+        // 避免高亮环下沿把目标底切掉几像素
+        const trimSlack = rpxToPx(HOLE_TRIM_TOLERANCE_RPX, vp.w);
+        const trimAmount = hole.height - trimmedHeight;
+        if (
+            hole.height > available * HOLE_TALL_RATIO &&
+            trimmedHeight >= minUseful &&
+            trimAmount > trimSlack
+        ) {
             hole = { ...hole, height: trimmedHeight };
             side = "top";
             top = belowTopFor(hole);
