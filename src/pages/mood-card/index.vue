@@ -976,6 +976,7 @@ onShareAppMessage(() => ({
 
 /* ===== 顶栏右侧常驻「展柜」入口 ===== */
 .gallery-entry {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -987,6 +988,13 @@ onShareAppMessage(() => ({
     background: #ffd34e;
     box-shadow: 2rpx 2rpx 0 #24201f;
     transition: transform 0.12s ease;
+}
+
+/* 透明伪元素扩大点击热区（视觉不变，热区上下各 +12rpx、左右各 +10rpx） */
+.gallery-entry::after {
+    content: "";
+    position: absolute;
+    inset: -12rpx -10rpx;
 }
 
 .gallery-entry--pressed {
