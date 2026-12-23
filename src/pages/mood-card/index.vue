@@ -19,7 +19,20 @@
             variant="cream"
             title="内耗实验室"
             @back="goHome"
-        />
+        >
+            <template #right>
+                <view
+                    class="gallery-entry"
+                    hover-class="gallery-entry--pressed"
+                    :hover-stay-time="60"
+                    @click="goGallery"
+                >
+                    <text class="gallery-entry__text">{{
+                        galleryEntryLabel
+                    }}</text>
+                </view>
+            </template>
+        </TopNavBar>
 
         <view class="draw-body">
             <!-- ============ 屏 1：抽卡前卡堆 ============ -->
@@ -106,25 +119,7 @@
                         <text class="primary-draw__text">翻牌中...</text>
                     </button>
 
-                    <!-- 正面：先两个白色胶囊，下方再放提示小字（对齐设计稿顺序） -->
-                    <template v-else-if="side === 'front'">
-                        <view class="pill-row">
-                            <text class="pill pill--white" @click="toggleSide"
-                                >再看卡片背面</text
-                            >
-                            <text
-                                v-if="activeCard"
-                                class="pill pill--white"
-                                @click="saveShareImage"
-                                >{{
-                                    savingPoster ? "正在生成…" : "保存分享图"
-                                }}</text
-                            >
-                        </view>
-                        <text v-if="hintVisible" class="hint">{{ hint }}</text>
-                    </template>
-
-                    <!-- 背面：黄色主按钮（收下 / 去展柜）+ 两个白色胶囊 -->
+                    <!-- 揭晓 / 已收下：正面背面都显示黄色主按钮，翻面与保存放下面 -->
                     <template v-else>
                         <button
                             v-if="phase === 'revealed'"
@@ -144,21 +139,24 @@
                                 >去展柜看看</text
                             >
                         </button>
-                        <view class="pill-row pill-row--compact">
-                            <text
-                                class="pill pill--white pill--compact"
-                                @click="toggleSide"
-                                >看看卡片背面</text
+                        <view class="pill-row">
+                            <text class="pill pill--white" @click="toggleSide"
+                                >{{
+                                    side === "front"
+                                        ? "再看卡片背面"
+                                        : "看看卡片正面"
+                                }}</text
                             >
                             <text
                                 v-if="activeCard"
-                                class="pill pill--white pill--compact"
+                                class="pill pill--white"
                                 @click="saveShareImage"
                                 >{{
                                     savingPoster ? "正在生成…" : "保存分享图"
                                 }}</text
                             >
                         </view>
+                        <text v-if="hintVisible" class="hint">{{ hint }}</text>
                     </template>
                 </view>
             </template>
@@ -236,6 +234,10 @@ const collectButtonLabel = computed(() => {
     if (activeCard.value?.kind === "duo") return "收下双宠彩蛋卡";
     return activeCard.value?.kind === "egg" ? "收下彩蛋卡" : "收下这张卡";
 });
+
+const galleryEntryLabel = computed(() =>
+    cards.value.length > 0 ? `展柜 ${cards.value.length}` : "展柜",
+);
 
 const hint = computed(() => {
     if (phase.value === "drawing") return "别急，卡正在翻面";
@@ -972,18 +974,33 @@ onShareAppMessage(() => ({
     box-shadow: 1rpx 1rpx 0 #24201f;
 }
 
-.pill-row--compact {
-    gap: 22rpx;
+/* ===== 顶栏右侧常驻「展柜」入口 ===== */
+.gallery-entry {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 56rpx;
+    padding: 0 16rpx;
+    box-sizing: border-box;
+    border: 2rpx solid #24201f;
+    border-radius: 999rpx;
+    background: #ffd34e;
+    box-shadow: 2rpx 2rpx 0 #24201f;
+    transition: transform 0.12s ease;
 }
 
-.pill--compact {
-    width: auto;
-    min-width: 206rpx;
-    height: 78rpx;
-    padding: 0 28rpx;
-    border-radius: 24rpx;
-    font-size: 30rpx;
-    box-shadow: 3rpx 4rpx 0 rgba(36, 32, 31, 0.82);
+.gallery-entry--pressed {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 0 0 0 #24201f;
+}
+
+.gallery-entry__text {
+    font-size: 24rpx;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1rpx;
+    color: #24201f;
+    white-space: nowrap;
 }
 
 @keyframes cardShake {

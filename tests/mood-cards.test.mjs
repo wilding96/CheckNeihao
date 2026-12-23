@@ -412,7 +412,7 @@ test("心情卡三屏新皮肤：新 IP 插画、物种展示名与交互入口"
 
     // 屏 2：白色胶囊按钮；屏 3：黄色主按钮与去展柜入口
     assert.match(drawPage, /再看卡片背面/);
-    assert.match(drawPage, /看看卡片背面/);
+    assert.match(drawPage, /看看卡片正面/);
     assert.match(drawPage, /保存分享图/);
     assert.match(drawPage, /去展柜看看/);
     assert.match(drawPage, /收下/);
@@ -445,6 +445,73 @@ test("五审修复：图鉴墙等比缩放、正面提示顺序、能量格与 D
 
     // DUO 正面 kicker 收短为「双宠 · NEI HAO」
     assert.match(cardComponent, /if \(props\.card\.kind === "duo"\) return "双宠";/);
+});
+
+test("心情卡交互流程：顶栏常驻展柜入口、两面主按钮与翻面动态文案", () => {
+    const drawPage = read("src/pages/mood-card/index.vue");
+
+    // 顶栏 right slot：常驻「展柜」入口，全阶段渲染（不挂 phase 条件）
+    const navBlock = drawPage.match(/<TopNavBar[\s\S]*?<\/TopNavBar>/);
+    assert.ok(navBlock, "缺少 TopNavBar");
+    assert.match(navBlock[0], /<template #right>/);
+    assert.match(navBlock[0], /class="gallery-entry"/);
+    assert.match(navBlock[0], /hover-class="gallery-entry--pressed"/);
+    assert.match(navBlock[0], /:hover-stay-time="60"/);
+    assert.match(navBlock[0], /@click="goGallery"/);
+    assert.match(navBlock[0], /galleryEntryLabel/);
+    assert.doesNotMatch(navBlock[0], /v-if=|v-show=|v-else/);
+
+    // 入口文案：有卡带数量（展柜 3），无卡只显示「展柜」
+    assert.match(
+        drawPage,
+        /cards\.value\.length > 0 \? `展柜 \$\{cards\.value\.length\}` : "展柜"/,
+    );
+
+    // 入口胶囊样式沿用 cream 顶栏 tag 语言：暖黄底 + 墨黑描边/硬阴影 + 圆角胶囊 + 热区 ≥ 56rpx
+    const entryRule = drawPage.match(/\.gallery-entry\s*\{([^}]*)\}/);
+    assert.ok(entryRule);
+    assert.match(entryRule[1], /height:\s*56rpx/);
+    assert.match(entryRule[1], /border:\s*2rpx solid #24201f/);
+    assert.match(entryRule[1], /border-radius:\s*999rpx/);
+    assert.match(entryRule[1], /background:\s*#ffd34e/);
+    assert.match(entryRule[1], /box-shadow:\s*2rpx 2rpx 0 #24201f/);
+    assert.match(drawPage, /\.gallery-entry--pressed\s*\{/);
+
+    // 主按钮按状态两面都显示：revealed → collectButtonLabel / collect，finished → 去展柜看看 / goGallery
+    const actionsStart = drawPage.indexOf('<view class="actions">');
+    const actionsEnd = drawPage.indexOf("<MoodCardPoster");
+    assert.ok(actionsStart > 0 && actionsEnd > actionsStart);
+    const actions = drawPage.slice(actionsStart, actionsEnd);
+
+    // 不能再按 side 分叉出只有背面才有的主按钮
+    assert.doesNotMatch(actions, /v-else-if="side/);
+    assert.doesNotMatch(actions, /v-if="side/);
+
+    const revealedBtn = actions.match(
+        /<button\s+v-if="phase === 'revealed'"\s+class="primary-yellow"\s+@click="collect"\s*>([\s\S]*?)<\/button>/,
+    );
+    assert.ok(revealedBtn, "revealed 主按钮应直接渲染黄色「收下」");
+    assert.match(revealedBtn[1], /collectButtonLabel/);
+
+    const finishedBtn = actions.match(
+        /<button\s+v-else\s+class="primary-yellow"\s+@click="goGallery"\s*>([\s\S]*?)<\/button>/,
+    );
+    assert.ok(finishedBtn, "finished 主按钮应直接渲染黄色「去展柜看看」");
+    assert.match(finishedBtn[1], /去展柜看看/);
+
+    // 布局顺序两面一致：黄色主按钮 → 白色胶囊行 → hint
+    const primaryIdx = actions.indexOf('class="primary-yellow"');
+    const pillRowIdx = actions.indexOf('class="pill-row"');
+    const hintIdx = actions.indexOf('class="hint"');
+    assert.ok(primaryIdx > -1 && pillRowIdx > primaryIdx);
+    assert.ok(hintIdx > pillRowIdx);
+
+    // 翻面胶囊按当前面动态文案：正面「再看卡片背面」/ 背面「看看卡片正面」
+    assert.match(
+        actions,
+        /@click="toggleSide"[\s\S]{0,160}side === "front"[\s\S]{0,80}"再看卡片背面"[\s\S]{0,60}"看看卡片正面"/,
+    );
+    assert.doesNotMatch(drawPage, /看看卡片背面/);
 });
 
 test("彩蛋/DUO 用回旧卡面底图，普通卡保持新皮肤", () => {

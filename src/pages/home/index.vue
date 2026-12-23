@@ -36,7 +36,7 @@
             </view>
         </view>
 
-        <!-- ========== Hero：深色渐变顶 + 词标 + 倾斜黄卡（设计稿三样） ========== -->
+        <!-- ========== Hero：浅奶油暖黄渐变顶 + 词标 + 倾斜黄卡（全站奶油风） ========== -->
         <view class="hero" :style="heroPadding">
             <view class="hero-wordmark">
                 <image class="hero-wordmark-img" :src="WORDMARK_SRC" mode="widthFix" />
@@ -735,7 +735,7 @@ page {
 <style scoped>
 /* ========================================
    首页：100% 对齐设计稿布局
-   深色渐变顶 → 倾斜黄卡 → 今日选项 5 格 → 数据卡 2 张 → 机器人横幅 → 底栏
+   浅奶油暖黄渐变顶 → 倾斜黄卡 → 今日选项 5 格 → 数据卡 2 张 → 机器人横幅 → 底栏
    ======================================== */
 .nh-page {
     padding: 0 0 64rpx;
@@ -748,7 +748,7 @@ page {
     box-sizing: border-box;
 }
 
-/* ===== Hero：深色渐变顶 + 词标 + 倾斜黄卡 ===== */
+/* ===== Hero：浅奶油 → 暖黄渐变顶 + 词标 + 倾斜黄卡 ===== */
 .hero {
     position: relative;
     padding-left: 24rpx;
@@ -756,15 +756,14 @@ page {
     padding-bottom: 18rpx;
     background: linear-gradient(
         180deg,
-        #14100e 0%,
-        #2a1c15 30%,
-        #7a5a33 52%,
-        #fbe6cd 74%
+        #fff9f0 0%,
+        #fff4dc 44%,
+        #fbe6cd 76%
     );
     box-sizing: border-box;
 }
 
-/* 品牌词标（素材包原图，压在深色顶部，略叠黄卡） */
+/* 品牌词标（素材包原图，略叠黄卡） */
 .hero-wordmark {
     position: relative;
     z-index: 4;
@@ -791,7 +790,7 @@ page {
     border: 3rpx solid #1a1a1a;
     background: linear-gradient(180deg, #ffe27a 0%, #ffd14d 100%);
     box-shadow:
-        0 0 0 5rpx #fff7e2,
+        0 0 0 5rpx #fffdf8,
         0 18rpx 30rpx rgba(150, 100, 30, 0.28);
     transform: rotate(-3deg);
     box-sizing: border-box;
@@ -908,6 +907,8 @@ page {
     z-index: 3;
     width: 78rpx;
     height: 84rpx;
+    /* 浅奶油底上补一点暖棕投影，让黄色「!!」贴纸边缘不发虚 */
+    filter: drop-shadow(0 4rpx 2rpx rgba(120, 80, 30, 0.36));
     pointer-events: none;
 }
 
