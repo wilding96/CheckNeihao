@@ -1,5 +1,10 @@
 <template>
     <view class="gallery-page">
+        <image
+            class="gallery-bg"
+            :src="galleryBg"
+            mode="aspectFill"
+        />
         <TopNavBar title="我的展柜" @back="goBack" />
         <view class="gallery-header">
             <text class="eyebrow">NEI HAO · COLLECTION</text>
@@ -75,7 +80,6 @@
                     @touchstart="onTouchStart"
                     @touchend="onTouchEnd"
                 >
-                    <view class="stage-light" />
                     <view class="coverflow">
                         <view
                             v-for="(card, index) in stageCards"
@@ -84,7 +88,6 @@
                             :class="coverClass(index)"
                             @click="handleCardClick(index)"
                         >
-                            <view class="slide-halo" />
                             <MoodCardView
                                 :card="card"
                                 side="front"
@@ -93,7 +96,6 @@
                             <view class="card-ground-shadow" />
                         </view>
                     </view>
-                    <view class="shelf" />
                     <view class="stage-nav">
                         <text class="nav-arrow" @click.stop="prevCard"
                             >‹</text
@@ -135,6 +137,11 @@
         </view>
 
         <view v-if="previewCard" class="preview" @click="closePreview">
+            <image
+                class="preview-bg"
+                :src="MOOD_GALLERY_STAGE_BG"
+                mode="aspectFill"
+            />
             <view class="preview-card" @click.stop="togglePreviewSide">
                 <MoodCardView
                     :card="previewCard"
@@ -166,7 +173,14 @@ import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
 import MoodCardPoster from "@/components/mood-card-poster.vue";
 import TopNavBar from "@/components/top-nav-bar.vue";
-import type { MoodCard, MoodCardKind } from "@/data/mood-cards";
+import type {
+    MoodCard,
+    MoodCardKind,
+} from "@/data/mood-cards";
+import {
+    MOOD_GALLERY_STAGE_BG,
+    MOOD_GALLERY_WALL_BG,
+} from "@/data/mood-cards";
 import {
     loadMoodCards,
     patchStoredMoodCard,
@@ -190,6 +204,12 @@ const stageCards = computed<MoodCard[]>(() =>
     filterKind.value === "all"
         ? cards.value
         : cards.value.filter((card) => card.kind === filterKind.value),
+);
+
+const galleryBg = computed(() =>
+    viewMode.value === "stage"
+        ? MOOD_GALLERY_STAGE_BG
+        : MOOD_GALLERY_WALL_BG,
 );
 
 const kindCounts = computed(() => ({
@@ -412,8 +432,21 @@ onShareAppMessage(() => ({
     padding: 0 0 42rpx;
     box-sizing: border-box;
     overflow: hidden;
-    background-color: #f9f8f6;
+    background-color: #fff6ea;
     color: #1a1a1a;
+}
+
+/* 展柜底图：图鉴墙 / 展台两张 9:16 手绘底图铺满整页 */
+.gallery-bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
 }
 
 .gallery-header {
@@ -446,17 +479,6 @@ onShareAppMessage(() => ({
     align-items: center;
     justify-content: center;
     perspective: 1800rpx;
-}
-
-.stage-light {
-    position: absolute;
-    top: 4%;
-    left: 50%;
-    width: 760rpx;
-    height: 900rpx;
-    transform: translateX(-50%);
-    background: radial-gradient(ellipse at 50% 20%, rgba(255, 214, 170, 0.32) 0%, rgba(255, 214, 170, 0) 62%);
-    pointer-events: none;
 }
 
 .coverflow {
@@ -516,24 +538,6 @@ onShareAppMessage(() => ({
     transform: translateX(500rpx) scale(0.64) rotateY(-20deg);
 }
 
-.slide-halo {
-    position: absolute;
-    top: 8%;
-    left: 50%;
-    width: 560rpx;
-    height: 640rpx;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(255, 244, 228, 0.7) 0%, rgba(255, 244, 228, 0) 68%);
-    opacity: 0;
-    transition: opacity 0.45s ease;
-    pointer-events: none;
-}
-
-.cover-card.is-active .slide-halo {
-    opacity: 1;
-}
-
 .card-ground-shadow {
     position: absolute;
     bottom: 4rpx;
@@ -543,25 +547,6 @@ onShareAppMessage(() => ({
     transform: translateX(-50%);
     border-radius: 50%;
     background: radial-gradient(ellipse, rgba(88, 64, 54, 0.2) 0%, rgba(88, 64, 54, 0) 70%);
-    pointer-events: none;
-}
-
-.shelf {
-    position: absolute;
-    bottom: 74rpx;
-    left: 50%;
-    width: 620rpx;
-    height: 2rpx;
-    transform: translateX(-50%);
-    background: linear-gradient(
-        90deg,
-        rgba(196, 140, 100, 0) 0%,
-        rgba(196, 140, 100, 0.34) 22%,
-        rgba(196, 140, 100, 0.52) 50%,
-        rgba(196, 140, 100, 0.34) 78%,
-        rgba(196, 140, 100, 0) 100%
-    );
-    box-shadow: 0 0 30rpx rgba(255, 208, 160, 0.4);
     pointer-events: none;
 }
 
@@ -690,15 +675,31 @@ onShareAppMessage(() => ({
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background-color: #f9f8f6;
+    background-color: #fff6ea;
+}
+
+.preview-bg {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
 }
 
 .preview-card {
+    position: relative;
+    z-index: 1;
     transform: scale(0.96);
     transition: transform 0.3s ease;
 }
 
 .preview-actions {
+    position: relative;
+    z-index: 1;
     margin-top: 30rpx;
 }
 
@@ -720,6 +721,8 @@ onShareAppMessage(() => ({
 }
 
 .preview-hint {
+    position: relative;
+    z-index: 1;
     margin-top: 26rpx;
     font-size: 22rpx;
     color: #666;
@@ -753,7 +756,7 @@ onShareAppMessage(() => ({
 
 .mode-switch__item.is-active {
     background: #1a1a1a;
-    color: #f9f8f6;
+    color: #fff6ea;
 }
 
 .filter-row {
@@ -842,7 +845,7 @@ onShareAppMessage(() => ({
     box-sizing: border-box;
     border: 2rpx dashed rgba(26, 26, 26, 0.35);
     border-radius: 0;
-    background: rgba(255, 255, 255, 0.45);
+    background: rgba(255, 253, 246, 0.45);
 }
 
 .wall-slot__hint {

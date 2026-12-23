@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { extname, resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,6 +23,8 @@ registerHooks({
 const {
     DAILY_CARD_POOLS,
     MOOD_CARD_ART,
+    MOOD_GALLERY_STAGE_BG,
+    MOOD_GALLERY_WALL_BG,
     MOOD_CARD_PRESCRIPTIONS,
     MOOD_CARD_SPECIES_ART,
     MOOD_CARD_SPECIES_DISPLAY,
@@ -44,6 +46,49 @@ const { loadMoodCards, patchStoredMoodCard } = await import(
 
 function read(path) {
     return readFileSync(resolvePath(root, path), "utf8");
+}
+
+/** 纯 Node 读 JPEG SOF 宽高（不引入图像库） */
+function readJpegSize(filePath) {
+    const buffer = readFileSync(filePath);
+    assert.equal(buffer[0], 0xff, `${filePath} 不是 JPEG`);
+    assert.equal(buffer[1], 0xd8, `${filePath} 不是 JPEG`);
+    let offset = 2;
+    while (offset + 3 < buffer.length) {
+        if (buffer[offset] !== 0xff) {
+            offset += 1;
+            continue;
+        }
+        let marker = buffer[offset + 1];
+        while (marker === 0xff) {
+            offset += 1;
+            marker = buffer[offset + 1];
+        }
+        if (
+            marker === 0xd8 ||
+            marker === 0xd9 ||
+            (marker >= 0xd0 && marker <= 0xd7) ||
+            marker === 0x01
+        ) {
+            offset += 2;
+            continue;
+        }
+        const length = buffer.readUInt16BE(offset + 2);
+        const isSof =
+            marker >= 0xc0 &&
+            marker <= 0xcf &&
+            marker !== 0xc4 &&
+            marker !== 0xc8 &&
+            marker !== 0xcc;
+        if (isSof) {
+            return {
+                height: buffer.readUInt16BE(offset + 5),
+                width: buffer.readUInt16BE(offset + 7),
+            };
+        }
+        offset += 2 + length;
+    }
+    throw new Error(`未找到 JPEG SOF 段：${filePath}`);
 }
 
 test("教程卡固定为准点下班和偷偷开心", () => {
@@ -260,9 +305,83 @@ test("宠物点击区不撑满整卡，展柜与抽卡页统一浅暖色", () =>
     assert.doesNotMatch(galleryPage, /#211a2d|#2a2232|#372d34/);
     const galleryPageRule = galleryPage.match(/\.gallery-page\s*\{([^}]*)\}/);
     assert.ok(galleryPageRule);
-    assert.match(galleryPageRule[1], /#f9f8f6/);
+    assert.match(galleryPageRule[1], /#fff6ea/);
+    assert.doesNotMatch(galleryPageRule[1], /#f9f8f6/);
     assert.ok(drawPage.includes("#fff9f0"));
     assert.doesNotMatch(galleryPage, /\.preview\s*\{[^}]*rgba\(17,\s*12,\s*23/);
+});
+
+test("展柜换新手绘底图：图鉴墙 / 展台按模式切换，预览层同步换底", () => {
+    const galleryPage = read("src/pages/mood-card/gallery.vue");
+    const pagesJson = read("src/pages.json");
+
+    // 常量指向两张落库底图
+    assert.equal(MOOD_GALLERY_WALL_BG, "/static/mood-cards/gallery-wall.jpg");
+    assert.equal(MOOD_GALLERY_STAGE_BG, "/static/mood-cards/gallery-stage.jpg");
+    assert.match(galleryPage, /MOOD_GALLERY_WALL_BG/);
+    assert.match(galleryPage, /MOOD_GALLERY_STAGE_BG/);
+    assert.match(
+        galleryPage,
+        /const galleryBg = computed\([\s\S]*viewMode\.value === "stage"[\s\S]*MOOD_GALLERY_STAGE_BG[\s\S]*MOOD_GALLERY_WALL_BG/,
+    );
+
+    // 用 <image mode="aspectFill"> 铺满，不用 WXSS background-image 引本地图
+    assert.match(
+        galleryPage,
+        /<image[\s\S]*class="gallery-bg"[\s\S]*:src="galleryBg"[\s\S]*mode="aspectFill"/,
+    );
+    const galleryBgRule = galleryPage.match(/\.gallery-bg\s*\{([^}]*)\}/);
+    assert.ok(galleryBgRule);
+    assert.match(galleryBgRule[1], /position:\s*absolute/);
+    assert.match(galleryBgRule[1], /z-index:\s*0/);
+    assert.match(galleryBgRule[1], /pointer-events:\s*none/);
+    assert.doesNotMatch(galleryPage, /background-image:\s*url\([^)]*gallery-/);
+
+    // 展台旧叠层（图里已画聚光灯 + 圆台）不再双层叠加
+    assert.doesNotMatch(galleryPage, /stage-light/);
+    assert.doesNotMatch(galleryPage, /class="shelf"/);
+    assert.doesNotMatch(galleryPage, /slide-halo/);
+
+    // 预览层：奶油兜底 + 展台底图铺满，不再是 #f9f8f6 平灰
+    const previewRule = galleryPage.match(/\.preview\s*\{([^}]*)\}/);
+    assert.ok(previewRule);
+    assert.match(previewRule[1], /#fff6ea/);
+    assert.doesNotMatch(previewRule[1], /#f9f8f6/);
+    assert.match(
+        galleryPage,
+        /<image[\s\S]*class="preview-bg"[\s\S]*:src="MOOD_GALLERY_STAGE_BG"[\s\S]*mode="aspectFill"/,
+    );
+    const previewBgRule = galleryPage.match(/\.preview-bg\s*\{([^}]*)\}/);
+    assert.ok(previewBgRule);
+    assert.match(previewBgRule[1], /position:\s*fixed/);
+    assert.match(previewBgRule[1], /z-index:\s*0/);
+
+    // 两张底图落库：≤ 60KB、9:16 竖图（1125×2000）
+    for (const [name, src] of [
+        ["图鉴墙", MOOD_GALLERY_WALL_BG],
+        ["展台", MOOD_GALLERY_STAGE_BG],
+    ]) {
+        const file = resolvePath(root, "src", src.replace(/^\//, ""));
+        assert.ok(existsSync(file), `缺少展柜底图 ${name}: ${file}`);
+        const size = statSync(file).size;
+        assert.ok(
+            size <= 60 * 1024,
+            `${name}底图 ${size} bytes 超过 60KB 上限`,
+        );
+        const { width, height } = readJpegSize(file);
+        assert.equal(width, 1125, `${name}底图宽度`);
+        assert.equal(height, 2000, `${name}底图高度`);
+        assert.ok(
+            Math.abs(width / height - 9 / 16) < 0.001,
+            `${name}底图不是 9:16`,
+        );
+    }
+
+    // pages.json 原生导航底色顺手换成奶油白
+    assert.match(
+        pagesJson,
+        /"path":\s*"pages\/mood-card\/gallery"[\s\S]*?"navigationBarBackgroundColor":\s*"#FFF6EA"/,
+    );
 });
 
 test("心情卡三屏新皮肤：新 IP 插画、物种展示名与交互入口", () => {

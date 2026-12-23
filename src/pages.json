@@ -20,7 +20,7 @@
       "path": "pages/mood-card/gallery",
       "style": {
         "navigationBarTitleText": "我的展柜",
-        "navigationBarBackgroundColor": "#F9F8F6",
+        "navigationBarBackgroundColor": "#FFF6EA",
         "navigationBarTextStyle": "black",
         "navigationStyle": "custom"
       }

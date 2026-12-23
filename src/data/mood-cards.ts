@@ -40,6 +40,12 @@ export interface MoodCard {
 
 export const MOOD_CARD_BACK_IMAGE = "/static/mood-cards/back.jpg";
 
+/** 展柜底图：图鉴墙（奶油暖黄墙面 + 云朵彩虹橘猫） */
+export const MOOD_GALLERY_WALL_BG = "/static/mood-cards/gallery-wall.jpg";
+
+/** 展柜底图：展台（暖黄聚光灯 + 低矮圆形展台） */
+export const MOOD_GALLERY_STAGE_BG = "/static/mood-cards/gallery-stage.jpg";
+
 export const MOOD_CARD_TEMPLATES: Record<MoodCardKind, MoodCardTemplate> = {
     normal: {
         kind: "normal",
