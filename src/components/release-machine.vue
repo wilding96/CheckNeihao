@@ -174,11 +174,24 @@
         ></view>
       </view>
     </view>
+
+    <!-- 新手漫游引导（一次性；按机制各弹一次） -->
+    <GuideTour
+      v-model:visible="guideVisible"
+      :steps="guideSteps"
+      :storage-key="guideStorageKey"
+      :scope="guideScope"
+      finish-label="知道了"
+      @finish="guideVisible = false"
+      @skip="guideVisible = false"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
+import { ref, computed, nextTick, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const props = defineProps<{
   score: number; // 0-100
@@ -197,6 +210,59 @@ const pool = ["campfire", "bubbles", "tub", "puppy"] as const;
 const mechanism = ref<"campfire" | "bubbles" | "tub" | "puppy">(
   props.mechanism ?? pool[Math.floor(Math.random() * pool.length)]
 );
+
+// ═══ 新手漫游引导（一次性；每个机制全站只弹一次） ═══
+type GuideMech = "campfire" | "bubbles" | "tub" | "puppy";
+const RELEASE_GUIDE_KEYS: Record<GuideMech, string> = {
+  campfire: "neihao_guide_release_campfire_v1",
+  bubbles: "neihao_guide_release_bubbles_v1",
+  tub: "neihao_guide_release_tub_v1",
+  puppy: "neihao_guide_release_puppy_v1",
+};
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const guideVisible = ref(false);
+const guideStorageKey = computed(() => RELEASE_GUIDE_KEYS[mechanism.value]);
+const guideSteps = computed<GuideStep[]>(() => {
+  const score = Math.round(props.score);
+  switch (mechanism.value) {
+    case "campfire":
+      return [
+        {
+          target: ".rm-cf-btn",
+          text: `点一下篝火，把今天的 ${score}% 内耗烧个干净。`,
+        },
+      ];
+    case "bubbles":
+      return [
+        {
+          target: ".rm-bb-grid",
+          text: "手指按住滑过泡泡，连续捏爆，全部捏完就释放啦。",
+        },
+      ];
+    case "tub":
+      return [
+        {
+          target: ".rm-tb-plug",
+          text: "点一下拔掉塞子，把内耗放掉。",
+        },
+      ];
+    default:
+      return [
+        {
+          target: ".rm-pu-rub-zone",
+          text: "手指在狗狗头顶左右滑动，揉一揉，把内耗揉走。",
+        },
+      ];
+  }
+});
+
+onMounted(() => {
+  nextTick(() => {
+    if (hasSeenGuide(RELEASE_GUIDE_KEYS[mechanism.value])) return;
+    guideVisible.value = true;
+  });
+});
 
 const cleared = ref(false);
 const isVenting = ref(false);

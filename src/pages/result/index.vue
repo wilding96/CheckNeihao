@@ -37,6 +37,7 @@
                 :persona-name="persona.name"
                 :persona-prescription="persona.prescription"
                 :show-share-bar="true"
+                guide-enabled
             >
                 <template #before-verdict>
                     <view v-if="isMasterBadgeUnlocked" class="badge-master-chip">

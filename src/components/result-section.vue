@@ -119,10 +119,21 @@
 
     <!-- 底部操作 -->
     <slot name="footer" />
+
+    <!-- 新手漫游引导（一次性；由结果页 guide-enabled 开启） -->
+    <GuideTour
+        v-model:visible="resultGuideVisible"
+        :steps="resultGuideSteps"
+        storage-key="neihao_guide_result_v1"
+        :scope="guideScope"
+        finish-label="知道啦"
+        @finish="resultGuideVisible = false"
+        @skip="resultGuideVisible = false"
+    />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, getCurrentInstance, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRelease } from "@/composables/use-release";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnalytics } from "@/composables/use-analytics";
@@ -131,6 +142,8 @@ import ReleaseMachine from "@/components/release-machine.vue";
 import PetMascot from "@/components/pet-mascot.vue";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import type { PetAction } from "@/data/desktop-pets";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const props = withDefaults(defineProps<{
     headerLabel: string;
@@ -150,6 +163,8 @@ const props = withDefaults(defineProps<{
     isDaily?: boolean;
     /** 隐藏判词卡片（每日诊断卡已承担洞察职责时使用） */
     hideVerdict?: boolean;
+    /** 是否启用结果页新手引导（仅结果页传 true，0 分蛋场景不弹） */
+    guideEnabled?: boolean;
 }>(), {
     scoreUnit: "",
     personalDiagnosis: "",
@@ -159,6 +174,7 @@ const props = withDefaults(defineProps<{
     showShareBar: false,
     isDaily: false,
     hideVerdict: false,
+    guideEnabled: false,
 });
 
 defineEmits<{
@@ -349,10 +365,34 @@ function onReleaseCleared() {
     clearingPhase.value = "healing";
 }
 
+// ===== 新手漫游引导（一次性） =====
+const RESULT_GUIDE_KEY = "neihao_guide_result_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const resultGuideVisible = ref(false);
+const resultGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".rs-release-trigger",
+        text: `读完判词，点一下这里的「释放内耗」，把今天的 ${Math.round(props.score)}% 内耗清零。`,
+    },
+]);
+let resultGuideAttempted = false;
+
+function maybeShowResultGuide() {
+    if (resultGuideAttempted) return;
+    resultGuideAttempted = true;
+    if (!props.guideEnabled) return;
+    if (!props.isScored) return;
+    if (clearingPhase.value !== "idle") return;
+    if (hasSeenGuide(RESULT_GUIDE_KEY)) return;
+    resultGuideVisible.value = true;
+}
+
 onMounted(() => {
     randomize();
     startCountUp();
     setTimeout(startLightning, 200);
+    nextTick(() => maybeShowResultGuide());
 });
 
 onBeforeUnmount(() => {

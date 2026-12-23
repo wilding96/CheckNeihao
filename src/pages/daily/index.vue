@@ -88,6 +88,7 @@
                 :date-label="dateLabel"
                 :counts="levelCounts"
                 :subscribe-label="subscribeLabel"
+                :will-show-complete="showCompleteAfterDiagnosis"
                 @know="onKnow"
                 @release="onRelease"
                 @share="onShare"
@@ -102,11 +103,31 @@
                 @home="backToHome"
             />
         </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="dailyAnswerGuideVisible"
+            :steps="dailyAnswerSteps"
+            storage-key="neihao_guide_daily_answer_v1"
+            :scope="guideScope"
+            finish-label="开始答题"
+            @finish="dailyAnswerGuideVisible = false"
+            @skip="dailyAnswerGuideVisible = false"
+        />
+        <GuideTour
+            v-model:visible="dailyTrickGuideVisible"
+            :steps="dailyTrickSteps"
+            storage-key="neihao_guide_daily_trick_v1"
+            :scope="guideScope"
+            finish-label="知道了"
+            @finish="dailyTrickGuideVisible = false"
+            @skip="dailyTrickGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, nextTick, getCurrentInstance, watch } from "vue";
 import { onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getDailyQuestion,
@@ -141,6 +162,8 @@ import TopNavBar from "@/components/top-nav-bar.vue";
 import AnswerCard from "@/components/answer-card.vue";
 import DailyDiagnosisScreen from "@/components/daily-diagnosis-screen.vue";
 import DailyCompleteScreen from "@/components/daily-complete-screen.vue";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const { trackPageView, trackDailyAnswer, trackShare } = useAnalytics();
 const { checkUnlocks } = useUnlocks();
@@ -180,6 +203,42 @@ const showCompleteAfterDiagnosis = ref(false);
 const newUnlockItems = ref<{ name: string; icon: string }[]>([]);
 const levelCounts = ref<NeihaoLevelCounts>({ high: 0, mid: 0, low: 0 });
 const subscribeStatus = ref<SubscribeResult | "">("");
+
+// ===== 新手漫游引导（一次性） =====
+const DAILY_ANSWER_GUIDE_KEY = "neihao_guide_daily_answer_v1";
+const DAILY_TRICK_GUIDE_KEY = "neihao_guide_daily_trick_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const dailyAnswerGuideVisible = ref(false);
+const dailyTrickGuideVisible = ref(false);
+const dailyAnswerSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".ans-options",
+        text: "点一下选中，选错了还能改选；点 A 可能会被整蛊——再点一次才算选上。",
+    },
+    {
+        target: ".ans-actions",
+        text: "选好后点「下一题」提交；不想答点「跳过此题」，也算今天已打卡。",
+    },
+]);
+const dailyTrickSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".ans-options",
+        text: "这题在逗你～再点一次 A 才算选上。",
+    },
+]);
+
+function maybeShowDailyAnswerGuide() {
+    if (screen.value !== "answer" || !currentQuestion.value) return;
+    if (hasSeenGuide(DAILY_ANSWER_GUIDE_KEY)) return;
+    dailyAnswerGuideVisible.value = true;
+}
+
+function maybeShowDailyTrickGuide() {
+    if (hasSeenGuide(DAILY_TRICK_GUIDE_KEY)) return;
+    if (dailyAnswerGuideVisible.value) return;
+    dailyTrickGuideVisible.value = true;
+}
 
 const dateLabel = computed(() => {
     const d = new Date();
@@ -242,6 +301,15 @@ onMounted(() => {
         showCompleteAfterDiagnosis.value = false;
         screen.value = "diagnosis";
     }
+
+    nextTick(() => {
+        if (screen.value === "answer") maybeShowDailyAnswerGuide();
+    });
+});
+
+watch([screen, currentQuestion], () => {
+    if (screen.value !== "answer" || !currentQuestion.value) return;
+    nextTick(() => maybeShowDailyAnswerGuide());
 });
 
 // ===== 答题交互（选中只做预览，不落库；点「下一题/跳过此题」才提交） =====
@@ -251,6 +319,7 @@ const onOptionClick = (idx: number, opt: GeneratedOption) => {
     // 选项 A 首次点击：整蛊拦截
     if (idx === 0 && tryTrick()) {
         try { uni.vibrateShort(); } catch {}
+        nextTick(() => maybeShowDailyTrickGuide());
         return;
     }
 

@@ -1,4 +1,5 @@
 <template>
+    <view class="diag-host">
     <view class="diag-screen animate-fade">
         <!-- 顶部深色诊断卡 -->
         <view class="diag-dark">
@@ -82,14 +83,28 @@
             <text class="diag-subscribe-text">{{ subscribeLabel }}</text>
         </view>
     </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="diagnosisGuideVisible"
+            :steps="diagnosisGuideSteps"
+            storage-key="neihao_guide_daily_diagnosis_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="diagnosisGuideVisible = false"
+            @skip="diagnosisGuideVisible = false"
+        />
+    </view>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
 import { HOME_ICON, ICON_RAINBOW_SRC } from "@/data/home-art";
 import type { NeihaoBand, NeihaoLevelCounts } from "@/composables/use-question-generator";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     insight: string;
     roast: string;
     band: NeihaoBand;
@@ -97,7 +112,11 @@ const props = defineProps<{
     dateLabel: string;
     counts: NeihaoLevelCounts;
     subscribeLabel: string;
-}>();
+    /** 点「知道了」后是否进入挑战完成屏（决定引导文案） */
+    willShowComplete?: boolean;
+}>(), {
+    willShowComplete: true,
+});
 
 defineEmits<{
     (e: "know"): void;
@@ -111,6 +130,31 @@ const stampLines = computed<[string, string]>(() => {
     if (props.band === "high") return ["过于", "内耗!"];
     if (props.band === "mid") return ["轻度", "内耗!"];
     return ["内耗", "正常!"];
+});
+
+// ===== 新手漫游引导（一次性） =====
+const DIAGNOSIS_GUIDE_KEY = "neihao_guide_daily_diagnosis_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const diagnosisGuideVisible = ref(false);
+const diagnosisGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".diag-release",
+        text: "不想只看诊断？点这里去「只想释放」捏泡泡、揉狗狗。",
+    },
+    {
+        target: ".diag-know",
+        text: props.willShowComplete
+            ? "点「知道了」看今天的挑战完成奖励。"
+            : "点「知道了」回首页。",
+    },
+]);
+
+onMounted(() => {
+    nextTick(() => {
+        if (hasSeenGuide(DIAGNOSIS_GUIDE_KEY)) return;
+        diagnosisGuideVisible.value = true;
+    });
 });
 </script>
 

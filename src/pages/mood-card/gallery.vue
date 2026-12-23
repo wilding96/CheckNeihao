@@ -164,15 +164,28 @@
             >
             <MoodCardPoster ref="posterRef" :card="previewCard" />
         </view>
+
+        <!-- 新手漫游引导（一次性；空展柜不弹不写） -->
+        <GuideTour
+            v-model:visible="galleryGuideVisible"
+            :steps="galleryGuideSteps"
+            storage-key="neihao_guide_gallery_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="galleryGuideVisible = false"
+            @skip="galleryGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, nextTick, onMounted, getCurrentInstance } from "vue";
 import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
 import MoodCardPoster from "@/components/mood-card-poster.vue";
 import TopNavBar from "@/components/top-nav-bar.vue";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 import type {
     MoodCard,
     MoodCardKind,
@@ -190,6 +203,30 @@ import {
 type GalleryFilter = "all" | MoodCardKind;
 
 const cards = ref<MoodCard[]>([]);
+
+// ===== 新手漫游引导（一次性；空展柜不弹不写） =====
+const GALLERY_GUIDE_KEY = "neihao_guide_gallery_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const galleryGuideVisible = ref(false);
+const galleryGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".mode-switch",
+        text: "展柜有两种摆法：「图鉴墙」一墙看全，「展台」一张张翻。",
+    },
+    {
+        target: ".wall-slot",
+        text: "点卡片就能放大预览、保存分享图；底部「重新演示」会清空展柜，慎点。",
+    },
+]);
+
+function maybeShowGalleryGuide() {
+    if (!cards.value.length) return;
+    if (hasSeenGuide(GALLERY_GUIDE_KEY)) return;
+    if (galleryGuideVisible.value) return;
+    galleryGuideVisible.value = true;
+}
+
 const viewMode = ref<"wall" | "stage">("wall");
 const filterKind = ref<GalleryFilter>("all");
 const activeIndex = ref(0);
@@ -413,7 +450,14 @@ function resetDemo() {
     });
 }
 
-onShow(refresh);
+onShow(() => {
+    refresh();
+    nextTick(() => maybeShowGalleryGuide());
+});
+
+onMounted(() => {
+    nextTick(() => maybeShowGalleryGuide());
+});
 
 onShareAppMessage(() => ({
     title: "来看看我的心情卡展柜",

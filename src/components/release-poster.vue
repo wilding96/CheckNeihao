@@ -111,11 +111,22 @@
         <view class="poster-save" :class="{ 'is-saving': saving }" @click="savePoster">
             <text>{{ saving ? '保存中…' : '保存海报' }}</text>
         </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="posterGuideVisible"
+            :steps="posterGuideSteps"
+            storage-key="neihao_guide_release_poster_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="posterGuideVisible = false"
+            @skip="posterGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onBeforeUnmount, getCurrentInstance } from "vue";
+import { computed, ref, nextTick, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
 import { themeConfetti } from "@/data/release-themes";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import {
@@ -130,6 +141,8 @@ import {
     type PetVisual,
 } from "@/data/desktop-pets";
 import qrSrc from "@/static/erweima.jpg";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const props = defineProps<{
     message: string;
@@ -255,6 +268,28 @@ const confettiParticles = computed(() => {
 });
 const instance = getCurrentInstance();
 const saving = ref(false);
+
+// ===== 新手漫游引导（一次性） =====
+const POSTER_GUIDE_KEY = "neihao_guide_release_poster_v1";
+const guideScope = instance ? instance.proxy : undefined;
+const posterGuideVisible = ref(false);
+const posterGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".poster-pet",
+        text: "戳戳它，会有反应。",
+    },
+    {
+        target: ".poster-save",
+        text: "保存这一页发给朋友，或长按识别一起测测。",
+    },
+]);
+
+onMounted(() => {
+    nextTick(() => {
+        if (hasSeenGuide(POSTER_GUIDE_KEY)) return;
+        posterGuideVisible.value = true;
+    });
+});
 
 // ===== 小票编号（动态日期 + 物种码 + 三位流水） =====
 const SPECIES_CODE: Record<string, string> = { cat: "CAT", pig: "PIG", bear: "BEAR" };

@@ -1,4 +1,5 @@
 <template>
+    <view class="done-host">
     <view class="done-screen animate-fade">
         <!-- 大标题 + 黄色 swoosh 下划线 -->
         <view class="done-title-wrap">
@@ -59,14 +60,29 @@
         <image class="done-robot" :src="ROBOT_SRC" mode="aspectFit" />
         <image class="done-marks" :src="HERO_MARKS_SRC" mode="aspectFit" />
     </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="completeGuideVisible"
+            :steps="completeGuideSteps"
+            storage-key="neihao_guide_daily_complete_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="completeGuideVisible = false"
+            @skip="completeGuideVisible = false"
+        />
+    </view>
 </template>
 
 <script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
 import {
     HAPPY_MASCOT_SRC,
     ROBOT_SRC,
     HERO_MARKS_SRC,
 } from "@/data/home-art";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 defineProps<{
     unlocks: { name: string; icon: string }[];
@@ -76,9 +92,39 @@ defineEmits<{
     (e: "retry"): void;
     (e: "home"): void;
 }>();
+
+// ===== 新手漫游引导（一次性） =====
+const COMPLETE_GUIDE_KEY = "neihao_guide_daily_complete_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const completeGuideVisible = ref(false);
+const completeGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".done-unlocks",
+        optional: true,
+        text: "解锁的新奖励会列在这里：7 天专属释放主题、14 天混题模式、30 天大师勋章。",
+    },
+    {
+        target: ".done-retry",
+        text: "「再来一题」会去生活场景再测一次，不是每日一题；回首页点下面的「返回首页」。",
+    },
+]);
+
+onMounted(() => {
+    nextTick(() => {
+        if (hasSeenGuide(COMPLETE_GUIDE_KEY)) return;
+        completeGuideVisible.value = true;
+    });
+});
 </script>
 
 <style scoped>
+.done-host {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+}
 .done-screen {
     position: relative;
     flex: 1;

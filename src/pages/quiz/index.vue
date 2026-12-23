@@ -86,11 +86,31 @@
                 <text class="qz-next-arrow">›</text>
             </view>
         </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="quizGuideVisible"
+            :steps="quizGuideSteps"
+            storage-key="neihao_guide_quiz_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="quizGuideVisible = false"
+            @skip="quizGuideVisible = false"
+        />
+        <GuideTour
+            v-model:visible="quizNextGuideVisible"
+            :steps="quizNextGuideSteps"
+            storage-key="neihao_guide_quiz_next_v1"
+            :scope="guideScope"
+            finish-label="知道了"
+            @finish="quizNextGuideVisible = false"
+            @skip="quizNextGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, getCurrentInstance } from "vue";
 import { onLoad, onBackPress, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import { scenes as sceneList } from "@/data/questions";
 import { useAnalytics } from "@/composables/use-analytics";
@@ -98,6 +118,8 @@ import { useAnswerInteraction } from "@/composables/use-answer-interaction";
 import { recordAnswerCompletion } from "@/composables/use-home-stats";
 import TopNavBar from "@/components/top-nav-bar.vue";
 import AnswerCard from "@/components/answer-card.vue";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const { trackQuizComplete } = useAnalytics();
 
@@ -264,6 +286,77 @@ const goToResult = () => {
         url: "/pages/result/index",
     });
 };
+
+// ===== 新手漫游引导（一次性） =====
+const QUIZ_GUIDE_KEY = "neihao_guide_quiz_v1";
+const QUIZ_NEXT_GUIDE_KEY = "neihao_guide_quiz_next_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const quizGuideVisible = ref(false);
+const quizNextGuideVisible = ref(false);
+const quizGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".qz-progress-line",
+        text: `一共 ${currentQuestions.value.length} 题，全部答完自动出结果。`,
+    },
+    {
+        target: ".qz-block",
+        text: "选一个选项就自动锁定；点 A 可能会被整蛊，再点一次才算数。",
+    },
+]);
+const quizNextGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".qz-next-btn",
+        text: "选好了？点这里继续；最后一题这里会变成「查看诊断报告」。",
+    },
+]);
+
+function maybeShowQuizGuide() {
+    if (!currentQuestion.value || !currentQuestions.value.length) return;
+    if (hasSeenGuide(QUIZ_GUIDE_KEY)) return;
+    if (quizNextGuideVisible.value) return;
+    quizGuideVisible.value = true;
+}
+
+let quizNextGuideTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearQuizNextGuideTimer() {
+    if (quizNextGuideTimer !== null) {
+        clearTimeout(quizNextGuideTimer);
+        quizNextGuideTimer = null;
+    }
+}
+
+onMounted(() => {
+    nextTick(() => maybeShowQuizGuide());
+});
+
+watch([currentQuestion, () => currentQuestions.value.length], () => {
+    nextTick(() => maybeShowQuizGuide());
+});
+
+watch(showNextArrow, (visible) => {
+    if (!visible) {
+        clearQuizNextGuideTimer();
+        return;
+    }
+    if (hasSeenGuide(QUIZ_NEXT_GUIDE_KEY)) return;
+    if (quizNextGuideVisible.value || quizGuideVisible.value) return;
+    clearQuizNextGuideTimer();
+    quizNextGuideTimer = setTimeout(() => {
+        quizNextGuideTimer = null;
+        if (!showNextArrow.value) return;
+        if (hasSeenGuide(QUIZ_NEXT_GUIDE_KEY)) return;
+        if (quizGuideVisible.value) return;
+        nextTick(() => {
+            quizNextGuideVisible.value = true;
+        });
+    }, 350);
+});
+
+onBeforeUnmount(() => {
+    clearQuizNextGuideTimer();
+});
 
 // ===== 答题交互 =====
 const onOptionClick = (idx: number, opt: Option) => {

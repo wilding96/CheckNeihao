@@ -1,41 +1,5 @@
 <template>
     <view class="nh-page">
-        <!-- ===== 首次访问引导浮层 ===== -->
-        <view v-if="showOnboarding" class="onboard-overlay" @click="dismissOnboarding">
-            <view class="onboard-card" @click.stop>
-                <view class="onboard-header">
-                    <text class="onboard-title">小提示</text>
-                    <text class="onboard-sub">内耗实验室 · 检测指南</text>
-                </view>
-                <view class="onboard-steps">
-                    <view class="onboard-step">
-                        <view class="onboard-step-num">1</view>
-                        <view class="onboard-step-body">
-                            <text class="onboard-step-title">点「开始实验」</text>
-                            <text class="onboard-step-desc">先做一道今日一题，看看今天的内耗值</text>
-                        </view>
-                    </view>
-                    <view class="onboard-step">
-                        <view class="onboard-step-num">2</view>
-                        <view class="onboard-step-body">
-                            <text class="onboard-step-title">选场景认真（或不认真）答题</text>
-                            <text class="onboard-step-desc">选 A 可能会被触发彩蛋，再点一下才算数</text>
-                        </view>
-                    </view>
-                    <view class="onboard-step">
-                        <view class="onboard-step-num">3</view>
-                        <view class="onboard-step-body">
-                            <text class="onboard-step-title">释放内耗</text>
-                            <text class="onboard-step-desc">如果你有内耗，通过不同的玩法释放不开心</text>
-                        </view>
-                    </view>
-                </view>
-                <view class="onboard-cta" hover-class="onboard-cta--pressed" :hover-stay-time="60" @click="dismissOnboarding">
-                    <text>OK，开始实验</text>
-                </view>
-            </view>
-        </view>
-
         <!-- ========== Hero：浅奶油暖黄渐变顶 + 词标 + 倾斜黄卡（全站奶油风） ========== -->
         <view class="hero" :style="heroPadding">
             <view class="hero-wordmark">
@@ -244,11 +208,22 @@
             <text class="home-footnote-meta">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
             <text>仅供截图发朋友圈装酷 · 不构成任何心理诊断</text>
         </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="homeGuideVisible"
+            :steps="homeGuideSteps"
+            storage-key="neihao_guide_home_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="homeGuideVisible = false"
+            @skip="homeGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, nextTick, getCurrentInstance } from "vue";
 import { scenes as sceneList } from "@/data/questions";
 import { onLoad, onShow, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
@@ -281,6 +256,8 @@ import {
 } from "@/data/home-art";
 import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const { trackPageView, trackSceneSelect, trackShare, trackHomeEntry } = useAnalytics();
 const { has: hasUnlock } = useUnlocks();
@@ -570,25 +547,6 @@ const acceptPk = () => {
     }
 };
 
-// ===== 首次访问引导 =====
-const showOnboarding = ref(false);
-
-function checkFirstVisit() {
-    try {
-        const visited = uni.getStorageSync("has_visited");
-        if (!visited) {
-            showOnboarding.value = true;
-            uni.setStorageSync("has_visited", "true");
-        }
-    } catch {
-        // 静默
-    }
-}
-
-function dismissOnboarding() {
-    showOnboarding.value = false;
-}
-
 // ===== 打卡奖励：已由每日一题「挑战完成」屏承接（reward_shown_date 由该屏写入），首页不再弹旧 RewardModal =====
 
 // ===== 场景选择 =====
@@ -618,6 +576,37 @@ const onMixClick = () => {
 // ===== 每日一题 =====
 const streak = ref(0);
 const hasAnswered = ref(false);
+
+// ===== 新手漫游引导（一次性） =====
+const HOME_GUIDE_KEY = "neihao_guide_home_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const homeGuideVisible = ref(false);
+const homeGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".hero-start",
+        text: hasAnswered.value
+            ? "点这里回看今天的诊断。"
+            : "点这里开始今天的「每日一题」，30 秒看出今天的内耗值。",
+    },
+    {
+        target: ".today-options",
+        text: "这 5 格是快捷入口；点右上角「换一批」还能轮出日历、心情卡等其它入口。",
+    },
+    {
+        target: ".mood-zone",
+        text: "顺手记一下今天的心情——不用答题，点一下就存。",
+    },
+    {
+        target: ".scene-grid",
+        text: "想测别的场景点这里；「混题模式」累计打卡 14 天解锁。",
+    },
+]);
+
+function maybeShowHomeGuide() {
+    if (hasSeenGuide(HOME_GUIDE_KEY)) return;
+    homeGuideVisible.value = true;
+}
 
 // ===== 首页数据卡统计 =====
 const todayAnswerCount = ref(0);
@@ -665,7 +654,9 @@ onMounted(() => {
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
     refreshHomeStats();
-    checkFirstVisit();
+    nextTick(() => {
+        maybeShowHomeGuide();
+    });
 });
 
 onShow(() => {
@@ -1625,106 +1616,6 @@ page {
     font-weight: 600;
     letter-spacing: 2rpx;
     color: #b39b76;
-}
-
-/* ===== 首次访问引导浮层 ===== */
-.onboard-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 999;
-    background: rgba(0, 0, 0, 0.55);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 48rpx;
-    animation: fadeIn 0.3s ease;
-}
-.onboard-card {
-    background: #fff4d6;
-    border: 3rpx solid #1a1a1a;
-    box-shadow: 0 6rpx 0 rgba(26, 26, 26, 0.2);
-    border-radius: 28rpx;
-    padding: 48rpx 40rpx;
-    width: 100%;
-    max-width: 600rpx;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-}
-.onboard-header {
-    margin-bottom: 40rpx;
-    text-align: center;
-}
-.onboard-title {
-    font-size: 48rpx;
-    font-weight: 900;
-    letter-spacing: 6rpx;
-    display: block;
-    margin-bottom: 8rpx;
-    color: #1a1a1a;
-}
-.onboard-sub {
-    font-size: 22rpx;
-    color: #8a6f4d;
-    font-weight: 500;
-    letter-spacing: 2rpx;
-}
-.onboard-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 24rpx;
-    margin-bottom: 40rpx;
-}
-.onboard-step {
-    display: flex;
-    gap: 24rpx;
-    align-items: flex-start;
-}
-.onboard-step-num {
-    width: 44rpx;
-    height: 44rpx;
-    border: 3rpx solid #1a1a1a;
-    border-radius: 50%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 22rpx;
-    font-weight: 900;
-    flex-shrink: 0;
-    background: #ffd23b;
-}
-.onboard-step-body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 4rpx;
-}
-.onboard-step-title {
-    font-size: 28rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-}
-.onboard-step-desc {
-    font-size: 22rpx;
-    color: #8a6f4d;
-    line-height: 1.6;
-}
-.onboard-cta {
-    border: 3rpx solid #1a1a1a;
-    padding: 24rpx;
-    text-align: center;
-    font-size: 26rpx;
-    font-weight: 900;
-    letter-spacing: 4rpx;
-    background: #1a1a1a;
-    color: #fff4d6;
-    border-radius: 999rpx;
-}
-.onboard-cta:active {
-    opacity: 0.8;
-}
-.onboard-cta--pressed {
-    opacity: 0.82;
 }
 
 /* ===== 通用动效 ===== */

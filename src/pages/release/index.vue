@@ -137,16 +137,29 @@
                 <view class="rl-again" @click="reset">再来一次</view>
             </view>
         </view>
+
+        <!-- 新手漫游引导（一次性） -->
+        <GuideTour
+            v-model:visible="pickGuideVisible"
+            :steps="pickGuideSteps"
+            storage-key="neihao_guide_release_pick_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="pickGuideVisible = false"
+            @skip="pickGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, getCurrentInstance } from "vue";
+import { ref, computed, onMounted, nextTick, getCurrentInstance } from "vue";
 import { onLoad, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import TopNavBar from "@/components/top-nav-bar.vue";
 import ReleaseMachine from "@/components/release-machine.vue";
 import ReleasePoster from "@/components/release-poster.vue";
 import { useRelease } from "@/composables/use-release";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 type Mech = "campfire" | "bubbles" | "tub" | "puppy";
 
@@ -155,6 +168,22 @@ const mechanism = ref<Mech>("campfire");
 const selectedMech = ref<Mech | null>(null);
 const score = ref(70);
 const { combo, randomize } = useRelease();
+
+// ===== 新手漫游引导（一次性；仅首次进入 pick 判定） =====
+const PICK_GUIDE_KEY = "neihao_guide_release_pick_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const pickGuideVisible = ref(false);
+const pickGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".rl-score-box",
+        text: "先假装给今天打个内耗分：拖滑块，或点下面的低 / 中 / 高。",
+    },
+    {
+        target: ".rl-mech-grid",
+        text: "挑一个释放器——都是解压小游戏；选好后下面会出现「开始释放」，点它开玩。",
+    },
+]);
 
 // ===== 摸鱼模式落点（首页「摸鱼模式」入口带 mode=fish） =====
 const isFishMode = ref(false);
@@ -265,6 +294,11 @@ function reshuffleScore() {
 onMounted(() => {
     score.value = 10 + Math.floor(Math.random() * 86); // 10 ~ 95（三档都能摇到）
     measureRuler();
+    nextTick(() => {
+        if (phase.value !== "pick") return;
+        if (hasSeenGuide(PICK_GUIDE_KEY)) return;
+        pickGuideVisible.value = true;
+    });
 });
 
 const select = (m: Mech) => {

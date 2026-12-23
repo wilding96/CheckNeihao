@@ -59,16 +59,29 @@
             <text class="cal-detail-verdict">{{ pastDetail.verdict }}</text>
         </view>
     </view>
+
+    <!-- 新手漫游引导（一次性） -->
+    <GuideTour
+        v-model:visible="calendarGuideVisible"
+        :steps="calendarGuideSteps"
+        storage-key="neihao_guide_calendar_v1"
+        :scope="guideScope"
+        finish-label="知道啦"
+        @finish="calendarGuideVisible = false"
+        @skip="calendarGuideVisible = false"
+    />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, nextTick, getCurrentInstance } from "vue";
 import {
     getDailyRecords,
     getRecordForDate,
     getQuestionForDate,
     getDailyVerdict,
 } from "@/composables/use-question-generator";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 // ===== 日历状态 =====
 const calYear = ref(0);
@@ -77,6 +90,22 @@ const todayYear = ref(0);
 const todayMonth = ref(0);
 const calToday = ref(0);
 const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
+
+// ===== 新手漫游引导（一次性） =====
+const CALENDAR_GUIDE_KEY = "neihao_guide_calendar_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const calendarGuideVisible = ref(false);
+const calendarGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".cal-nav",
+        text: "左右箭头切换月份，看看之前哪天打了卡。",
+    },
+    {
+        target: ".cal-grid",
+        text: "打过卡的格子有圆点；点一下有记录的日子能看当天详情。",
+    },
+]);
 
 const pastDetail = ref<{
     dateLabel: string;
@@ -154,6 +183,10 @@ onMounted(() => {
     todayYear.value = now.getFullYear();
     todayMonth.value = now.getMonth();
     calToday.value = now.getDate();
+    nextTick(() => {
+        if (hasSeenGuide(CALENDAR_GUIDE_KEY)) return;
+        calendarGuideVisible.value = true;
+    });
 });
 </script>
 

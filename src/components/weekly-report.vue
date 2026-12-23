@@ -44,16 +44,57 @@
 
         <!-- 总结 -->
         <text class="wr-summary">{{ report.summary }}</text>
+
+        <!-- 新手漫游引导（一次性；仅 report 有数据时渲染/弹） -->
+        <GuideTour
+            v-model:visible="weeklyGuideVisible"
+            :steps="weeklyGuideSteps"
+            storage-key="neihao_guide_weekly_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="weeklyGuideVisible = false"
+            @skip="weeklyGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
 import { getWeeklyReport } from "@/composables/use-weekly-report";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 
 const report = computed(() => getWeeklyReport());
+
+// ===== 新手漫游引导（一次性；未解锁/本周无数据不弹不写） =====
+const WEEKLY_GUIDE_KEY = "neihao_guide_weekly_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const weeklyGuideVisible = ref(false);
+const weeklyGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".wr-chart",
+        text: "这是本周每天的内耗分：柱子越高，那天越内耗；没打卡的日子显示「待」。",
+    },
+    {
+        target: ".wr-stats",
+        text: "这里汇总本周平均分、最内耗的场景和最松弛的一天。",
+    },
+    {
+        target: ".wr-summary",
+        text: "最后是一句本周总结，看完就去睡个好觉吧。",
+    },
+]);
+
+onMounted(() => {
+    nextTick(() => {
+        if (!report.value) return;
+        if (hasSeenGuide(WEEKLY_GUIDE_KEY)) return;
+        weeklyGuideVisible.value = true;
+    });
+});
 
 const rangeLabel = computed(() => {
     if (!report.value) return "";
