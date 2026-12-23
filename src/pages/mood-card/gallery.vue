@@ -5,7 +5,7 @@
             :src="galleryBg"
             mode="aspectFill"
         />
-        <TopNavBar title="我的展柜" @back="goBack" />
+        <TopNavBar title="我的展柜" @back="goBack" variant="cream" />
         <view class="gallery-header">
             <text class="eyebrow">NEI HAO · COLLECTION</text>
             <text class="count">{{ headerCount }}</text>
@@ -440,7 +440,7 @@ function resetDemo() {
         title: "重新演示",
         content: "会清空本地已收藏的心情卡，重新走一遍教程流程。",
         confirmText: "重新开始",
-        confirmColor: "#CC4B37",
+        confirmColor: "#FF6659",
         success: (result) => {
             if (!result.confirm) return;
             resetMoodCards();
@@ -477,7 +477,7 @@ onShareAppMessage(() => ({
     box-sizing: border-box;
     overflow: hidden;
     background-color: #fff6ea;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 /* 展柜底图：图鉴墙 / 展台两张 9:16 手绘底图铺满整页 */
@@ -497,7 +497,7 @@ onShareAppMessage(() => ({
     position: relative;
     z-index: 1;
     padding: 20rpx 44rpx 18rpx;
-    border-bottom: 3rpx solid #1a1a1a;
+    border-bottom: 3rpx solid #24201F;
     margin-bottom: 20rpx;
 }
 
@@ -505,14 +505,14 @@ onShareAppMessage(() => ({
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-size: 20rpx;
     letter-spacing: 2rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .count {
     display: block;
     margin-top: 10rpx;
     font-size: 22rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .gallery-stage {
@@ -608,14 +608,14 @@ onShareAppMessage(() => ({
     padding: 10rpx 26rpx;
     font-size: 44rpx;
     line-height: 1;
-    color: #1a1a1a;
-    border: 2rpx solid #1a1a1a;
-    background: #fffdf6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    color: #24201F;
+    border: 2rpx solid #24201F;
+    background: #FFFDF8;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .nav-arrow:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 0 0 0 #1a1a1a;
+    box-shadow: 0 0 0 #24201F;
 }
 
 .nav-counter {
@@ -623,7 +623,7 @@ onShareAppMessage(() => ({
     font-size: 21rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #555;
+    color: #6F645C;
     text-align: center;
 }
 
@@ -648,14 +648,14 @@ onShareAppMessage(() => ({
     font-size: 38rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 .empty-copy {
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: #666;
+    color: #6F645C;
     text-align: center;
 }
 
@@ -667,19 +667,19 @@ onShareAppMessage(() => ({
     height: 88rpx;
     margin-top: 36rpx;
     padding: 0;
-    border: 2rpx solid #1a1a1a;
-    border-radius: 0;
-    background: #fffdf6;
-    color: #1a1a1a;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #FFD34E;
+    color: #24201F;
     font-size: 27rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    box-shadow: 6rpx 6rpx 0 #24201F;
 }
 
 .empty-button:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .empty-button::after {
@@ -698,12 +698,13 @@ onShareAppMessage(() => ({
 .footer-hint {
     font-size: 21rpx;
     letter-spacing: 1rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .reset-link {
     font-size: 21rpx;
-    color: #666;
+    color: #FF6659;
+    font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 6rpx;
 }
@@ -750,18 +751,18 @@ onShareAppMessage(() => ({
 .preview-save {
     display: inline-block;
     padding: 16rpx 38rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 0;
-    background: #fffdf6;
+    background: #FFFDF8;
     font-size: 24rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    color: #24201F;
+    box-shadow: 4rpx 4rpx 0 #24201F;
 }
 .preview-save:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .preview-hint {
@@ -769,7 +770,7 @@ onShareAppMessage(() => ({
     z-index: 1;
     margin-top: 26rpx;
     font-size: 22rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .mode-switch {
@@ -782,10 +783,10 @@ onShareAppMessage(() => ({
 
 .mode-switch__track {
     display: flex;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 0;
-    background: #fffdf6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .mode-switch__item {
@@ -794,12 +795,12 @@ onShareAppMessage(() => ({
     font-size: 25rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #666;
+    color: #6F645C;
     transition: background 0.25s ease, color 0.25s ease;
 }
 
 .mode-switch__item.is-active {
-    background: #1a1a1a;
+    background: #24201F;
     color: #fff6ea;
 }
 
@@ -818,32 +819,32 @@ onShareAppMessage(() => ({
     align-items: center;
     gap: 8rpx;
     padding: 10rpx 22rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 0;
-    background: #fffdf6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .filter-chip--active {
-    border-color: #cc4b37;
-    background: #fdeeea;
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    border-color: #FF6659;
+    background: rgba(255, 102, 89, 0.1);
+    box-shadow: 2rpx 2rpx 0 #FF6659;
 }
 
 .filter-chip__label {
     font-size: 24rpx;
     letter-spacing: 1rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 .filter-chip__count {
     font-size: 20rpx;
-    color: #888;
+    color: #8B7F74;
 }
 
 .filter-chip--active .filter-chip__label,
 .filter-chip--active .filter-chip__count {
-    color: #b8462f;
+    color: #FF6659;
 }
 
 .wall {
@@ -887,15 +888,15 @@ onShareAppMessage(() => ({
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2rpx dashed rgba(26, 26, 26, 0.35);
+    border: 2rpx dashed rgba(36, 32, 31, 0.35);
     border-radius: 0;
-    background: rgba(255, 253, 246, 0.45);
+    background: rgba(255, 253, 248, 0.45);
 }
 
 .wall-slot__hint {
     font-size: 22rpx;
     letter-spacing: 2rpx;
-    color: #888;
+    color: #8B7F74;
 }
 
 .stage-empty {
@@ -913,14 +914,14 @@ onShareAppMessage(() => ({
     font-size: 34rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 .stage-empty__copy {
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: #666;
+    color: #6F645C;
     text-align: center;
 }
 </style>

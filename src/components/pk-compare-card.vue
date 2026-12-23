@@ -58,10 +58,11 @@ const verdict = computed(() => {
 .pk-compare {
     display: flex;
     flex-direction: column;
-    border: 3rpx solid #1a1a1a;
-    background: #1a1a1a;
-    color: #f9f8f6;
-    box-shadow: 6rpx 6rpx 0 #cc4b37;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    background: #FFFDF8;
+    color: #24201F;
+    box-shadow: 8rpx 8rpx 0 #24201F;
     padding: 28rpx 32rpx 24rpx;
     margin-bottom: 32rpx;
     animation: pkIn 0.4s ease;
@@ -81,12 +82,12 @@ const verdict = computed(() => {
     font-size: 20rpx;
     font-weight: 900;
     letter-spacing: 3rpx;
-    color: #ff8a70;
+    color: #FF6659;
 }
 .pk-c-scene {
     font-size: 20rpx;
     font-weight: 700;
-    color: #999;
+    color: #6F645C;
     letter-spacing: 1rpx;
 }
 
@@ -106,39 +107,48 @@ const verdict = computed(() => {
     font-size: 22rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #aaa;
+    color: #6F645C;
 }
 .pk-c-score {
     font-size: 56rpx;
     font-weight: 900;
     line-height: 1;
-    color: #f9f8f6;
+    color: #24201F;
     letter-spacing: -2rpx;
 }
 .pk-c-bar {
     width: 100%;
-    height: 8rpx;
-    background: #333;
+    height: 12rpx;
+    background: #FFD34E;
+    border: 2rpx solid #24201F;
+    border-radius: 999rpx;
+    overflow: hidden;
+    box-sizing: border-box;
 }
 .pk-c-fill {
     height: 100%;
-    background: #f9f8f6;
+    background: #24201F;
     transition: width 0.6s ease;
 }
 .pk-c-fill-ta {
-    background: #cc4b37;
+    background: #FF6659;
 }
 .pk-c-tag {
     font-size: 18rpx;
-    color: #666;
+    color: #6F645C;
     letter-spacing: 1rpx;
 }
 .pk-c-vs {
     font-size: 28rpx;
     font-weight: 900;
-    color: #ff8a70;
+    color: #24201F;
     align-self: center;
     letter-spacing: 2rpx;
+    background: #FFD34E;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    padding: 4rpx 16rpx;
+    box-shadow: 3rpx 3rpx 0 #24201F;
 }
 
 .pk-c-verdict {
@@ -146,15 +156,15 @@ const verdict = computed(() => {
     font-size: 26rpx;
     font-weight: 700;
     line-height: 1.6;
-    color: #f9f8f6;
+    color: #24201F;
     text-align: center;
-    border-top: 2rpx solid #333;
+    border-top: 2rpx solid rgba(36, 32, 31, 0.12);
     padding-top: 20rpx;
 }
 .pk-c-foot {
     margin-top: 12rpx;
     font-size: 18rpx;
-    color: #777;
+    color: #6F645C;
     text-align: center;
     letter-spacing: 1rpx;
 }

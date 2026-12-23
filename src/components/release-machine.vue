@@ -912,8 +912,9 @@ function onPuppyRubEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 80% 0%, rgba(255,180,100,0.18) 0%, transparent 55%),
     radial-gradient(ellipse at 0% 100%, rgba(255,80,40,0.12) 0%, transparent 50%),
@@ -1061,7 +1062,7 @@ function onPuppyRubEnd() {
 .rm-cf-log {
   position: absolute;
   background: linear-gradient(90deg, #b09070, #c8a880, #b09070);
-  border: 2rpx solid #1a1a1a;
+  border: 2rpx solid #24201F;
   border-radius: 10rpx;
 }
 .rm-cf-log1 {
@@ -1090,28 +1091,30 @@ function onPuppyRubEnd() {
 .rm-cf-btn {
   margin-top: 12rpx;
   padding: 16rpx 44rpx;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 3rpx 3rpx 0 #1a1a1a;
-  background: #fff;
+  border: 3rpx solid #24201F;
+  border-radius: 999rpx;
+  box-shadow: 6rpx 6rpx 0 #24201F;
+  background: #FFD34E;
+  color: #24201F;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 900;
   letter-spacing: 1rpx;
   transition: all 0.1s;
 }
 .rm-cf-btn:active {
-  transform: translate(2rpx, 2rpx);
-  box-shadow: 1rpx 1rpx 0 #1a1a1a;
+  transform: translate(3rpx, 3rpx);
+  box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .rm-cf-btn.is-venting {
-  background: #1a1a1a;
-  color: #f9f8f6;
-  box-shadow: 3rpx 3rpx 0 #cc4b37;
-  border-color: #cc4b37;
+  background: #FF6659;
+  color: #FFFDF8;
+  box-shadow: 3rpx 3rpx 0 #24201F;
+  border-color: #24201F;
 }
 .rm-cf-btn.is-done {
-  background: #f0efea;
-  color: #999;
-  border-color: #999;
+  background: #F0E9DF;
+  color: #9A8E82;
+  border-color: #C9BFB5;
   box-shadow: none;
   pointer-events: none;
 }
@@ -1120,13 +1123,13 @@ function onPuppyRubEnd() {
   margin-top: 16rpx;
   font-size: 26rpx;
   font-weight: 700;
-  color: #777;
+  color: #6F645C;
   letter-spacing: 1rpx;
 }
 .rm-cf-hint {
   margin-top: 8rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
 }
 
@@ -1135,8 +1138,9 @@ function onPuppyRubEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 20% 10%, rgba(120,200,255,0.15) 0%, transparent 50%),
     radial-gradient(ellipse at 100% 100%, rgba(180,130,255,0.12) 0%, transparent 55%),
@@ -1158,8 +1162,8 @@ function onPuppyRubEnd() {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  border: 2rpx solid #1a1a1a;
-  background: radial-gradient(circle at 35% 28%, #ffffff, #eae8e4 65%);
+  border: 2rpx solid #24201F;
+  background: radial-gradient(circle at 35% 28%, #ffffff, #F4EDE2 65%);
   box-shadow: inset -2rpx -4rpx 8rpx rgba(0,0,0,0.06), inset 4rpx 2rpx 8rpx rgba(255,255,255,0.7);
   transition: all 0.1s;
 }
@@ -1168,9 +1172,9 @@ function onPuppyRubEnd() {
   animation: bbPop 0.3s ease forwards;
 }
 .rm-bb-bub.is-popped {
-  background: #ddd;
+  background: #E5DACA;
   box-shadow: none;
-  border-color: #ccc;
+  border-color: rgba(36, 32, 31, 0.12);
   transform: scale(0.8);
   opacity: 0.25;
   pointer-events: none;
@@ -1208,11 +1212,13 @@ function onPuppyRubEnd() {
 .rm-bb-track {
   flex: 1;
   height: 6rpx;
-  background: #e8e6e0;
+  background: #F3E3C8;
+  border-radius: 999rpx;
+  overflow: hidden;
 }
 .rm-bb-fill {
   height: 100%;
-  background: #1a1a1a;
+  background: #FF6659;
   transition: width 0.3s;
 }
 .rm-bb-pct {
@@ -1224,7 +1230,7 @@ function onPuppyRubEnd() {
 .rm-bb-hint {
   margin-top: 14rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
 }
 
@@ -1233,8 +1239,9 @@ function onPuppyRubEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 0% 0%, rgba(80,200,190,0.18) 0%, transparent 50%),
     radial-gradient(ellipse at 100% 100%, rgba(60,120,200,0.12) 0%, transparent 55%),
@@ -1245,14 +1252,14 @@ function onPuppyRubEnd() {
 .rm-tb-tub {
   width: 280rpx;
   height: 224rpx;
-  border: 3rpx solid #1a1a1a;
+  border: 3rpx solid #24201F;
   border-top-left-radius: 56rpx;
   border-top-right-radius: 56rpx;
-  border-bottom: 8rpx solid #1a1a1a;
-  background: #f5f4f0;
+  border-bottom: 8rpx solid #24201F;
+  background: #F5F1EA;
   position: relative;
   overflow: hidden;
-  box-shadow: inset 0 -2rpx 0 #1a1a1a;
+  box-shadow: inset 0 -2rpx 0 #24201F;
 }
 
 /* 波浪水面（CSS 双伪元素模拟） */
@@ -1316,7 +1323,7 @@ function onPuppyRubEnd() {
   transform: translate(-50%, -50%);
   font-size: 64rpx;
   font-weight: 900;
-  color: #1a1a1a;
+  color: #24201F;
   text-shadow: 0 0 8rpx rgba(255,255,255,0.5);
   z-index: 5;
   pointer-events: none;
@@ -1334,10 +1341,10 @@ function onPuppyRubEnd() {
   margin-left: -24rpx;
   width: 48rpx;
   height: 24rpx;
-  border: 3rpx solid #1a1a1a;
+  border: 3rpx solid #24201F;
   border-top: none;
   border-radius: 0 0 12rpx 12rpx;
-  background: #555;
+  background: #6F645C;
   z-index: 2;
 }
 .rm-tb-plug {
@@ -1347,11 +1354,11 @@ function onPuppyRubEnd() {
   margin-left: -20rpx;
   width: 40rpx;
   height: 28rpx;
-  background: #1a1a1a;
+  background: #24201F;
   border-radius: 4rpx 4rpx 8rpx 8rpx;
   z-index: 3;
   transition: transform 0.3s, opacity 0.3s;
-  box-shadow: 0 3rpx 0 #000;
+  box-shadow: 0 3rpx 0 rgba(36, 32, 31, 0.5);
 }
 .rm-tb-plug::after {
   content: "";
@@ -1361,7 +1368,7 @@ function onPuppyRubEnd() {
   margin-left: -4rpx;
   width: 8rpx;
   height: 14rpx;
-  border: 2rpx solid #1a1a1a;
+  border: 2rpx solid #24201F;
   border-bottom: none;
   border-radius: 3rpx 3rpx 0 0;
 }
@@ -1373,26 +1380,27 @@ function onPuppyRubEnd() {
 .rm-tb-label {
   margin-top: 28rpx;
   font-size: 26rpx;
-  color: #666;
+  color: #6F645C;
   font-weight: 500;
   letter-spacing: 1rpx;
 }
 .rm-tb-hint {
   margin-top: 8rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
   transition: color 0.3s;
 }
-.rm-tb-hint.is-done { color: #1a1a1a; font-weight: 700; }
+.rm-tb-hint.is-done { color: #24201F; font-weight: 700; }
 
 /* ═══════════ E: 摸狗狗 ═══════════ */
 .rm-pu {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 80% 0%, rgba(255, 200, 110, 0.20) 0%, transparent 55%),
     radial-gradient(ellipse at 0% 100%, rgba(240, 170, 80, 0.14) 0%, transparent 50%),
@@ -1426,7 +1434,7 @@ function onPuppyRubEnd() {
 .rm-pu-heart {
   position: absolute;
   top: 24rpx;
-  color: #e6536f;
+  color: #FF6659;
   pointer-events: none;
   z-index: 6;
   animation: puHeartFloat 1.6s ease-out forwards;
@@ -1440,12 +1448,12 @@ function onPuppyRubEnd() {
 .rm-pu-hint {
   margin-top: 14rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
   transition: color 0.3s;
   text-align: center;
 }
-.rm-pu-hint.is-done { color: #1a1a1a; font-weight: 700; }
+.rm-pu-hint.is-done { color: #24201F; font-weight: 700; }
 .rm-pu-rub-zone {
   position: absolute;
   left: 50%;
@@ -1465,10 +1473,10 @@ function onPuppyRubEnd() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed rgba(26, 26, 26, 0.4);
+  border: 2rpx dashed rgba(36, 32, 31, 0.4);
   border-radius: 50%;
-  background: rgba(255, 253, 246, 0.72);
-  color: #1a1a1a;
+  background: rgba(255, 253, 248, 0.8);
+  color: #24201F;
   font-size: 20rpx;
   font-weight: 800;
   letter-spacing: 1rpx;
@@ -1478,20 +1486,22 @@ function onPuppyRubEnd() {
 .rm-pu-rub-ring.is-petting {
   transform: scale(1.08);
   border-style: solid;
-  border-color: #cc4b37;
-  color: #cc4b37;
+  border-color: #FF6659;
+  color: #FF6659;
 }
 .rm-pu-progress {
   margin-top: 14rpx;
   width: 340rpx;
   height: 8rpx;
-  border: 2rpx solid #1a1a1a;
-  background: #e8e6e0;
+  border: 2rpx solid #24201F;
+  border-radius: 999rpx;
+  overflow: hidden;
+  background: #F3E3C8;
   box-sizing: border-box;
 }
 .rm-pu-progress-fill {
   height: 100%;
-  background: #cc4b37;
+  background: #FF6659;
   transition: width 0.12s linear;
 }
 </style>

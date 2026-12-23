@@ -1,7 +1,7 @@
 <template>
     <view class="rl-page">
         <!-- 通用顶栏（mode=fish 摸鱼模式 / 默认纯属解压） -->
-        <TopNavBar title="只想释放" :tag="navTag" @back="goBack" />
+        <TopNavBar title="只想释放" :tag="navTag" variant="cream" @back="goBack" />
 
         <view class="rl-body">
             <!-- 选机制 -->
@@ -69,7 +69,11 @@
                         :style="{ background: MECH_BG.campfire }"
                         @click="select('campfire')"
                     >
-                        <text class="rl-mech-icon">🔥</text>
+                        <image
+                            class="rl-mech-icon rl-mech-icon--img"
+                            src="/static/home-art/icon_flame.png"
+                            mode="aspectFit"
+                        />
                         <text class="rl-mech-name">篝火</text>
                         <text class="rl-mech-desc">烧个干净</text>
                     </view>
@@ -219,7 +223,7 @@ const MECH_BG: Record<Mech, string> = {
         "radial-gradient(ellipse at 80% 0%, rgba(255,200,110,0.22) 0%, transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(240,170,80,0.14) 0%, transparent 50%), linear-gradient(135deg, #fff9ef 0%, #fdf0da 100%)",
 };
 const DEFAULT_BG =
-    "radial-gradient(ellipse at 50% 0%, rgba(204,75,55,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
+    "radial-gradient(ellipse at 50% 0%, rgba(255,102,89,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
 
 // 假装内耗档位：低/中/高三档情绪色（纸质底，不再用深色渐变块）
 const scoreBoxClass = computed(() => {
@@ -346,15 +350,16 @@ onShareTimeline(() => ({
 
 <style>
 page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
 }
 </style>
 
 <style scoped>
 .rl-page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
+    background-image: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 380rpx);
     min-height: 100vh;
-    color: #1a1a1a;
+    color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
@@ -363,16 +368,17 @@ page {
     padding: 28rpx 48rpx 80rpx;
 }
 
-/* 纸质刻度尺 / 压力滑块（低-灰调 / 中-墨紫 / 高-砖红微颤，三档情绪色） */
+/* 纸质刻度尺 / 压力滑块（低-暖灰 / 中-粉 / 高-珊瑚微颤，三档情绪色） */
 .rl-score-box {
     display: flex;
     flex-direction: column;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
     padding: 28rpx 24rpx 24rpx;
     margin-bottom: 40rpx;
     transition: background-color 0.3s ease;
-    background: #fffdf6;
+    background: #FFFDF8;
 }
 .rl-score-head {
     display: flex;
@@ -383,11 +389,12 @@ page {
 .rl-score-band {
     padding: 4rpx 12rpx;
     border: 2rpx solid currentColor;
+    border-radius: 999rpx;
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 1rpx;
     line-height: 1.3;
-    color: #6a6a6a;
+    color: #6F645C;
 }
 .rl-score-display {
     display: flex;
@@ -398,7 +405,7 @@ page {
 }
 .rl-score-label {
     font-size: 20rpx;
-    color: #666;
+    color: #6F645C;
     letter-spacing: 2rpx;
     font-weight: 700;
 }
@@ -407,13 +414,13 @@ page {
     font-weight: 900;
     line-height: 1.05;
     letter-spacing: -2rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .rl-score-reshuffle {
     margin-bottom: 12rpx;
     font-size: 22rpx;
     font-weight: 700;
-    color: #cc4b37;
+    color: #FF6659;
     letter-spacing: 1rpx;
 }
 .rl-score-reshuffle:active {
@@ -435,8 +442,8 @@ page {
     height: 24rpx;
     background-image: repeating-linear-gradient(
         90deg,
-        #1a1a1a 0,
-        #1a1a1a 2rpx,
+        #24201F 0,
+        #24201F 2rpx,
         transparent 2rpx,
         transparent 20rpx
     );
@@ -449,14 +456,14 @@ page {
     right: 0;
     bottom: 14rpx;
     height: 4rpx;
-    background: #1a1a1a;
+    background: #24201F;
 }
 .rl-ruler-fill {
     position: absolute;
     left: 0;
     bottom: 14rpx;
     height: 4rpx;
-    background: #6a6a6a;
+    background: #6F645C;
     max-width: 100%;
     transition: background-color 0.3s ease;
 }
@@ -474,9 +481,9 @@ page {
     bottom: 6rpx;
     width: 24rpx;
     height: 44rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
-    background: #6a6a6a;
+    border: 2rpx solid #24201F;
+    box-shadow: 2rpx 2rpx 0 #24201F;
+    background: #6F645C;
 }
 .rl-ruler-thumb-flag::before {
     content: "";
@@ -486,7 +493,7 @@ page {
     width: 4rpx;
     height: 20rpx;
     margin: -10rpx 0 0 -2rpx;
-    background: #fffdf6;
+    background: #FFFDF8;
 }
 .rl-ruler-scale {
     display: flex;
@@ -494,7 +501,7 @@ page {
     margin-top: 2rpx;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-size: 16rpx;
-    color: #999;
+    color: #6F645C;
     letter-spacing: 1rpx;
 }
 .rl-presets {
@@ -510,16 +517,17 @@ page {
     justify-content: center;
     gap: 8rpx;
     padding: 14rpx 6rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
-    color: #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    background: #FFFDF8;
+    color: #24201F;
+    box-shadow: 4rpx 4rpx 0 #24201F;
     box-sizing: border-box;
     transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .rl-preset:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 0 0 0 #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .rl-preset-label {
     font-size: 22rpx;
@@ -529,67 +537,70 @@ page {
 .rl-preset-value {
     font-size: 18rpx;
     font-weight: 700;
-    color: #888;
+    color: #6F645C;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 .rl-preset--low.is-active {
-    background: #6a6a6a;
-    border-color: #1a1a1a;
-    color: #fffdf6;
+    background: #FFD34E;
+    border-color: #24201F;
+    color: #24201F;
 }
 .rl-preset--mid.is-active {
-    background: #5b4bb7;
-    border-color: #1a1a1a;
-    color: #fffdf6;
+    background: #FFB8C8;
+    border-color: #24201F;
+    color: #24201F;
 }
 .rl-preset--high.is-active {
-    background: #cc4b37;
-    border-color: #1a1a1a;
-    color: #fffdf6;
+    background: #FF6659;
+    border-color: #24201F;
+    color: #FFFDF8;
 }
 .rl-preset.is-active .rl-preset-value {
-    color: rgba(255, 253, 246, 0.82);
+    color: rgba(36, 32, 31, 0.65);
+}
+.rl-preset--high.is-active .rl-preset-value {
+    color: rgba(255, 253, 248, 0.85);
 }
 
-/* 三档情绪色（纸质底） */
+/* 三档情绪色（奶油底） */
 .rl-score-box.rl-score-faded {
-    background: #f1f0ec;
+    background: #F4EDE2;
 }
 .rl-score-box.rl-score-faded .rl-score-num,
 .rl-score-box.rl-score-faded .rl-score-label {
-    color: #6a6a6a;
+    color: #6F645C;
 }
 .rl-score-box.rl-score-neon {
-    background: #f5f2ff;
+    background: #FFF0F3;
 }
 .rl-score-box.rl-score-neon .rl-score-num {
-    color: #5b4bb7;
-    text-shadow: 2rpx 2rpx 0 rgba(91, 75, 183, 0.16);
+    color: #24201F;
+    text-shadow: 3rpx 3rpx 0 #FFB8C8;
 }
 .rl-score-box.rl-score-neon .rl-score-label,
 .rl-score-box.rl-score-neon .rl-score-band {
-    color: #5b4bb7;
+    color: #6F645C;
 }
 .rl-score-box.rl-score-neon .rl-ruler-fill,
 .rl-score-box.rl-score-neon .rl-ruler-thumb-flag {
-    background: #5b4bb7;
+    background: #FFB8C8;
 }
 .rl-score-box.rl-score-fever {
-    background: #fff2ec;
+    background: #FFF2EC;
     animation: rlFeverShake 0.15s ease infinite alternate;
 }
 .rl-score-box.rl-score-fever .rl-score-num {
-    color: #cc4b37;
-    text-shadow: 3rpx 3rpx 0 rgba(204, 75, 55, 0.2);
+    color: #FF6659;
+    text-shadow: 3rpx 3rpx 0 rgba(255, 102, 89, 0.2);
 }
 .rl-score-box.rl-score-fever .rl-score-label,
 .rl-score-box.rl-score-fever .rl-score-band,
 .rl-score-box.rl-score-fever .rl-score-reshuffle {
-    color: #cc4b37;
+    color: #FF6659;
 }
 .rl-score-box.rl-score-fever .rl-ruler-fill,
 .rl-score-box.rl-score-fever .rl-ruler-thumb-flag {
-    background: #cc4b37;
+    background: #FF6659;
 }
 @keyframes rlFeverShake {
     0% { transform: translate(0, 0); }
@@ -603,15 +614,20 @@ page {
 .rl-fish-hint {
     display: block;
     margin-bottom: 12rpx;
+    padding: 12rpx 20rpx;
     font-size: 20rpx;
     font-weight: 700;
-    color: #cc4b37;
+    color: #24201F;
+    background: #FFF4DC;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    box-shadow: 4rpx 4rpx 0 #24201F;
     letter-spacing: 1rpx;
 }
 .rl-section-label {
     font-size: 20rpx;
     font-weight: 700;
-    color: #999;
+    color: #6F645C;
     letter-spacing: 3rpx;
     margin-bottom: 20rpx;
     display: block;
@@ -626,32 +642,38 @@ page {
     flex-direction: column;
     align-items: center;
     gap: 8rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    box-shadow: 4rpx 4rpx 0 #24201F;
     padding: 32rpx 20rpx;
     transition: box-shadow 0.15s ease, transform 0.15s ease;
 }
 .rl-mech:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .rl-mech.is-active {
-    border-color: #cc4b37;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    border-color: #24201F;
+    box-shadow: 0 0 0 4rpx #FFD34E, 4rpx 4rpx 0 #24201F;
 }
 .rl-mech-icon {
     font-size: 56rpx;
     line-height: 1;
 }
+.rl-mech-icon--img {
+    width: 60rpx;
+    height: 60rpx;
+    display: block;
+}
 .rl-mech-name {
     font-size: 28rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 2rpx;
 }
 .rl-mech-desc {
     font-size: 18rpx;
-    color: #777;
+    color: #6F645C;
     letter-spacing: 1rpx;
 }
 .rl-mech-random {
@@ -663,19 +685,19 @@ page {
     margin-top: 32rpx;
     padding: 26rpx;
     text-align: center;
-    border: 2rpx solid #1a1a1a;
-    background: #1a1a1a;
-    color: #f9f8f6;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #FFD34E;
+    color: #24201F;
     font-size: 26rpx;
-    font-weight: 700;
+    font-weight: 900;
     letter-spacing: 4rpx;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    box-shadow: 6rpx 6rpx 0 #24201F;
     animation: rlStartIn 0.3s ease;
 }
 .rl-start:active {
-    opacity: 0.85;
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 @keyframes rlStartIn {
     from { opacity: 0; transform: translateY(12rpx); }
@@ -697,18 +719,18 @@ page {
     margin-top: 16rpx;
     padding: 22rpx;
     text-align: center;
-    border: 2rpx solid #1a1a1a;
-    background: #1a1a1a;
-    color: #f9f8f6;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #FFD34E;
+    color: #24201F;
     font-size: 24rpx;
-    font-weight: 700;
+    font-weight: 900;
     letter-spacing: 4rpx;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    box-shadow: 6rpx 6rpx 0 #24201F;
 }
 .rl-again:active {
-    opacity: 0.85;
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 @media (prefers-reduced-motion: reduce) {

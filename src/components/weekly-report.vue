@@ -112,12 +112,13 @@ function barHeight(score: number): number {
 
 <style scoped>
 /* ========================================
-   本周内耗报告（赛博印刷风）
+   本周内耗报告（奶油贴纸风）
    ======================================== */
 .wr-card {
-    background: #fff;
-    border: 3rpx solid #1a1a1a;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
     padding: 32rpx 32rpx 28rpx;
     margin-top: 32rpx;
     display: flex;
@@ -135,11 +136,11 @@ function barHeight(score: number): number {
     font-size: 28rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .wr-range {
     font-size: 20rpx;
-    color: #999;
+    color: #8B7F74;
     letter-spacing: 1rpx;
 }
 
@@ -166,17 +167,18 @@ function barHeight(score: number): number {
     width: 28rpx;
     background: repeating-linear-gradient(
         -45deg,
-        #cc4b37 0, #cc4b37 6rpx,
-        #e06050 6rpx, #e06050 12rpx
+        #FF6659 0, #FF6659 6rpx,
+        #FF857B 6rpx, #FF857B 12rpx
     );
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
+    border-radius: 8rpx 8rpx 0 0;
 }
 .wr-day {
     font-size: 20rpx;
-    color: #999;
+    color: #8B7F74;
 }
 .wr-col-today .wr-day {
-    color: #cc4b37;
+    color: #FF6659;
     font-weight: 900;
 }
 .wr-col-future {
@@ -184,7 +186,7 @@ function barHeight(score: number): number {
 }
 .wr-score {
     font-size: 18rpx;
-    color: #666;
+    color: #6F645C;
     font-family: "Courier New", Menlo, monospace;
 }
 
@@ -192,7 +194,7 @@ function barHeight(score: number): number {
 .wr-stats {
     display: flex;
     justify-content: space-around;
-    border-top: 2rpx dashed #ddd;
+    border-top: 2rpx dashed rgba(36, 32, 31, 0.12);
     padding-top: 20rpx;
 }
 .wr-stat {
@@ -200,15 +202,20 @@ function barHeight(score: number): number {
     flex-direction: column;
     align-items: center;
     gap: 4rpx;
+    background: #FFF9F0;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    box-shadow: 4rpx 4rpx 0 #24201F;
+    padding: 12rpx 16rpx;
 }
 .wr-stat-num {
     font-size: 40rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .wr-stat-label {
     font-size: 18rpx;
-    color: #999;
+    color: #6F645C;
     letter-spacing: 1rpx;
 }
 
@@ -216,9 +223,10 @@ function barHeight(score: number): number {
 .wr-summary {
     font-size: 22rpx;
     line-height: 1.8;
-    color: #666;
-    background: rgba(204, 75, 55, 0.04);
-    border-left: 6rpx solid #cc4b37;
+    color: #24201F;
+    background: #FFF6EA;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
     padding: 12rpx 16rpx;
 }
 </style>

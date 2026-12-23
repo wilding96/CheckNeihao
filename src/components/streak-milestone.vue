@@ -55,9 +55,10 @@ const percent = computed(() => {
 
 <style scoped>
 .sm-card {
-    background: #fff;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    box-shadow: 4rpx 4rpx 0 #24201F;
     padding: 20rpx 24rpx;
     margin-bottom: 16rpx;
 }
@@ -81,15 +82,15 @@ const percent = computed(() => {
 }
 .sm-strong {
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     white-space: nowrap;
 }
 .sm-sep {
-    color: #bbb;
+    color: #9A8E82;
 }
 .sm-rest {
     font-weight: 700;
-    color: #cc4b37;
+    color: #FF6659;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -97,7 +98,7 @@ const percent = computed(() => {
 }
 .sm-caret {
     font-size: 22rpx;
-    color: #999;
+    color: #9A8E82;
     flex-shrink: 0;
     transition: transform 0.25s ease;
 }
@@ -107,18 +108,19 @@ const percent = computed(() => {
 .sm-detail {
     margin-top: 16rpx;
     padding-top: 16rpx;
-    border-top: 1rpx dashed #ddd;
+    border-top: 1rpx dashed rgba(36, 32, 31, 0.12);
     animation: smOpen 0.25s ease;
 }
 .sm-track {
     height: 12rpx;
-    background: #e8e6e0;
-    border: 1rpx solid #1a1a1a;
+    background: #F3E3C8;
+    border: 1rpx solid #24201F;
+    border-radius: 999rpx;
     overflow: hidden;
 }
 .sm-fill {
     height: 100%;
-    background: #cc4b37;
+    background: #FF6659;
     transition: width 0.4s ease;
 }
 .sm-foot {
@@ -131,12 +133,12 @@ const percent = computed(() => {
 .sm-foot-progress {
     font-size: 20rpx;
     font-weight: 700;
-    color: #666;
+    color: #6F645C;
     flex-shrink: 0;
 }
 .sm-foot-desc {
     font-size: 20rpx;
-    color: #999;
+    color: #8B7F74;
     text-align: right;
     line-height: 1.4;
 }
@@ -152,7 +154,7 @@ const percent = computed(() => {
 .sm-done-text {
     font-size: 22rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 2rpx;
 }
 .sm-card-embedded {
@@ -160,7 +162,7 @@ const percent = computed(() => {
     box-shadow: none;
     padding: 16rpx 0 0;
     margin: 16rpx 0 0;
-    border-top: 1rpx dashed #ddd;
+    border-top: 1rpx dashed rgba(36, 32, 31, 0.12);
     transform: skewX(6deg);
 }
 @keyframes smOpen {

@@ -1,5 +1,7 @@
 <template>
     <view class="gq-container">
+        <TopNavBar title="检测结果" variant="cream" @back="goBack" />
+
         <!-- 弹幕吐槽层 -->
         <view v-if="danmakuItems.length" class="danmaku-layer">
             <text
@@ -65,6 +67,7 @@ import { useAnalytics } from "@/composables/use-analytics";
 import { useUnlocks } from "@/composables/use-unlocks";
 import ResultSection from "@/components/result-section.vue";
 import PkCompareCard from "@/components/pk-compare-card.vue";
+import TopNavBar from "@/components/top-nav-bar.vue";
 
 const { trackPageView, trackShare } = useAnalytics();
 const { has: hasUnlock } = useUnlocks();
@@ -245,6 +248,12 @@ const personalDiagnosis = computed(() => {
 const isMasterBadgeUnlocked = computed(() => hasUnlock("badge-master"));
 
 // ===== 导航 =====
+const goBack = () => {
+    uni.navigateBack({
+        fail: () => uni.reLaunch({ url: "/pages/home/index" }),
+    });
+};
+
 const backToHome = () => {
     try { uni.vibrateShort(); } catch {}
     uni.reLaunch({ url: "/pages/home/index" });
@@ -269,16 +278,17 @@ const copyPersonaLabel = () => {
 
 <style>
 page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
 }
 </style>
 
 <style scoped>
 .gq-container {
-    padding: 32rpx 48rpx 80rpx;
-    background-color: #f9f8f6;
+    padding: 0 0 80rpx;
+    background-color: #FFF6EA;
+    background-image: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 380rpx);
     min-height: 100vh;
-    color: #1a1a1a;
+    color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
@@ -288,7 +298,7 @@ page {
 .result-area {
     display: flex;
     flex-direction: column;
-    padding-top: 20rpx;
+    padding: 20rpx 48rpx 0;
 }
 
 /* 底部 */
@@ -308,32 +318,37 @@ page {
     font-weight: 500;
 }
 .rs-btn-back {
-    background: transparent;
-    color: #999;
-    border: 2rpx solid #ddd;
+    background: #FFFDF8;
+    color: #24201F;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    box-shadow: 4rpx 4rpx 0 #24201F;
     letter-spacing: 1rpx;
 }
-.rs-btn-back:active { opacity: 0.6; }
+.rs-btn-back:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
+}
 .rs-btn-retry {
     background: transparent;
-    color: #bbb;
+    color: #6F645C;
     border: 2rpx solid transparent;
     text-decoration: underline;
     text-underline-offset: 4rpx;
 }
 .rs-btn-retry:active { opacity: 0.5; }
 .rs-btn-copy {
-    background: #1a1a1a;
-    color: #f9f8f6;
-    border: 2rpx solid #1a1a1a;
-    font-weight: 700;
+    background: #FFD34E;
+    color: #24201F;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    font-weight: 900;
     letter-spacing: 2rpx;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    box-shadow: 6rpx 6rpx 0 #24201F;
 }
 .rs-btn-copy:active {
-    opacity: 0.85;
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 /* 弹幕吐槽层 */
@@ -351,13 +366,13 @@ page {
     position: absolute;
     left: 0;
     white-space: nowrap;
-    color: #cc4b37;
+    color: #FF6659;
     font-weight: 700;
     letter-spacing: 2rpx;
     opacity: 0.72;
     /* both：延迟期套用起点帧（屏外右侧不露头），结束后保持终点帧（屏外左侧） */
     animation: danmakuMove linear both;
-    text-shadow: 1rpx 1rpx 0 rgba(26, 26, 26, 0.15);
+    text-shadow: 1rpx 1rpx 0 rgba(36, 32, 31, 0.15);
 }
 @keyframes danmakuMove {
     /* 起点：左缘位于屏幕右外；终点：右缘恰好移出屏幕左外——长文案也不会残留 */
@@ -373,15 +388,16 @@ page {
     gap: 12rpx;
     padding: 16rpx 32rpx;
     margin-bottom: 24rpx;
-    border: 2rpx solid #cc4b37;
-    background: rgba(204, 75, 55, 0.06);
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    border: 3rpx solid #FF6659;
+    background: rgba(255, 102, 89, 0.08);
+    border-radius: 999rpx;
+    box-shadow: 4rpx 4rpx 0 #FF6659;
 }
 .badge-master-icon { font-size: 32rpx; }
 .badge-master-text {
     font-size: 24rpx;
     font-weight: 900;
-    color: #cc4b37;
+    color: #FF6659;
     letter-spacing: 4rpx;
 }
 

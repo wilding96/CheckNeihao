@@ -341,7 +341,7 @@ function loadImage(canvas: any, src: string): Promise<any> {
 
 // ── 撕票齿：上下各一排深色半圆（与 DOM 的 radial-gradient 一致） ──
 function drawReceiptTeeth(ctx: any, paperW: number, paperH: number, toothR: number) {
-    ctx.fillStyle = "#1a1a1a";
+    ctx.fillStyle = "#24201F";
     const gap = toothR * 2;
     for (let x = toothR; x < paperW; x += gap) {
         ctx.beginPath();
@@ -359,7 +359,7 @@ function drawReceiptTeeth(ctx: any, paperW: number, paperH: number, toothR: numb
 
 // ── 虚线分隔条 ──
 function drawDashedRule(ctx: any, s: number, paperW: number, y: number) {
-    ctx.strokeStyle = "#1a1a1a";
+    ctx.strokeStyle = "#24201F";
     ctx.lineWidth = 2 * s;
     ctx.setLineDash([10 * s, 8 * s]);
     ctx.beginPath();
@@ -372,7 +372,7 @@ function drawDashedRule(ctx: any, s: number, paperW: number, y: number) {
 // ── 伪条形码：宽度不等的竖条循环 ──
 function drawBarcode(ctx: any, x: number, y: number, w: number, h: number) {
     const pattern = [4, 2, 3, 1, 4, 1, 2, 3, 1, 4, 2, 3, 1, 4, 2, 1, 3, 4, 1, 2, 4, 1, 3, 2];
-    ctx.fillStyle = "#1a1a1a";
+    ctx.fillStyle = "#24201F";
     let bx = x;
     let i = 0;
     while (bx < x + w - 2) {
@@ -392,7 +392,7 @@ function drawStamp(ctx: any, s: number, paperW: number) {
     ctx.translate(cx, cy);
     ctx.rotate((-12 * Math.PI) / 180);
 
-    ctx.strokeStyle = "#d93829";
+    ctx.strokeStyle = "#FF6659";
     ctx.lineWidth = 3 * s;
     ctx.strokeRect(-size / 2, -size / 2, size, size);
 
@@ -400,7 +400,7 @@ function drawStamp(ctx: any, s: number, paperW: number) {
     const inset = 8 * s;
     ctx.strokeRect(-size / 2 + inset, -size / 2 + inset, size - inset * 2, size - inset * 2);
 
-    ctx.fillStyle = "#d93829";
+    ctx.fillStyle = "#FF6659";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "900 " + Math.round(40 * s) + "px sans-serif";
@@ -422,9 +422,9 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: P
     const cx = paperW / 2;
 
     // 纸底 + 硬偏移阴影（与 App 视觉一致）
-    ctx.fillStyle = "#1a1a1a";
+    ctx.fillStyle = "#24201F";
     ctx.fillRect(shadow, shadow, paperW, paperH);
-    ctx.fillStyle = "#fffdf6";
+    ctx.fillStyle = "#FFFDF8";
     ctx.fillRect(0, 0, paperW, paperH);
 
     drawReceiptTeeth(ctx, paperW, paperH, toothR);
@@ -441,17 +441,17 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: P
     ctx.textAlign = "center";
     let y = 56 * s;
 
-    ctx.fillStyle = "#1a1a1a";
+    ctx.fillStyle = "#24201F";
     ctx.font = "900 " + Math.round(44 * s) + "px sans-serif";
     ctx.fillText("内耗实验室", cx, y);
     y += 58 * s;
 
-    ctx.fillStyle = "#666";
+    ctx.fillStyle = "#6F645C";
     ctx.font = "700 " + Math.round(20 * s) + "px monospace";
     ctx.fillText("NEI HAO LAB · 情绪回收小票", cx, y);
     y += 32 * s;
 
-    ctx.fillStyle = "#999";
+    ctx.fillStyle = "#8B7F74";
     ctx.font = Math.round(18 * s) + "px monospace";
     ctx.fillText(ticketNo.value, cx, y);
     y += 30 * s;
@@ -461,19 +461,19 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: P
 
     ctx.textAlign = "left";
     if (props.personaName) {
-        ctx.fillStyle = "#d93829";
+        ctx.fillStyle = "#FF6659";
         ctx.font = "900 " + Math.round(28 * s) + "px sans-serif";
         ctx.fillText("确诊人格 · 「" + props.personaName + "」", padX, y);
         y += 46 * s;
     }
     if (props.personaPrescription) {
-        ctx.fillStyle = "#d93829";
+        ctx.fillStyle = "#FF6659";
         ctx.font = "900 " + Math.round(18 * s) + "px monospace";
         ctx.fillText("今日处方", padX, y);
         y += 32 * s;
     }
 
-    ctx.fillStyle = "#333";
+    ctx.fillStyle = "#24201F";
     ctx.font = Math.round(28 * s) + "px sans-serif";
     const lineH = 46 * s;
     const textMaxW = paperW - padX * 2;
@@ -506,13 +506,13 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: P
     drawBarcode(ctx, padX, barcodeY, paperW - padX * 2, barcodeH);
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#1a1a1a";
+    ctx.fillStyle = "#24201F";
     ctx.font = "700 " + Math.round(18 * s) + "px monospace";
     ctx.fillText(ticketNo.value, cx, serialY);
 
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(qrX, qrY, qrSize, qrSize);
-    ctx.strokeStyle = "#1a1a1a";
+    ctx.strokeStyle = "#24201F";
     ctx.lineWidth = 2 * s;
     ctx.strokeRect(qrX, qrY, qrSize, qrSize);
 
@@ -521,7 +521,7 @@ async function drawPoster(ctx: any, canvas: any, W: number, H: number, visual: P
         ctx.drawImage(img, qrX + 6 * s, qrY + 6 * s, qrSize - 12 * s, qrSize - 12 * s);
     } catch { /* QR 缺失不阻断 */ }
 
-    ctx.fillStyle = "#888";
+    ctx.fillStyle = "#8B7F74";
     ctx.font = Math.round(18 * s) + "px sans-serif";
     ctx.textAlign = "left";
     ctx.fillText("扫码 · 一起测测", qrX, qrY + qrSize + 10 * s);
@@ -607,10 +607,10 @@ async function savePoster() {
 <style scoped>
 .poster {
     position: relative;
-    border: 2rpx solid #1a1a1a;
+    border: 3rpx solid #24201F;
     padding: 64rpx 40rpx 44rpx;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    background: #fffdf6;
+    box-shadow: 6rpx 6rpx 0 #24201F;
+    background: #FFFDF8;
     overflow: hidden;
     animation: posterIn 0.5s ease;
     margin-bottom: 36rpx;
@@ -628,7 +628,7 @@ async function savePoster() {
     z-index: 7;
     background-image: radial-gradient(
         circle at 16rpx 0,
-        #1a1a1a 16rpx,
+        #24201F 16rpx,
         transparent 16.5rpx
     );
     background-size: 32rpx 16rpx;
@@ -641,7 +641,7 @@ async function savePoster() {
     bottom: 0;
     background-image: radial-gradient(
         circle at 16rpx 16rpx,
-        #1a1a1a 16rpx,
+        #24201F 16rpx,
         transparent 16.5rpx
     );
 }
@@ -654,14 +654,14 @@ async function savePoster() {
     z-index: 8;
     width: 132rpx;
     height: 132rpx;
-    border: 4rpx solid #d93829;
+    border: 4rpx solid #FF6659;
     border-radius: 6rpx;
-    box-shadow: inset 0 0 0 3rpx rgba(217, 56, 41, 0.28);
+    box-shadow: inset 0 0 0 3rpx rgba(255, 102, 89, 0.28);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    color: #d93829;
+    color: #FF6659;
     transform: rotate(-12deg);
     opacity: 0.92;
 }
@@ -721,20 +721,20 @@ async function savePoster() {
     font-weight: 900;
     letter-spacing: 6rpx;
     line-height: 1.1;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .receipt-head-sub {
     font-size: 20rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #666;
+    color: #6F645C;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 .receipt-head-no {
     font-size: 18rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
-    color: #999;
+    color: #8B7F74;
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
@@ -743,8 +743,8 @@ async function savePoster() {
     margin: 22rpx 0 20rpx;
     background-image: repeating-linear-gradient(
         90deg,
-        #1a1a1a 0,
-        #1a1a1a 12rpx,
+        #24201F 0,
+        #24201F 12rpx,
         transparent 12rpx,
         transparent 22rpx
     );
@@ -763,14 +763,14 @@ async function savePoster() {
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #d93829;
+    color: #FF6659;
     flex-shrink: 0;
 }
 .receipt-persona-name {
     font-size: 30rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 /* ── 今日处方标签 ── */
@@ -778,7 +778,7 @@ async function savePoster() {
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #d93829;
+    color: #FF6659;
     display: block;
     margin-bottom: 6rpx;
     position: relative;
@@ -794,7 +794,7 @@ async function savePoster() {
     white-space: pre-line;
     position: relative;
     z-index: 2;
-    color: #333;
+    color: #24201F;
     padding-top: 10rpx;
 }
 
@@ -851,7 +851,7 @@ async function savePoster() {
     padding: 5rpx 13rpx;
     border-radius: 999rpx;
     background: rgba(255, 255, 255, 0.82);
-    color: #806b5e;
+    color: #6F645C;
     font-size: 18rpx;
     line-height: 1.3;
     white-space: nowrap;
@@ -961,16 +961,16 @@ async function savePoster() {
     margin: 20rpx 0 8rpx;
     background-image: repeating-linear-gradient(
         90deg,
-        #1a1a1a 0,
-        #1a1a1a 4rpx,
+        #24201F 0,
+        #24201F 4rpx,
         transparent 4rpx,
         transparent 8rpx,
-        #1a1a1a 8rpx,
-        #1a1a1a 10rpx,
+        #24201F 8rpx,
+        #24201F 10rpx,
         transparent 10rpx,
         transparent 13rpx,
-        #1a1a1a 13rpx,
-        #1a1a1a 18rpx,
+        #24201F 13rpx,
+        #24201F 18rpx,
         transparent 18rpx,
         transparent 20rpx
     );
@@ -984,7 +984,7 @@ async function savePoster() {
     font-size: 18rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
-    color: #1a1a1a;
+    color: #24201F;
     margin-bottom: 18rpx;
 }
 
@@ -1002,8 +1002,8 @@ async function savePoster() {
 .poster-qr {
     width: 120rpx;
     height: 120rpx;
-    border: 2rpx solid #1a1a1a;
-    background: #fff;
+    border: 2rpx solid #24201F;
+    background: #FFFDF8;
     overflow: hidden;
 }
 .poster-qr-img {
@@ -1013,7 +1013,7 @@ async function savePoster() {
 .poster-hint {
     margin-left: 15rpx;
     font-size: 20rpx;
-    color: #888;
+    color: #8B7F74;
     letter-spacing: 2rpx;
 }
 
@@ -1140,18 +1140,18 @@ async function savePoster() {
     margin-top: 4rpx;
     padding: 24rpx;
     text-align: center;
-    border: 2rpx solid #1a1a1a;
-    background: #1a1a1a;
-    color: #f9f8f6;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #FFD34E;
+    color: #24201F;
     font-size: 26rpx;
-    font-weight: 700;
+    font-weight: 900;
     letter-spacing: 4rpx;
-    box-shadow: 4rpx 4rpx 0 #cc4b37;
+    box-shadow: 6rpx 6rpx 0 #24201F;
 }
 .poster-save:active {
-    opacity: 0.85;
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .poster-save.is-saving { opacity: 0.6; pointer-events: none; }
 .poster-canvas { position: fixed; left: -9999px; top: 0; width: 750px; height: 1200px; }
@@ -1167,7 +1167,7 @@ async function savePoster() {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(26, 26, 26, 0.38);
+    background: rgba(36, 32, 31, 0.38);
 }
 .poster-saving-box {
     display: flex;
@@ -1175,14 +1175,15 @@ async function savePoster() {
     align-items: center;
     gap: 14rpx;
     padding: 48rpx 56rpx;
-    border: 3rpx solid #1a1a1a;
-    background: #fffdf6;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    background: #FFFDF8;
+    box-shadow: 4rpx 4rpx 0 #24201F;
 }
 .poster-saving-spin {
     width: 48rpx;
     height: 48rpx;
-    border: 4rpx solid #1a1a1a;
+    border: 4rpx solid #24201F;
     border-top-color: transparent;
     border-radius: 50%;
     animation: posterSavingSpin 0.8s linear infinite;
@@ -1191,13 +1192,13 @@ async function savePoster() {
     font-size: 26rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .poster-saving-sub {
     font-size: 20rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #888;
+    color: #8B7F74;
 }
 @keyframes posterSavingSpin {
     to { transform: rotate(360deg); }

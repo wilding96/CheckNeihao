@@ -3,6 +3,7 @@
         <TopNavBar
             title="打卡日历"
             :tag="streak > 1 ? `已连续 ${streak} 天` : ''"
+            variant="cream"
             @back="goBack"
         />
 
@@ -39,15 +40,16 @@ onShareAppMessage(() => ({
 
 <style>
 page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
 }
 </style>
 
 <style scoped>
 .cp-page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
+    background-image: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 380rpx);
     min-height: 100vh;
-    color: #1a1a1a;
+    color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;

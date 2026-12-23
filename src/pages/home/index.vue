@@ -192,11 +192,21 @@
         <!-- ========== 日历 / 周报入口 ========== -->
         <view class="tools-row">
             <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolCalendarTap">
-                <text class="tool-ico">📅</text>
+                <image
+                    class="tool-ico tool-ico--img"
+                    src="/static/home-art/icon_calendar.png"
+                    mode="aspectFit"
+                />
                 <text class="tool-label">日历</text>
             </view>
             <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolWeeklyTap">
-                <text class="tool-ico">{{ weeklyUnlocked ? "📊" : "🔒" }}</text>
+                <image
+                    v-if="weeklyUnlocked"
+                    class="tool-ico tool-ico--img"
+                    src="/static/home-art/icon_chart.png"
+                    mode="aspectFit"
+                />
+                <text v-else class="tool-ico">🔒</text>
                 <text class="tool-label">
                     周报<text v-if="!weeklyUnlocked" class="tool-badge">{{ totalChecked }}/7</text>
                 </text>
@@ -732,7 +742,7 @@ page {
     padding: 0 0 64rpx;
     background-color: #fbe6cd;
     min-height: 100vh;
-    color: #1a1a1a;
+    color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
@@ -778,7 +788,7 @@ page {
     height: 322rpx;
     margin: 0 auto;
     border-radius: 34rpx;
-    border: 3rpx solid #1a1a1a;
+    border: 3rpx solid #24201F;
     background: linear-gradient(180deg, #ffe27a 0%, #ffd14d 100%);
     box-shadow:
         0 0 0 5rpx #fffdf8,
@@ -836,7 +846,7 @@ page {
     width: 306rpx;
     box-sizing: border-box;
     background: #ffffff;
-    border: 3rpx solid #1a1a1a;
+    border: 3rpx solid #24201F;
     border-radius: 26rpx;
     padding: 18rpx 20rpx;
     box-shadow: 4rpx 5rpx 0 rgba(120, 80, 20, 0.22);
@@ -860,15 +870,15 @@ page {
     width: 22rpx;
     height: 22rpx;
     background: #ffffff;
-    border-right: 3rpx solid #1a1a1a;
-    border-bottom: 3rpx solid #1a1a1a;
+    border-right: 3rpx solid #24201F;
+    border-bottom: 3rpx solid #24201F;
     transform: rotate(45deg);
 }
 .hero-bubble-text {
     font-size: 32rpx;
     font-weight: 900;
     line-height: 1.32;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 1rpx;
 }
 
@@ -942,11 +952,11 @@ page {
     align-items: center;
     justify-content: center;
     gap: 7rpx;
-    background: #1a1a1a;
+    background: #24201F;
     border: 4rpx solid #ffd34e;
     border-radius: 999rpx;
     /* 贴纸式双圈（黑缝 + 外细黄圈）+ 右下硬阴影：可见外沿 ≈290×86rpx */
-    box-shadow: 0 0 0 2rpx #1a1a1a, 0 0 0 4rpx #ffd34e, 6rpx 6rpx 0 #1a1a1a;
+    box-shadow: 0 0 0 2rpx #24201F, 0 0 0 4rpx #ffd34e, 6rpx 6rpx 0 #24201F;
     animation: heroStartDoneIn 0.26s ease;
 }
 .hero-start-done-play {
@@ -1010,7 +1020,7 @@ page {
     font-size: 24rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
+    color: #24201F;
     box-shadow: 0 6rpx 14rpx rgba(210, 160, 30, 0.34);
 }
 .today-options-swap {
@@ -1077,7 +1087,7 @@ page {
 .today-option-label {
     font-size: 22rpx;
     font-weight: 700;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 0;
     line-height: 1.1;
     white-space: nowrap;
@@ -1089,7 +1099,7 @@ page {
     width: 30rpx;
     height: 30rpx;
     border-radius: 50%;
-    background: #cc4b37;
+    background: #FF6659;
     color: #ffffff;
     font-size: 18rpx;
     font-weight: 900;
@@ -1138,7 +1148,7 @@ page {
 .stat-card-title {
     font-size: 24rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     line-height: 1.15;
     white-space: nowrap;
 }
@@ -1165,7 +1175,7 @@ page {
 .stat-card-chevron {
     font-size: 38rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     line-height: 1;
     flex-shrink: 0;
 }
@@ -1177,7 +1187,7 @@ page {
     display: flex;
     align-items: center;
     gap: 14rpx;
-    background: #1a1a1a;
+    background: #24201F;
     border-radius: 28rpx;
     padding: 14rpx 20rpx;
     box-sizing: border-box;
@@ -1261,7 +1271,7 @@ page {
 .mood-zone-title {
     font-size: 22rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
@@ -1270,10 +1280,10 @@ page {
     align-items: center;
     gap: 8rpx;
     padding: 6rpx 14rpx 6rpx 10rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 999rpx;
     background: #ffffff;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.16);
+    box-shadow: 2rpx 2rpx 0 rgba(36, 32, 31, 0.16);
     flex-shrink: 0;
 }
 .hero-next-label {
@@ -1291,7 +1301,7 @@ page {
 .hero-next-name {
     font-size: 20rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
@@ -1300,7 +1310,7 @@ page {
 }
 .hero-next--pressed {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(26, 26, 26, 0.16);
+    box-shadow: 0 0 0 rgba(36, 32, 31, 0.16);
 }
 
 .dock {
@@ -1322,7 +1332,7 @@ page {
     border: 2rpx solid transparent;
     border-radius: 16rpx;
     background: transparent;
-    color: #1a1a1a;
+    color: #24201F;
     padding: 10rpx 2rpx 8rpx;
     box-sizing: border-box;
     transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
@@ -1335,8 +1345,8 @@ page {
     transform: translate(1rpx, 1rpx);
 }
 .mood-option--sel {
-    border-color: #1a1a1a;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    border-color: #24201F;
+    box-shadow: 2rpx 2rpx 0 #24201F;
     transform: translate(-2rpx, -2rpx);
 }
 .mood-option--dark {
@@ -1365,14 +1375,14 @@ page {
 .mood-meta-hint {
     font-size: 20rpx;
     font-weight: 600;
-    color: rgba(26, 26, 26, 0.45);
+    color: rgba(36, 32, 31, 0.45);
     letter-spacing: 2rpx;
 }
 .mood-chip {
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 999rpx;
     background: #ffffff;
-    color: #1a1a1a;
+    color: #24201F;
     padding: 8rpx 20rpx;
     font-size: 22rpx;
     font-weight: 700;
@@ -1392,31 +1402,31 @@ page {
 }
 .mood-chip--accent {
     background: #ffd23b;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .mood-reselect {
     display: inline-flex;
     align-items: center;
     gap: 6rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 999rpx;
     background: #ffffff;
-    color: #cc4b37;
+    color: #FF6659;
     padding: 8rpx 18rpx;
     font-size: 20rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
     line-height: 1;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
+    box-shadow: 2rpx 2rpx 0 rgba(36, 32, 31, 0.18);
     animation: chipIn 0.25s ease;
 }
 .mood-reselect:active {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(26, 26, 26, 0.18);
+    box-shadow: 0 0 0 rgba(36, 32, 31, 0.18);
 }
 .mood-reselect--pressed {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(26, 26, 26, 0.18);
+    box-shadow: 0 0 0 rgba(36, 32, 31, 0.18);
     opacity: 0.9;
 }
 .mood-reselect-ico {
@@ -1445,7 +1455,7 @@ page {
     font-size: 20rpx;
     font-weight: 900;
     letter-spacing: 3rpx;
-    color: #cc4b37;
+    color: #FF6659;
 }
 .pk-close {
     font-size: 26rpx;
@@ -1460,7 +1470,7 @@ page {
     font-weight: 700;
     line-height: 1.5;
     margin-top: 6rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .pk-sub {
     font-size: 20rpx;
@@ -1473,8 +1483,8 @@ page {
     display: flex;
     align-items: center;
     gap: 12rpx;
-    border: 3rpx solid #1a1a1a;
-    background: #cc4b37;
+    border: 3rpx solid #24201F;
+    background: #FF6659;
     padding: 12rpx 28rpx;
     font-size: 24rpx;
     font-weight: 700;
@@ -1508,24 +1518,24 @@ page {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 3rpx solid #1a1a1a;
+    border: 3rpx solid #24201F;
     border-radius: 14rpx;
     padding: 16rpx 2rpx;
-    box-shadow: 0 3rpx 0 rgba(26, 26, 26, 0.14);
+    box-shadow: 0 3rpx 0 rgba(36, 32, 31, 0.14);
     box-sizing: border-box;
 }
 .scene-card:active {
     transform: translateY(2rpx);
-    box-shadow: 0 1rpx 0 rgba(26, 26, 26, 0.14);
+    box-shadow: 0 1rpx 0 rgba(36, 32, 31, 0.14);
 }
 .scene-card--pressed {
     transform: translateY(2rpx);
-    box-shadow: 0 1rpx 0 rgba(26, 26, 26, 0.14);
+    box-shadow: 0 1rpx 0 rgba(36, 32, 31, 0.14);
 }
 .scene-card-name {
     font-size: 26rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     line-height: 1.2;
     white-space: nowrap;
 }
@@ -1569,34 +1579,43 @@ page {
     align-items: center;
     justify-content: center;
     gap: 10rpx;
-    border: 3rpx solid #1a1a1a;
+    border: 3rpx solid #24201F;
     border-radius: 22rpx;
     background: #fffdf8;
     padding: 20rpx 0;
-    box-shadow: 0 4rpx 0 rgba(26, 26, 26, 0.12);
+    box-shadow: 0 4rpx 0 rgba(36, 32, 31, 0.12);
 }
 .tool:active {
     transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
+    box-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.12);
 }
 .tool--pressed {
     transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(26, 26, 26, 0.12);
+    box-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.12);
 }
 .tool-ico {
     font-size: 28rpx;
     line-height: 1;
+    height: 44rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tool-ico--img {
+    width: 44rpx;
+    height: 44rpx;
+    display: block;
 }
 .tool-label {
     font-size: 24rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 2rpx;
 }
 .tool-badge {
     font-size: 16rpx;
     font-weight: 900;
-    color: #cc4b37;
+    color: #FF6659;
     margin-left: 4rpx;
 }
 

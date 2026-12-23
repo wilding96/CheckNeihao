@@ -165,7 +165,7 @@ function onBack() {
     align-items: center;
     gap: 8rpx;
     padding: 0 32rpx;
-    border-bottom: 3rpx solid #1a1a1a;
+    border-bottom: 3rpx solid #24201F;
     box-sizing: border-box;
 }
 
@@ -198,7 +198,7 @@ function onBack() {
     font-size: 18rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
-    color: #666;
+    color: #6F645C;
     white-space: nowrap;
 }
 
@@ -230,7 +230,7 @@ function onBack() {
     padding: 20rpx 36rpx 20rpx 4rpx;
     margin-left: -4rpx;
     box-sizing: border-box;
-    color: #1a1a1a;
+    color: #24201F;
     font-size: 24rpx;
     font-weight: 800;
     letter-spacing: 1rpx;
@@ -256,7 +256,7 @@ function onBack() {
     font-size: 18rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
-    color: #666;
+    color: #6F645C;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -279,7 +279,7 @@ function onBack() {
     font-weight: 900;
     letter-spacing: 3rpx;
     line-height: 1.15;
-    color: #1a1a1a;
+    color: #24201F;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -297,7 +297,7 @@ function onBack() {
     font-weight: 700;
     letter-spacing: 1rpx;
     line-height: 1.2;
-    color: #666;
+    color: #6F645C;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -316,15 +316,15 @@ function onBack() {
 .tnb-tag {
     display: inline-block;
     padding: 4rpx 12rpx;
-    border: 2rpx solid #cc4b37;
+    border: 2rpx solid #FF6659;
     background: #fffdf6;
-    color: #cc4b37;
+    color: #FF6659;
     font-size: 18rpx;
     font-weight: 800;
     letter-spacing: 1rpx;
     line-height: 1.3;
     white-space: nowrap;
-    box-shadow: 2rpx 2rpx 0 rgba(26, 26, 26, 0.18);
+    box-shadow: 2rpx 2rpx 0 rgba(36, 32, 31, 0.18);
 }
 
 /* ===== 奶油白皮肤（每日一题三屏 / quiz 换皮） ===== */

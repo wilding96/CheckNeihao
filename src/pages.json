@@ -11,7 +11,7 @@
       "path": "pages/mood-card/index",
       "style": {
         "navigationBarTitleText": "心情卡",
-        "navigationBarBackgroundColor": "#F7EFE6",
+        "navigationBarBackgroundColor": "#FFF9F0",
         "navigationBarTextStyle": "black",
         "navigationStyle": "custom"
       }
@@ -56,7 +56,10 @@
     {
       "path": "pages/result/index",
       "style": {
-        "navigationBarTitleText": "检测结果"
+        "navigationBarTitleText": "检测结果",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#FFF9F0",
+        "backgroundColor": "#FFF6EA"
       }
     },
     {
@@ -70,13 +73,13 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "内耗实验室",
-    "navigationBarBackgroundColor": "#F8F8F8",
-    "backgroundColor": "#F8F8F8"
+    "navigationBarBackgroundColor": "#FFF9F0",
+    "backgroundColor": "#FFF6EA"
   },
   "tabBar": {
     "color": "#746E68",
-    "selectedColor": "#1A1A1A",
-    "backgroundColor": "#FFFFFF",
+    "selectedColor": "#24201F",
+    "backgroundColor": "#FFF6EA",
     "borderStyle": "black",
     "list": [
       {
