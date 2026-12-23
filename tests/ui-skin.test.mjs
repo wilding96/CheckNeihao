@@ -1,0 +1,176 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { relative, resolve as resolvePath, sep } from "node:path";
+
+const root = resolvePath(import.meta.dirname, "..");
+const read = (rel) => readFileSync(resolvePath(root, rel), "utf8");
+
+const pagesConfig = JSON.parse(read("src/pages.json"));
+
+const SKIN_FILES = [
+    "src/pages/result/index.vue",
+    "src/components/result-section.vue",
+    "src/components/pk-compare-card.vue",
+    "src/pages/release/index.vue",
+    "src/components/release-machine.vue",
+    "src/components/release-poster.vue",
+    "src/pages/calendar/index.vue",
+    "src/components/checkin-calendar.vue",
+    "src/components/streak-milestone.vue",
+    "src/pages/weekly/index.vue",
+    "src/components/weekly-report.vue",
+    "src/pages/mood-card/gallery.vue",
+    "src/components/mood-card-poster.vue",
+    "src/components/top-nav-bar.vue",
+    "src/pages/home/index.vue",
+];
+
+test("pages.json：结果页走自定义导航，全局与底栏换奶油色板", () => {
+    const resultPage = pagesConfig.pages.find(
+        (p) => p.path === "pages/result/index",
+    );
+    assert.ok(resultPage, "缺少 pages/result/index");
+    assert.equal(resultPage.style.navigationStyle, "custom");
+    assert.equal(resultPage.style.navigationBarTitleText, "检测结果");
+
+    const globalStyleText = JSON.stringify(pagesConfig.globalStyle).toUpperCase();
+    assert.doesNotMatch(globalStyleText, /#F8F8F8/);
+    assert.equal(pagesConfig.globalStyle.navigationBarBackgroundColor.toUpperCase(), "#FFF9F0");
+    assert.equal(pagesConfig.globalStyle.backgroundColor.toUpperCase(), "#FFF6EA");
+
+    const moodCard = pagesConfig.pages.find(
+        (p) => p.path === "pages/mood-card/index",
+    );
+    assert.equal(moodCard.style.navigationBarBackgroundColor.toUpperCase(), "#FFF9F0");
+
+    assert.equal(pagesConfig.tabBar.color.toUpperCase(), "#746E68");
+    assert.equal(pagesConfig.tabBar.selectedColor.toUpperCase(), "#24201F");
+    assert.equal(pagesConfig.tabBar.backgroundColor.toUpperCase(), "#FFF6EA");
+    assert.equal(pagesConfig.tabBar.borderStyle, "black");
+});
+
+test("旧报纸印刷色在 15 个皮肤文件里清零", () => {
+    const oldPalette = /#f9f8f6|#1a1a1a|#cc4b37|#b8462f|#d93829/i;
+    for (const file of SKIN_FILES) {
+        const source = read(file);
+        assert.doesNotMatch(source, oldPalette, `${file} 仍残留旧色板`);
+    }
+    const pkCard = read("src/components/pk-compare-card.vue");
+    assert.doesNotMatch(pkCard, /#ff8a70/i);
+});
+
+test("五个旧页统一接 cream 顶栏；结果页补齐 TopNavBar 与返回兜底", () => {
+    const topBarPages = [
+        "src/pages/mood-card/gallery.vue",
+        "src/pages/calendar/index.vue",
+        "src/pages/weekly/index.vue",
+        "src/pages/release/index.vue",
+        "src/pages/result/index.vue",
+    ];
+    for (const file of topBarPages) {
+        assert.match(read(file), /<TopNavBar[\s\S]*?variant="cream"/, `${file} 未使用 cream 顶栏`);
+    }
+
+    const result = read("src/pages/result/index.vue");
+    assert.match(result, /import TopNavBar from "@\/components\/top-nav-bar\.vue"/);
+    assert.match(result, /<TopNavBar title="检测结果" variant="cream" @back="goBack" \/>/);
+    assert.match(result, /const goBack = \(\) => \{\s*uni\.navigateBack\(\{\s*fail: \(\) => uni\.reLaunch\(\{ url: "\/pages\/home\/index" \}\),\s*\}\);/);
+});
+
+test("emoji 占位替换为已有素材，未替换的 emoji 保持原样", () => {
+    const home = read("src/pages/home/index.vue");
+    assert.match(home, /\/static\/home-art\/icon_calendar\.png/);
+    assert.match(home, /\/static\/home-art\/icon_chart\.png/);
+    assert.doesNotMatch(home, /📅/);
+    assert.doesNotMatch(home, /📊/);
+    // 未解锁/场景锁仍保留锁字符
+    assert.match(home, /🔒/);
+
+    const release = read("src/pages/release/index.vue");
+    assert.match(release, /\/static\/home-art\/icon_flame\.png/);
+    assert.doesNotMatch(release, /🔥/);
+    // 其余机制 emoji 本轮不动
+    for (const emoji of ["🫧", "🛁", "🐶", "🎲"]) {
+        assert.ok(release.includes(emoji), `释放页应保留 ${emoji}`);
+    }
+
+    const weekly = read("src/pages/weekly/index.vue");
+    assert.match(weekly, /\/static\/home-art\/icon_calendar\.png/);
+    assert.doesNotMatch(weekly, /🗓/);
+    assert.match(weekly, /🔒/);
+});
+
+test("GuideTour 目标类名未改", () => {
+    const targets = {
+        "rs-release-trigger": "src/components/result-section.vue",
+        "rl-score-box": "src/pages/release/index.vue",
+        "rl-mech-grid": "src/pages/release/index.vue",
+        "rm-cf-btn": "src/components/release-machine.vue",
+        "rm-bb-grid": "src/components/release-machine.vue",
+        "rm-tb-plug": "src/components/release-machine.vue",
+        "rm-pu-rub-zone": "src/components/release-machine.vue",
+        "poster-pet": "src/components/release-poster.vue",
+        "poster-save": "src/components/release-poster.vue",
+        "mode-switch": "src/pages/mood-card/gallery.vue",
+        "wall-slot": "src/pages/mood-card/gallery.vue",
+        "cal-nav": "src/components/checkin-calendar.vue",
+        "cal-grid": "src/components/checkin-calendar.vue",
+        "wr-chart": "src/components/weekly-report.vue",
+        "wr-stats": "src/components/weekly-report.vue",
+        "wr-summary": "src/components/weekly-report.vue",
+    };
+    for (const [className, file] of Object.entries(targets)) {
+        assert.ok(
+            read(file).includes(className),
+            `${file} 缺少引导目标类名 ${className}`,
+        );
+    }
+});
+
+test("src/static 图片资源清单保持不变", () => {
+    const expected = [
+        "erweima.jpg",
+        "home-art/brand_wordmark.png",
+        "home-art/hero_marks.png",
+        "home-art/icon_bed.png",
+        "home-art/icon_calendar.png",
+        "home-art/icon_chart.png",
+        "home-art/icon_flame.png",
+        "home-art/icon_planet.png",
+        "home-art/icon_rainbow.png",
+        "home-art/icon_rainbow_square.png",
+        "home-art/icon_sun.png",
+        "home-art/icon_trophy.png",
+        "home-art/mascot_back.png",
+        "home-art/mascot_cheer.png",
+        "home-art/mascot_main.png",
+        "home-art/mascot_peek.png",
+        "home-art/mascot_star.png",
+        "home-art/pixel_robot.png",
+        "home-art/start_button.png",
+        "mood-cards/art/bear-front.png",
+        "mood-cards/art/cat-avatar.png",
+        "mood-cards/art/cat-idle.png",
+        "mood-cards/art/cat-lie.png",
+        "mood-cards/back.jpg",
+        "mood-cards/front-egg.jpg",
+        "mood-cards/front-normal.jpg",
+        "mood-cards/gallery-stage.jpg",
+        "mood-cards/gallery-wall.jpg",
+        "tabbar/lab-active.png",
+        "tabbar/lab.png",
+        "tabbar/mood-active.png",
+        "tabbar/mood.png",
+    ];
+    const walk = (dir) => {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = resolvePath(dir, entry.name);
+            if (entry.isDirectory()) out.push(...walk(full));
+            else out.push(relative(resolvePath(root, "src/static"), full).split(sep).join("/"));
+        }
+        return out;
+    };
+    assert.deepEqual(walk(resolvePath(root, "src/static")).sort(), expected);
+});

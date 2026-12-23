@@ -35,8 +35,8 @@ test("底栏使用新的两个菜单名", () => {
 
 test("底栏使用轻量贴纸风格的文字与背景配色", () => {
     assert.equal(pagesConfig.tabBar.color.toUpperCase(), "#746E68");
-    assert.equal(pagesConfig.tabBar.selectedColor.toUpperCase(), "#1A1A1A");
-    assert.equal(pagesConfig.tabBar.backgroundColor.toUpperCase(), "#FFFFFF");
+    assert.equal(pagesConfig.tabBar.selectedColor.toUpperCase(), "#24201F");
+    assert.equal(pagesConfig.tabBar.backgroundColor.toUpperCase(), "#FFF6EA");
     assert.equal(pagesConfig.tabBar.borderStyle, "black");
 });
 
