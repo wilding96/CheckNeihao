@@ -494,6 +494,7 @@ interface PetEntry {
 
 const ART_RATIOS: Record<string, number> = {
     [MOOD_CARD_ART.catLie]: 492 / 294,
+    [MOOD_CARD_ART.pigLie]: 490 / 295,
     [MOOD_CARD_ART.bearFront]: 216 / 212,
 };
 

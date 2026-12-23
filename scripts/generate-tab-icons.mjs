@@ -1,3 +1,5 @@
+// 已停用：2026-12 起底栏图标改用 owner 1223 切图（src/static/tabbar/ 下的 4 张 PNG）。
+// 重跑本脚本会覆盖切图，请勿再运行；仅保留作历史参考。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { PNG } from "pngjs";

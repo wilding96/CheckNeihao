@@ -90,11 +90,13 @@ export const MOOD_CARD_SPECIES_SEAL: Record<PetSpecies, string> = {
     bear: "熊",
 };
 
-/** 心情卡新 IP 透明插画（猫 / 熊走设计稿新插画，猪沿用现有 PetMascot） */
+/** 心情卡新 IP 透明插画（猫 / 猪 / 熊均走设计稿新插画） */
 export const MOOD_CARD_ART = {
     catIdle: "/static/mood-cards/art/cat-idle.png",
     catLie: "/static/mood-cards/art/cat-lie.png",
     catAvatar: "/static/mood-cards/art/cat-avatar.png",
+    pigLie: "/static/mood-cards/art/pig-lie.png",
+    pigAvatar: "/static/mood-cards/art/pig-avatar.png",
     bearFront: "/static/mood-cards/art/bear-front.png",
 } as const;
 
@@ -118,7 +120,11 @@ export const MOOD_CARD_SPECIES_ART: Record<PetSpecies, MoodCardSpeciesArt | null
         avatar: MOOD_CARD_ART.bearFront,
         sticker: false,
     },
-    pig: null,
+    pig: {
+        lie: MOOD_CARD_ART.pigLie,
+        avatar: MOOD_CARD_ART.pigAvatar,
+        sticker: true,
+    },
 };
 
 /** 处方笺背面：每个物种的今日建议 */

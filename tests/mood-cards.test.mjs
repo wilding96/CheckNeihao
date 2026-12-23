@@ -398,7 +398,19 @@ test("心情卡三屏新皮肤：新 IP 插画、物种展示名与交互入口"
     assert.equal(MOOD_CARD_SPECIES_DISPLAY.pig, "粉猪");
     assert.equal(MOOD_CARD_SPECIES_SEAL.cat, "喵");
     assert.equal(MOOD_CARD_SPECIES_ART.cat?.lie, MOOD_CARD_ART.catLie);
-    assert.equal(MOOD_CARD_SPECIES_ART.pig, null);
+    assert.equal(MOOD_CARD_SPECIES_ART.pig?.lie, MOOD_CARD_ART.pigLie);
+    assert.equal(MOOD_CARD_SPECIES_ART.pig?.avatar, MOOD_CARD_ART.pigAvatar);
+    assert.equal(MOOD_CARD_SPECIES_ART.pig?.sticker, true);
+    // 猪卡两张切图尺寸与 PNG 头
+    for (const [src, width, height] of [
+        [MOOD_CARD_ART.pigLie, 490, 295],
+        [MOOD_CARD_ART.pigAvatar, 126, 122],
+    ]) {
+        const png = readFileSync(resolvePath(root, "src", src.replace(/^\//, "")));
+        assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+        assert.equal(png.readUInt32BE(16), width, `${src} 宽度`);
+        assert.equal(png.readUInt32BE(20), height, `${src} 高度`);
+    }
 
     // 屏 1：卡堆 「今日处方」 + 奶油顶栏 + 新按钮文案
     assert.match(drawPage, /variant="cream"/);

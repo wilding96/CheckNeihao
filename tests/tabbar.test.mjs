@@ -68,7 +68,7 @@ test("两个菜单都有普通态和选中态 PNG 图标", () => {
     }
 });
 
-test("选中态是暖黄贴纸底块：足量暖黄 + 墨黑描边/硬阴影", () => {
+test("选中态带暖色底块与墨黑描边，占比充足", () => {
     for (const item of pagesConfig.tabBar.list) {
         const png = readIcon(item.selectedIconPath);
         let yellowPixels = 0;
@@ -97,12 +97,12 @@ test("选中态是暖黄贴纸底块：足量暖黄 + 墨黑描边/硬阴影", (
         });
 
         assert.ok(
-            yellowPixels >= 600,
-            `${item.text} 选中态暖黄贴纸底像素不足（${yellowPixels}）`,
+            yellowPixels >= 300,
+            `${item.text} 选中态暖色底块像素不足（${yellowPixels}）`,
         );
         assert.ok(
-            inkPixels >= 800 && inkPixels <= 2600,
-            `${item.text} 选中态墨黑描边/阴影像素异常（${inkPixels}）`,
+            inkPixels >= 400,
+            `${item.text} 选中态墨黑描边/阴影像素不足（${inkPixels}）`,
         );
         assert.ok(
             accentPixels >= 30,
@@ -115,7 +115,7 @@ test("选中态是暖黄贴纸底块：足量暖黄 + 墨黑描边/硬阴影", (
     }
 });
 
-test("未选中态是暖灰单色线稿：无彩色色块、面积克制", () => {
+test("未选中态是暖灰单色线稿：无彩色像素、面积适中", () => {
     for (const item of pagesConfig.tabBar.list) {
         const png = readIcon(item.iconPath);
         let grayPixels = 0;
@@ -152,12 +152,51 @@ test("未选中态是暖灰单色线稿：无彩色色块、面积克制", () =>
             `${item.text} 未选中态不应出现彩色像素（${coloredPixels}）`,
         );
         assert.ok(
-            opaquePixels < 1400,
-            `${item.text} 未选中态不应铺大面积色块（${opaquePixels}）`,
+            opaquePixels >= 500 && opaquePixels <= 4000,
+            `${item.text} 未选中态线稿面积异常（${opaquePixels}）`,
         );
         assert.ok(
             maxX - minX + 1 >= 40 && maxY - minY + 1 >= 40,
             `${item.text} 未选中态线稿过小（${maxX - minX + 1}×${maxY - minY + 1}）`,
+        );
+    }
+});
+
+test("选中态与未选中态图标明显不同", () => {
+    for (const item of pagesConfig.tabBar.list) {
+        const off = readIcon(item.iconPath);
+        const on = readIcon(item.selectedIconPath);
+        let diffPixels = 0;
+        let selectedColored = 0;
+        for (let i = 0; i < off.data.length; i += 4) {
+            if (
+                off.data[i] !== on.data[i] ||
+                off.data[i + 1] !== on.data[i + 1] ||
+                off.data[i + 2] !== on.data[i + 2] ||
+                off.data[i + 3] !== on.data[i + 3]
+            ) {
+                diffPixels += 1;
+            }
+            if (on.data[i + 3] > 180) {
+                const red = on.data[i];
+                const green = on.data[i + 1];
+                const blue = on.data[i + 2];
+                if (
+                    red > 190 ||
+                    Math.abs(red - green) > 24 ||
+                    Math.abs(green - blue) > 24
+                ) {
+                    selectedColored += 1;
+                }
+            }
+        }
+        assert.ok(
+            diffPixels >= 500,
+            `${item.text} 选中态与未选中态差异过小（${diffPixels}）`,
+        );
+        assert.ok(
+            selectedColored >= 800,
+            `${item.text} 选中态缺少彩色彩块（${selectedColored}）`,
         );
     }
 });

@@ -311,6 +311,8 @@ test("src/static 图片资源清单与引导复用素材", () => {
         "mood-cards/art/cat-avatar.png",
         "mood-cards/art/cat-idle.png",
         "mood-cards/art/cat-lie.png",
+        "mood-cards/art/pig-avatar.png",
+        "mood-cards/art/pig-lie.png",
         "mood-cards/back.jpg",
         "mood-cards/front-egg.jpg",
         "mood-cards/front-normal.jpg",
