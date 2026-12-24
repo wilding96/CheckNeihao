@@ -31,6 +31,9 @@ import weatherBreeze from "@/static/home-art/weather-breeze.png";
 import weatherCloudy from "@/static/home-art/weather-cloudy.png";
 import weatherRain from "@/static/home-art/weather-rain.png";
 import weatherStorm from "@/static/home-art/weather-storm.png";
+import iconLocker from "@/static/home-art/icon_locker.png";
+import iconWeatherBottle from "@/static/home-art/icon_weather_bottle.png";
+import iconPopup from "@/static/home-art/icon_popup.png";
 
 /** 吉祥物姿态（对应素材包 4 张原图） */
 export type MascotPose = "main" | "back" | "peek" | "star";
@@ -77,7 +80,10 @@ export type HomeIconKind =
     | "quiz"
     | "trophy"
     | "calendar"
-    | "flame";
+    | "flame"
+    | "locker"
+    | "weatherjar"
+    | "popup";
 export const HOME_ICON: Record<HomeIconKind, string> = {
     daily: iconSun,
     relax: iconBed,
@@ -86,4 +92,7 @@ export const HOME_ICON: Record<HomeIconKind, string> = {
     trophy: iconTrophy,
     calendar: iconCalendar,
     flame: iconFlame,
+    locker: iconLocker,
+    weatherjar: iconWeatherBottle,
+    popup: iconPopup,
 };

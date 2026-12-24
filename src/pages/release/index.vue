@@ -110,6 +110,36 @@
                         <text class="rl-mech-desc">摸摸狗头</text>
                     </view>
                     <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'paper' }"
+                        :style="{ background: MECH_BG.paper }"
+                        @click="select('paper')"
+                    >
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-paper.png" mode="aspectFit" />
+                        <text class="rl-mech-name">撕纸团</text>
+                        <text class="rl-mech-desc">撕碎烦恼</text>
+                    </view>
+                    <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'bug' }"
+                        :style="{ background: MECH_BG.bug }"
+                        @click="select('bug')"
+                    >
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-bug.png" mode="aspectFit" />
+                        <text class="rl-mech-name">拍扁小虫</text>
+                        <text class="rl-mech-desc">拍走内耗</text>
+                    </view>
+                    <view
+                        class="rl-mech"
+                        :class="{ 'is-active': selectedMech === 'balloon' }"
+                        :style="{ background: MECH_BG.balloon }"
+                        @click="select('balloon')"
+                    >
+                        <image class="rl-mech-icon rl-mech-icon--img" src="/static/release/mech-balloon.png" mode="aspectFit" />
+                        <text class="rl-mech-name">戳气球</text>
+                        <text class="rl-mech-desc">戳破内耗</text>
+                    </view>
+                    <view
                         class="rl-mech rl-mech-random"
                         :style="{ background: DEFAULT_BG }"
                         @click="selectRandom"
@@ -167,7 +197,7 @@ import { useRelease } from "@/composables/use-release";
 import GuideTour from "@/components/guide-tour.vue";
 import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
-type Mech = "campfire" | "bubbles" | "tub" | "puppy";
+type Mech = "campfire" | "bubbles" | "tub" | "puppy" | "paper" | "bug" | "balloon";
 
 const phase = ref<"pick" | "playing" | "healing">("pick");
 const mechanism = ref<Mech>("campfire");
@@ -223,6 +253,12 @@ const MECH_BG: Record<Mech, string> = {
         "radial-gradient(ellipse at 0% 0%, rgba(80,200,190,0.22) 0%, transparent 50%), radial-gradient(ellipse at 100% 100%, rgba(60,120,200,0.14) 0%, transparent 55%), linear-gradient(135deg, #f2fffd 0%, #e7f3ff 100%)",
     puppy:
         "radial-gradient(ellipse at 80% 0%, rgba(255,200,110,0.22) 0%, transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(240,170,80,0.14) 0%, transparent 50%), linear-gradient(135deg, #fff9ef 0%, #fdf0da 100%)",
+    paper:
+        "radial-gradient(ellipse at 20% 0%, rgba(255,214,160,0.26) 0%, transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(210,180,120,0.16) 0%, transparent 50%), linear-gradient(135deg, #fffbf2 0%, #f4e8d2 100%)",
+    bug:
+        "radial-gradient(ellipse at 80% 0%, rgba(130,220,170,0.24) 0%, transparent 55%), radial-gradient(ellipse at 0% 100%, rgba(90,190,150,0.14) 0%, transparent 50%), linear-gradient(135deg, #f6fff9 0%, #e4f6ec 100%)",
+    balloon:
+        "radial-gradient(ellipse at 20% 0%, rgba(255,160,180,0.24) 0%, transparent 55%), radial-gradient(ellipse at 100% 100%, rgba(255,200,120,0.14) 0%, transparent 50%), linear-gradient(135deg, #fff8fa 0%, #ffedf2 100%)",
 };
 const DEFAULT_BG =
     "radial-gradient(ellipse at 50% 0%, rgba(255,102,89,0.14) 0%, transparent 60%), linear-gradient(135deg, #fff7f4 0%, #fbeae4 100%)";
@@ -312,7 +348,7 @@ const select = (m: Mech) => {
 };
 
 const selectRandom = () => {
-    const pool: Mech[] = ["campfire", "bubbles", "tub", "puppy"];
+    const pool: Mech[] = ["campfire", "bubbles", "tub", "puppy", "paper", "bug", "balloon"];
     selectedMech.value = pool[Math.floor(Math.random() * pool.length)];
 };
 
@@ -706,7 +742,7 @@ page {
     letter-spacing: 1rpx;
 }
 .rl-mech-random {
-    grid-column: 1 / -1;
+    /* 7 机制 + 随机 = 8 格，4×2 排满，不再跨列 */
 }
 
 /* 开始释放 */

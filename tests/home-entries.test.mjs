@@ -38,9 +38,9 @@ globalThis.uni = {
     },
 };
 
-test("候选池 7 个且互不重复，顺序为原 5 格 + 日历 + 心情卡", () => {
-    assert.equal(HOME_ENTRY_POOL.length, 7);
-    assert.equal(new Set(HOME_ENTRY_POOL).size, 7);
+test("候选池 10 个且互不重复，顺序为原 5 格 + 日历 + 心情卡 + 寄存柜 + 天气瓶 + 脑内弹窗", () => {
+    assert.equal(HOME_ENTRY_POOL.length, 10);
+    assert.equal(new Set(HOME_ENTRY_POOL).size, 10);
     assert.deepEqual([...HOME_ENTRY_POOL], [
         "daily",
         "relax",
@@ -49,6 +49,9 @@ test("候选池 7 个且互不重复，顺序为原 5 格 + 日历 + 心情卡",
         "rank",
         "calendar",
         "mood",
+        "locker",
+        "weatherjar",
+        "popup",
     ]);
     assert.equal(HOME_ENTRY_BATCH_SIZE, 5);
 });
@@ -59,10 +62,10 @@ test("首次/无存档 offset=0，批次等于设计稿原 5 格", () => {
     assert.deepEqual(getEntryBatch(0), ["daily", "relax", "fish", "quiz", "rank"]);
 });
 
-test("每批 5 格且批内不重复，连续换一批 7 次覆盖全部 7 个候选", () => {
+test("每批 5 格且批内不重复，连续换一批 10 次覆盖全部 10 个候选", () => {
     const seen = new Set();
     let offset = 0;
-    for (let step = 0; step < 7; step += 1) {
+    for (let step = 0; step < 10; step += 1) {
         const batch = getEntryBatch(offset);
         assert.equal(batch.length, 5);
         assert.equal(new Set(batch).size, 5);
@@ -70,21 +73,25 @@ test("每批 5 格且批内不重复，连续换一批 7 次覆盖全部 7 个�
         offset = nextEntryOffset(offset);
     }
     assert.deepEqual([...seen].sort(), [...HOME_ENTRY_POOL].sort());
-    // 第 7 次换一批回到第一组
+    // 第 10 次换一批回到第一组
     assert.equal(offset, 0);
 });
 
-test("换一批按环形窗口滑动：offset 1 起为 relax→calendar", () => {
+test("换一批按环形窗口滑动：offset 1 起为 relax→calendar，offset 3 起轮出寄存柜", () => {
     assert.deepEqual(getEntryBatch(1), ["relax", "fish", "quiz", "rank", "calendar"]);
     assert.deepEqual(getEntryBatch(2), ["fish", "quiz", "rank", "calendar", "mood"]);
-    assert.deepEqual(getEntryBatch(3), ["quiz", "rank", "calendar", "mood", "daily"]);
-    assert.equal(nextEntryOffset(6), 0);
+    assert.deepEqual(getEntryBatch(3), ["quiz", "rank", "calendar", "mood", "locker"]);
+    assert.deepEqual(getEntryBatch(4), ["rank", "calendar", "mood", "locker", "weatherjar"]);
+    assert.deepEqual(getEntryBatch(5), ["calendar", "mood", "locker", "weatherjar", "popup"]);
+    assert.deepEqual(getEntryBatch(6), ["mood", "locker", "weatherjar", "popup", "daily"]);
+    assert.equal(nextEntryOffset(9), 0);
 });
 
 test("offset 归一：负数/超界/非数字/坏数据安全回退", () => {
-    assert.equal(normalizeEntryOffset(7), 0);
-    assert.equal(normalizeEntryOffset(-1), 6);
-    assert.equal(normalizeEntryOffset(14), 0);
+    assert.equal(normalizeEntryOffset(7), 7);
+    assert.equal(normalizeEntryOffset(10), 0);
+    assert.equal(normalizeEntryOffset(-1), 9);
+    assert.equal(normalizeEntryOffset(20), 0);
     assert.equal(normalizeEntryOffset("3"), 3);
     assert.equal(normalizeEntryOffset(NaN), 0);
     assert.equal(normalizeEntryOffset(Infinity), 0);
@@ -92,7 +99,7 @@ test("offset 归一：负数/超界/非数字/坏数据安全回退", () => {
     assert.equal(normalizeEntryOffset(null), 0);
     assert.equal(normalizeEntryOffset(undefined), 0);
     assert.equal(normalizeEntryOffset({}), 0);
-    assert.deepEqual(getEntryBatch(-1), getEntryBatch(6));
+    assert.deepEqual(getEntryBatch(-1), getEntryBatch(9));
 });
 
 test("换一批偏移写入新存储键并可读回；坏数据回退 0", () => {
@@ -109,7 +116,7 @@ test("换一批偏移写入新存储键并可读回；坏数据回退 0", () => 
     store = { [HOME_ENTRY_STORAGE_KEY]: { offset: 2 } };
     assert.equal(loadHomeEntryOffset(), 0);
     store = { [HOME_ENTRY_STORAGE_KEY]: 9 };
-    assert.equal(loadHomeEntryOffset(), 2);
+    assert.equal(loadHomeEntryOffset(), 9);
 });
 
 test("不按天重置：偏移不依赖日期", () => {
@@ -205,7 +212,31 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
     assert.match(read("scripts/generate-home-rainbow-icon.mjs"), /icon_rainbow_square\.png/);
     assert.match(home, /START_BUTTON_DONE_SRC/);
     assert.match(home, /trackHomeEntry/);
-    assert.match(home, /hover-class=/);
+    // 3 个新入口：标签 / 图标引用 / 跳转路径 / 到期徽标
+    assert.match(home, /label: "寄存柜", icon: HOME_ICON\.locker/);
+    assert.match(home, /label: "天气瓶", icon: HOME_ICON\.weatherjar/);
+    assert.match(home, /label: "脑内弹窗", icon: HOME_ICON\.popup/);
+    assert.match(home, /"\/pages\/locker\/index"/);
+    assert.match(home, /"\/pages\/weather-jar\/index"/);
+    assert.match(home, /"\/pages\/popup\/index"/);
+    assert.match(home, /getDueWorryCount/);
+    assert.match(home, /entry-due/);
+    assert.match(home, /hover-class="today-option--pressed"/);
+    const homeArt = read("src/data/home-art.ts");
+    assert.match(homeArt, /icon_locker\.png/);
+    assert.match(homeArt, /icon_weather_bottle\.png/);
+    assert.match(homeArt, /icon_popup\.png/);
+    assert.match(homeArt, /locker: iconLocker/);
+    assert.match(homeArt, /weatherjar: iconWeatherBottle/);
+    assert.match(homeArt, /popup: iconPopup/);
+    for (const icon of ["icon_locker", "icon_weather_bottle", "icon_popup"]) {
+        assert.ok(
+            readFileSync(resolvePath(root, `src/static/home-art/${icon}.png`)).length > 0,
+            `缺少 ${icon}.png`,
+        );
+    }
+    assert.ok(home.includes('.entry-due'), "缺少 .entry-due 样式");
+    assert.match(home, /hover-class=/, "缺少 hover-class");
     for (const cls of [
         "hero-start--pressed",
         "hero-mascot--pressed",

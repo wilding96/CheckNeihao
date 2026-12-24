@@ -54,6 +54,7 @@
                             <view class="today-option-icon-wrap">
                                 <image class="today-option-icon" :src="entry.icon" mode="aspectFit" />
                                 <view v-if="entry.key === 'daily' && hasAnswered" class="entry-done"><text>✓</text></view>
+                                <view v-if="entry.key === 'locker' && dueCount > 0" class="entry-due"><text>{{ dueCount }}</text></view>
                             </view>
                             <text class="today-option-label">{{ entry.label }}</text>
                         </view>
@@ -242,6 +243,7 @@ import { getCollectedDaysCount } from "@/composables/use-weekly-report";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import { getTodayMoodKey, setTodayMoodKey } from "@/composables/use-mood-weather";
 import { getTodayAnswerCount, getLatestNeihaoValue } from "@/composables/use-home-stats";
+import { getDueWorryCount } from "@/composables/use-worry-locker";
 import {
     getEntryBatch,
     loadHomeEntryOffset,
@@ -461,7 +463,7 @@ function measureStatusBar() {
 measureStatusBar();
 const heroPadding = computed(() => ({ paddingTop: `${statusBarHeight.value}px` }));
 
-// ===== 今日选项（候选池 7 个，每批展示 5 格，「换一批」环形轮换并本地持久化） =====
+// ===== 今日选项（候选池 10 个，每批展示 5 格，「换一批」环形轮换并本地持久化） =====
 interface Entry {
     key: HomeEntryKey;
     label: string;
@@ -475,12 +477,20 @@ const entryDefs: Record<HomeEntryKey, Entry> = {
     rank: { key: "rank", label: "排行榜", icon: HOME_ICON.trophy },
     calendar: { key: "calendar", label: "日历", icon: HOME_ICON.calendar },
     mood: { key: "mood", label: "心情卡", icon: ICON_RAINBOW_SQUARE_SRC },
+    locker: { key: "locker", label: "寄存柜", icon: HOME_ICON.locker },
+    weatherjar: { key: "weatherjar", label: "天气瓶", icon: HOME_ICON.weatherjar },
+    popup: { key: "popup", label: "脑内弹窗", icon: HOME_ICON.popup },
 };
 // offset 0 = 设计稿原 5 格（首次/无存档）；读回上次批次在 onMounted
 const entryOffset = ref(0);
 const orderedEntries = computed(() =>
     getEntryBatch(entryOffset.value).map((key) => entryDefs[key]),
 );
+// 寄存柜到期件数（首页 onShow 刷新，>0 时在「寄存柜」格右上角显示小圆点）
+const dueCount = ref(0);
+function refreshDueCount() {
+    dueCount.value = getDueWorryCount();
+}
 
 function onSwapEntries() {
     const next = nextEntryOffset(entryOffset.value);
@@ -496,6 +506,9 @@ function onEntryTap(key: HomeEntryKey) {
     else if (key === "quiz") startQuiz();
     else if (key === "rank") onWeeklyClick("rank");
     else if (key === "calendar") goCalendar();
+    else if (key === "locker") uni.navigateTo({ url: "/pages/locker/index" });
+    else if (key === "weatherjar") uni.navigateTo({ url: "/pages/weather-jar/index" });
+    else if (key === "popup") uni.navigateTo({ url: "/pages/popup/index" });
     else goMoodCard();
 }
 
@@ -662,6 +675,7 @@ onMounted(() => {
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
     refreshHomeStats();
+    refreshDueCount();
     nextTick(() => {
         maybeShowHomeGuide();
     });
@@ -672,6 +686,7 @@ onShow(() => {
     hasAnswered.value = hasAnsweredToday();
     totalChecked.value = getCollectedDaysCount();
     refreshHomeStats();
+    refreshDueCount();
     restoreTodayMood();
 });
 
@@ -1054,6 +1069,26 @@ page {
     color: #ffffff;
     font-size: 18rpx;
     font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+/* 寄存柜到期件数小圆点（有到期件才显示） */
+.entry-due {
+    position: absolute;
+    right: -10rpx;
+    top: -8rpx;
+    min-width: 30rpx;
+    height: 30rpx;
+    padding: 0 6rpx;
+    box-sizing: border-box;
+    border-radius: 999rpx;
+    background: #FF6659;
+    color: #ffffff;
+    font-size: 18rpx;
+    font-weight: 900;
+    line-height: 30rpx;
+    text-align: center;
     display: flex;
     align-items: center;
     justify-content: center;

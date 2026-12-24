@@ -24,6 +24,9 @@ const SKIN_FILES = [
     "src/components/mood-card-poster.vue",
     "src/components/top-nav-bar.vue",
     "src/pages/home/index.vue",
+    "src/pages/locker/index.vue",
+    "src/pages/weather-jar/index.vue",
+    "src/pages/popup/index.vue",
 ];
 
 test("pages.json：结果页走自定义导航，全局与底栏换奶油色板", () => {
@@ -50,7 +53,7 @@ test("pages.json：结果页走自定义导航，全局与底栏换奶油色板"
     assert.equal(pagesConfig.tabBar.borderStyle, "black");
 });
 
-test("旧报纸印刷色在 15 个皮肤文件里清零", () => {
+test("旧报纸印刷色在 18 个皮肤文件里清零", () => {
     const oldPalette = /#f9f8f6|#1a1a1a|#cc4b37|#b8462f|#d93829/i;
     for (const file of SKIN_FILES) {
         const source = read(file);
@@ -60,13 +63,16 @@ test("旧报纸印刷色在 15 个皮肤文件里清零", () => {
     assert.doesNotMatch(pkCard, /#ff8a70/i);
 });
 
-test("五个旧页统一接 cream 顶栏；结果页补齐 TopNavBar 与返回兜底", () => {
+test("八个页面统一接 cream 顶栏；结果页补齐 TopNavBar 与返回兜底", () => {
     const topBarPages = [
         "src/pages/mood-card/gallery.vue",
         "src/pages/calendar/index.vue",
         "src/pages/weekly/index.vue",
         "src/pages/release/index.vue",
         "src/pages/result/index.vue",
+        "src/pages/locker/index.vue",
+        "src/pages/weather-jar/index.vue",
+        "src/pages/popup/index.vue",
     ];
     for (const file of topBarPages) {
         assert.match(read(file), /<TopNavBar[\s\S]*?variant="cream"/, `${file} 未使用 cream 顶栏`);
@@ -91,6 +97,9 @@ test("五个旧页统一接 cream 顶栏；结果页补齐 TopNavBar 与返回�
         "src/pages/release/index.vue",
         "src/pages/calendar/index.vue",
         "src/pages/weekly/index.vue",
+        "src/pages/locker/index.vue",
+        "src/pages/weather-jar/index.vue",
+        "src/pages/popup/index.vue",
     ]) {
         assert.match(read(file), guardedGoBack, `${file} 的 goBack 缺少冷启兜底`);
     }
@@ -112,12 +121,16 @@ test("emoji 占位替换为已有素材，未替换的 emoji 保持原样", () =
     }
     assert.match(home, /WEATHER_ICON/);
     assert.match(home, /\/static\/home-art\/icon_lock\.png/);
+    // 3 个新首页入口图标走 HOME_ICON 的 png（不用 emoji）
+    for (const kind of ["locker", "weatherjar", "popup"]) {
+        assert.match(home, new RegExp(`HOME_ICON\\.${kind}`), `首页未引用 HOME_ICON.${kind}`);
+    }
     for (const emoji of ["☀️", "⛅", "☁️", "🌧️", "⛈️", "🔒"]) {
         assert.ok(!home.includes(emoji), `首页不应再保留占位 emoji ${emoji}`);
     }
 
     const release = read("src/pages/release/index.vue");
-    for (const mech of ["campfire", "bubbles", "tub", "puppy", "random"]) {
+    for (const mech of ["campfire", "bubbles", "tub", "puppy", "random", "paper", "bug", "balloon"]) {
         assert.match(
             release,
             new RegExp(`/static/release/mech-${mech}\\.png`),
@@ -176,11 +189,14 @@ test("src/static 图片资源清单保持不变", () => {
         "home-art/icon_chart.png",
         "home-art/icon_flame.png",
         "home-art/icon_lock.png",
+        "home-art/icon_locker.png",
         "home-art/icon_planet.png",
+        "home-art/icon_popup.png",
         "home-art/icon_rainbow.png",
         "home-art/icon_rainbow_square.png",
         "home-art/icon_sun.png",
         "home-art/icon_trophy.png",
+        "home-art/icon_weather_bottle.png",
         "home-art/mascot_back.png",
         "home-art/mascot_cheer.png",
         "home-art/mascot_main.png",
@@ -209,8 +225,11 @@ test("src/static 图片资源清单保持不变", () => {
         "mood-cards/front-normal.jpg",
         "mood-cards/gallery-stage.jpg",
         "mood-cards/gallery-wall.jpg",
+        "release/mech-balloon.png",
         "release/mech-bubbles.png",
+        "release/mech-bug.png",
         "release/mech-campfire.png",
+        "release/mech-paper.png",
         "release/mech-puppy.png",
         "release/mech-random.png",
         "release/mech-tub.png",

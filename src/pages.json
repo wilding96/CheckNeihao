@@ -68,6 +68,27 @@
         "navigationBarTitleText": "只想释放",
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/locker/index",
+      "style": {
+        "navigationBarTitleText": "烦恼寄存柜",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/weather-jar/index",
+      "style": {
+        "navigationBarTitleText": "情绪天气瓶",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/popup/index",
+      "style": {
+        "navigationBarTitleText": "脑内弹窗拦截器",
+        "navigationStyle": "custom"
+      }
     }
   ],
   "globalStyle": {

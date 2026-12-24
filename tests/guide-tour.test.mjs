@@ -88,7 +88,7 @@ test("guide-tour.vue 关键实现齐全", () => {
     assert.ok(markCalls.length >= 3, "markGuideSeen 调用次数不足");
 });
 
-test("17 个引导 key 均落在对应宿主文件", () => {
+test("23 个引导 key 均落在对应宿主文件", () => {
     const mapping = {
         "src/pages/home/index.vue": ["neihao_guide_home_v1"],
         "src/pages/daily/index.vue": [
@@ -112,6 +112,9 @@ test("17 个引导 key 均落在对应宿主文件", () => {
             "neihao_guide_release_bubbles_v1",
             "neihao_guide_release_tub_v1",
             "neihao_guide_release_puppy_v1",
+            "neihao_guide_release_paper_v1",
+            "neihao_guide_release_bug_v1",
+            "neihao_guide_release_balloon_v1",
         ],
         "src/components/release-poster.vue": [
             "neihao_guide_release_poster_v1",
@@ -119,10 +122,13 @@ test("17 个引导 key 均落在对应宿主文件", () => {
         "src/pages/mood-card/gallery.vue": ["neihao_guide_gallery_v1"],
         "src/components/checkin-calendar.vue": ["neihao_guide_calendar_v1"],
         "src/components/weekly-report.vue": ["neihao_guide_weekly_v1"],
+        "src/pages/locker/index.vue": ["neihao_guide_locker_v1"],
+        "src/pages/weather-jar/index.vue": ["neihao_guide_weather_jar_v1"],
+        "src/pages/popup/index.vue": ["neihao_guide_popup_v1"],
     };
     const allKeys = Object.values(mapping).flat();
-    assert.equal(allKeys.length, 17);
-    assert.equal(new Set(allKeys).size, 17);
+    assert.equal(allKeys.length, 23);
+    assert.equal(new Set(allKeys).size, 23);
     for (const key of allKeys) {
         assert.match(key, /^neihao_guide_[a-z_]+_v1$/, `key 命名不合规：${key}`);
     }
@@ -136,7 +142,7 @@ test("17 个引导 key 均落在对应宿主文件", () => {
     }
 });
 
-test("30 步引导文案（定稿）在对应宿主文件中存在", () => {
+test("39 步引导文案（定稿）在对应宿主文件中存在", () => {
     const texts = {
         "src/pages/home/index.vue": [
             "点这里回看今天的诊断。",
@@ -178,6 +184,9 @@ test("30 步引导文案（定稿）在对应宿主文件中存在", () => {
             "手指按住滑过泡泡，连续捏爆，全部捏完就释放啦。",
             "点一下拔掉塞子，把内耗放掉。",
             "手指在狗狗头顶左右滑动，揉一揉，把内耗揉走。",
+            "按住纸片左右划，把它撕成一条条，撕碎烦恼。",
+            "点一下拍扁一只，把脑子里的内耗虫拍走。",
+            "点破每一只气球，把内耗放掉。",
         ],
         "src/components/release-poster.vue": [
             "戳戳它，会有反应。",
@@ -196,6 +205,18 @@ test("30 步引导文案（定稿）在对应宿主文件中存在", () => {
             "这里汇总本周平均分、最内耗的场景和最松弛的一天。",
             "最后是一句本周总结，看完就去睡个好觉吧。",
         ],
+        "src/pages/locker/index.vue": [
+            "选一条现成的烦恼，或自己写一句；挑好保管天数，交给今天值班的小家伙。",
+            "到期的烦恼会排在最上面；撕掉它，或者再存 3 天。",
+        ],
+        "src/pages/weather-jar/index.vue": [
+            "这只瓶子装着你最近 7 天的情绪天气；点下面「摇一摇」看看小家伙的反应。",
+            "这 7 格是每天的天气记录，空着的那天就是还没记。",
+        ],
+        "src/pages/popup/index.vue": [
+            "点「开始拦截」，把今天的 12 个脑内弹窗一个个关掉。",
+            "弹窗会按顺序冒出来；点右上角 ✕ 关掉，遇到顽固的多点一下。",
+        ],
     };
     for (const [file, list] of Object.entries(texts)) {
         const src = read(file);
@@ -213,11 +234,14 @@ test("30 步引导文案（定稿）在对应宿主文件中存在", () => {
         "src/pages/quiz/index.vue": [".qz-progress-line", ".qz-block", ".qz-next-btn"],
         "src/components/result-section.vue": [".rs-release-trigger"],
         "src/pages/release/index.vue": [".rl-score-box", ".rl-mech-grid"],
-        "src/components/release-machine.vue": [".rm-cf-btn", ".rm-bb-grid", ".rm-tb-plug", ".rm-pu-rub-zone"],
+        "src/components/release-machine.vue": [".rm-cf-btn", ".rm-bb-grid", ".rm-tb-plug", ".rm-pu-rub-zone", ".rm-paper-sheet", ".rm-bug-field", ".rm-balloon-field"],
         "src/components/release-poster.vue": [".poster-pet", ".poster-save"],
         "src/pages/mood-card/gallery.vue": [".mode-switch", ".wall-slot"],
         "src/components/checkin-calendar.vue": [".cal-nav", ".cal-grid"],
         "src/components/weekly-report.vue": [".wr-chart", ".wr-stats", ".wr-summary"],
+        "src/pages/locker/index.vue": [".lk-compose", ".lk-cabinet"],
+        "src/pages/weather-jar/index.vue": [".wj-bottle", ".wj-week"],
+        "src/pages/popup/index.vue": [".pp-start", ".pp-stage"],
     };
     for (const [file, list] of Object.entries(targets)) {
         const src = read(file);
@@ -285,11 +309,14 @@ test("src/static 图片资源清单与引导复用素材", () => {
         "home-art/icon_chart.png",
         "home-art/icon_flame.png",
         "home-art/icon_lock.png",
+        "home-art/icon_locker.png",
         "home-art/icon_planet.png",
+        "home-art/icon_popup.png",
         "home-art/icon_rainbow.png",
         "home-art/icon_rainbow_square.png",
         "home-art/icon_sun.png",
         "home-art/icon_trophy.png",
+        "home-art/icon_weather_bottle.png",
         "home-art/mascot_back.png",
         "home-art/mascot_cheer.png",
         "home-art/mascot_main.png",
@@ -318,8 +345,11 @@ test("src/static 图片资源清单与引导复用素材", () => {
         "mood-cards/front-normal.jpg",
         "mood-cards/gallery-stage.jpg",
         "mood-cards/gallery-wall.jpg",
+        "release/mech-balloon.png",
         "release/mech-bubbles.png",
+        "release/mech-bug.png",
         "release/mech-campfire.png",
+        "release/mech-paper.png",
         "release/mech-puppy.png",
         "release/mech-random.png",
         "release/mech-tub.png",

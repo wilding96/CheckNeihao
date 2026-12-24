@@ -1,11 +1,11 @@
 /**
- * use-home-entries — 首页「今日选项」候选池轮换 + 内耗小测随机场景（纯前端，无后端）
+ * use-home-entries — 首页「今日选项」候选池轮换（10 个候选）+ 内耗小测随机场景（纯前端，无后端）
  *
  * 数据与逻辑全部为纯函数 + uni storage，不依赖图片或 @/ 别名，
  * 方便 node --test 直接 import。
  *
  * 存储：
- *  - neihao_home_entries_v1 — 今日选项批次偏移（整数 0-6；首次/无存档 = 0 = 原设计稿 5 格）
+ *  - neihao_home_entries_v1 — 今日选项批次偏移（整数 0-9；首次/无存档 = 0 = 原设计稿 5 格）
  *  - neihao_quiz_last_scene_v1 — 内耗小测上一次随机到的场景 id（连续两次不重复）
  * 不改动任何现有存储键。
  */
@@ -17,9 +17,12 @@ export type HomeEntryKey =
     | "quiz"
     | "rank"
     | "calendar"
-    | "mood";
+    | "mood"
+    | "locker"
+    | "weatherjar"
+    | "popup";
 
-/** 候选池顺序：前 5 个 = 设计稿原 5 格，后 2 个为「换一批」扩展入口 */
+/** 候选池顺序：前 5 个 = 设计稿原 5 格，后 5 个为「换一批」扩展入口 */
 export const HOME_ENTRY_POOL: readonly HomeEntryKey[] = [
     "daily",
     "relax",
@@ -28,6 +31,9 @@ export const HOME_ENTRY_POOL: readonly HomeEntryKey[] = [
     "rank",
     "calendar",
     "mood",
+    "locker",
+    "weatherjar",
+    "popup",
 ];
 
 /** 每批展示 5 格 */
@@ -84,7 +90,7 @@ export function getEntryBatch(offset: unknown): HomeEntryKey[] {
     return batch;
 }
 
-/** 下一批偏移 = 当前 +1（模 7 循环） */
+/** 下一批偏移 = 当前 +1（模 10 循环） */
 export function nextEntryOffset(offset: unknown): number {
     const size = HOME_ENTRY_POOL.length;
     return (normalizeEntryOffset(offset) + 1) % size;
