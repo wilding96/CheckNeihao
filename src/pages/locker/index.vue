@@ -110,8 +110,8 @@
 
                 <view v-if="!items.length" class="lk-empty">
                     <image class="lk-empty-icon" src="/static/home-art/icon_locker.png" mode="aspectFit" />
-                    <text class="lk-empty-text">{{ LOCKER_STATUS_LINES[0] }}</text>
-                    <text class="lk-empty-sub">有烦恼就来存一件，最多同时保管 3 件。</text>
+                    <text class="lk-empty-text">有烦恼就来存一件，到点回来撕掉或再存 3 天。</text>
+                    <text class="lk-empty-sub">最多同时保管 3 件。</text>
                 </view>
 
                 <view
@@ -574,7 +574,7 @@ page {
 }
 .lk-chip.is-active {
     border-color: #24201F;
-    background: #FFB8C8;
+    background: #FFD34E;
     box-shadow: 3rpx 3rpx 0 #24201F;
     font-weight: 900;
 }
