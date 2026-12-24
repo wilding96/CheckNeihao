@@ -197,6 +197,46 @@ test("撕掉：移除并累加已送走计数，重复撕同一件无效", () =>
     assert.equal(second.state.items.length, 0);
 });
 
+test("撕掉只允许到期件：active 条目拒绝删除，storage 与 releasedCount 不变", () => {
+    store = {};
+    const added = addWorry({ text: "还没到期", days: 3, petKey: "cat" }, DAY0);
+    const before = JSON.stringify(store[WORRY_LOCKER_STORAGE_KEY]);
+    const res = tearWorry(added.item.id, DAY0);
+    assert.equal(res.ok, false);
+    assert.equal(JSON.stringify(store[WORRY_LOCKER_STORAGE_KEY]), before);
+    assert.equal(loadWorryLockers(DAY0).releasedCount, 0);
+    assert.equal(loadWorryLockers(DAY0).items.length, 1);
+
+    // 到期后同一件可以正常撕掉
+    const dueDay = new Date(2026, 11, 27, 9);
+    const torn = tearWorry(added.item.id, dueDay);
+    assert.equal(torn.ok, true);
+    assert.equal(torn.state.items.length, 0);
+    assert.equal(torn.state.releasedCount, 1);
+});
+
+test("撕掉/再存竞态：续存后再用旧 id 调 tearWorry 不删件、不计数", () => {
+    store = {};
+    const added = addWorry({ text: "明天汇报怕讲砸了", days: 1, petKey: "bear" }, DAY0);
+    const dueDay = new Date(2026, 11, 25, 9);
+    assert.equal(loadWorryLockers(dueDay).items[0].status, "due");
+
+    const resealed = resealWorry(added.item.id, dueDay);
+    assert.equal(resealed.ok, true);
+    assert.equal(resealed.item.status, "active");
+    assert.equal(resealed.item.dueDate, "2026-12-28");
+    const afterReseal = JSON.stringify(store[WORRY_LOCKER_STORAGE_KEY]);
+
+    // 旧 tearTimer 晚到：同 id 已变为 active，不能再删
+    const staleTear = tearWorry(added.item.id, dueDay);
+    assert.equal(staleTear.ok, false);
+    assert.equal(JSON.stringify(store[WORRY_LOCKER_STORAGE_KEY]), afterReseal);
+    const state = loadWorryLockers(dueDay);
+    assert.equal(state.items.length, 1);
+    assert.equal(state.items[0].status, "active");
+    assert.equal(state.releasedCount, 0);
+});
+
 test("剩余天数文案与列表排序：到期置顶，其余按到期日升序", () => {
     assert.equal(getRemainingLabel("2026-12-24", DAY0), "今天到期");
     assert.equal(getRemainingLabel("2026-12-23", DAY0), "今天到期");

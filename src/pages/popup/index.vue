@@ -159,6 +159,8 @@ import {
     getEscapedPopupText,
     getTodayPopupReport,
     pickReportEnding,
+    popupDateKey,
+    resolvePopupShowAction,
     savePopupReport,
     type BrainPopupItem,
     type BrainPopupReport,
@@ -167,9 +169,14 @@ import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 type Phase = "idle" | "playing" | "report";
 
+const bootNow = new Date();
 const phase = ref<Phase>("idle");
-const popups = ref<BrainPopupItem[]>(getDailyPopups(new Date()));
-const todayReport = ref<BrainPopupReport | null>(getTodayPopupReport(new Date()));
+const popups = ref<BrainPopupItem[]>(getDailyPopups(bootNow));
+const todayReport = ref<BrainPopupReport | null>(getTodayPopupReport(bootNow));
+// 当前画面所属日期：idle = 今天；playing/report = 本轮开始那天
+const viewDateKey = ref(popupDateKey(bootNow));
+// 本轮开始时间快照：弹窗集、报告日期、结语共用同一天
+let roundStartedAt: Date | null = null;
 
 const visibleCount = ref(0);
 const closingIds = ref<string[]>([]);
@@ -229,11 +236,7 @@ function vibrate() {
   }
 }
 
-function startRound() {
-  clearTimers();
-  const now = new Date();
-  popups.value = getDailyPopups(now);
-  phase.value = "playing";
+function resetRoundState() {
   visibleCount.value = 0;
   closingIds.value = [];
   closedIds.value = [];
@@ -244,6 +247,16 @@ function startRound() {
   reportCount.value = 0;
   escapedText.value = "";
   reportEnding.value = "";
+}
+
+function startRound() {
+  clearTimers();
+  const now = new Date();
+  roundStartedAt = now;
+  viewDateKey.value = popupDateKey(now);
+  popups.value = getDailyPopups(now);
+  phase.value = "playing";
+  resetRoundState();
 
   // 弹窗按顺序冒出来：首张立即入场，之后每 ~420ms 一张
   popups.value.forEach((_, idx) => {
@@ -269,15 +282,20 @@ function spawnFloat(item: BrainPopupItem) {
 }
 
 function finishRound() {
+  const now = new Date();
+  // 跨午夜完成时：弹窗集、报告日期、结语都按本轮开始那天
+  const roundDate = roundStartedAt ?? now;
   const escaped = getEscapedPopupText(popups.value);
   escapedText.value = escaped;
   reportCount.value = popups.value.length;
-  reportEnding.value = pickReportEnding(POPUP_REPORT_ENDINGS, new Date());
+  reportEnding.value = pickReportEnding(POPUP_REPORT_ENDINGS, roundDate);
   const saved = savePopupReport(
     { count: popups.value.length, escapedText: escaped },
-    new Date(),
+    now,
+    roundDate,
   );
-  todayReport.value = saved;
+  viewDateKey.value = saved.dateKey;
+  todayReport.value = getTodayPopupReport(now);
   trackTimer(() => {
     phase.value = "report";
   }, 420);
@@ -343,11 +361,30 @@ onMounted(() => {
   });
 });
 
-onShow(() => {
-  if (phase.value !== "idle") return;
-  const now = new Date();
+function refreshIdle(now: Date) {
   popups.value = getDailyPopups(now);
   todayReport.value = getTodayPopupReport(now);
+  viewDateKey.value = popupDateKey(now);
+}
+
+function resetToIdle(now: Date) {
+  clearTimers();
+  roundStartedAt = null;
+  resetRoundState();
+  phase.value = "idle";
+  refreshIdle(now);
+}
+
+onShow(() => {
+  const now = new Date();
+  const todayKey = popupDateKey(now);
+  const action = resolvePopupShowAction(phase.value, viewDateKey.value, todayKey);
+  if (action === "refresh-idle") {
+    refreshIdle(now);
+  } else if (action === "reset-idle") {
+    // 报告态跨日后不再当作「今天」展示，回到 idle 重建今日弹窗
+    resetToIdle(now);
+  }
 });
 
 onBeforeUnmount(() => {

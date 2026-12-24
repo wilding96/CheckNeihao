@@ -164,20 +164,42 @@ export function getTodayPopupReport(now: Date = new Date()): BrainPopupReport | 
     return report.dateKey === popupDateKey(now) ? report : null;
 }
 
-/** 写入（或覆盖）当天报告，返回新报告对象 */
+/**
+ * 写入（或覆盖）当天报告，返回新报告对象。
+ * dateBase 取「本轮开始日期」：跨午夜完成时报告仍归属开始那天，doneAt 仍记录实际完成时间。
+ */
 export function savePopupReport(
     input: { count: number; escapedText: string },
     now: Date = new Date(),
+    dateBase: Date = now,
 ): BrainPopupReport {
     const report: BrainPopupReport = {
         version: 1,
-        dateKey: popupDateKey(now),
+        dateKey: popupDateKey(dateBase),
         count: Math.max(0, Math.trunc(Number(input?.count) || 0)),
         escapedText: typeof input?.escapedText === "string" ? input.escapedText : "",
         doneAt: now.getTime(),
     };
     writeStorage(BRAIN_POPUP_REPORT_KEY, report);
     return report;
+}
+
+export type PopupShowAction = "keep" | "refresh-idle" | "reset-idle";
+
+/**
+ * onShow 跨日判定：
+ * - playing 中一律保持本轮（不打断正在关的弹窗）
+ * - report 态只在同一天保留报告，跨日回到 idle 重建今日弹窗
+ * - idle 每次 onShow 都重建今日弹窗/今日报告
+ */
+export function resolvePopupShowAction(
+    phase: "idle" | "playing" | "report",
+    viewDateKey: string,
+    todayKey: string,
+): PopupShowAction {
+    if (phase === "playing") return "keep";
+    if (phase === "report") return viewDateKey === todayKey ? "keep" : "reset-idle";
+    return "refresh-idle";
 }
 
 /** 报告结语：按日期种子固定挑一句 */

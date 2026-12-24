@@ -319,8 +319,17 @@ function onComposeSubmit() {
 const tearingId = ref<string | null>(null);
 let tearTimer: ReturnType<typeof setTimeout> | null = null;
 
+function cancelPendingTear() {
+    if (tearTimer) {
+        clearTimeout(tearTimer);
+        tearTimer = null;
+    }
+    tearingId.value = null;
+}
+
 function onTear(item: WorryItem) {
     if (tearingId.value) return;
+    if (item.status !== "due") return;
     tearingId.value = item.id;
     const line = pickLine(TEAR_PET_LINES[item.petKey] ?? TEAR_PET_LINES[lead.key]);
     tearTimer = setTimeout(() => {
@@ -340,6 +349,8 @@ function onTear(item: WorryItem) {
 }
 
 function onReseal(item: WorryItem) {
+    // 同一条目正在「撕掉」的 420ms 动效里点了「再存 3 天」：先取消这次延期撕掉，避免误删刚续期的烦恼
+    if (tearingId.value === item.id) cancelPendingTear();
     const res = resealWorry(item.id, new Date());
     if (!res.ok) return;
     state.value = res.state;
@@ -380,8 +391,7 @@ onShow(() => {
 });
 
 onBeforeUnmount(() => {
-    if (tearTimer) clearTimeout(tearTimer);
-    tearTimer = null;
+    cancelPendingTear();
 });
 
 const goBack = () => {
@@ -723,6 +733,7 @@ page {
 .lk-item.is-tearing {
     transform: translate(14rpx, 18rpx) rotate(4deg) scale(0.96);
     opacity: 0;
+    pointer-events: none;
 }
 .lk-item-top {
     display: flex;

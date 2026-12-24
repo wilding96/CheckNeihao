@@ -287,7 +287,7 @@ export function addWorry(
     return { ok: true, item, state: applyDueStatus(next, now) };
 }
 
-/** 撕掉一件到期烦恼：移除并累加「已送走」计数 */
+/** 撕掉一件到期烦恼：移除并累加「已送走」计数；未到期的件拒绝删除 */
 export function tearWorry(
     id: string,
     now: Date = new Date(),
@@ -295,6 +295,9 @@ export function tearWorry(
     const state = loadWorryLockers(now);
     const target = state.items.find((item) => item.id === id);
     if (!target) return { ok: false, state };
+    const today = lockerDateKey(now);
+    const isDue = target.status === "due" || target.dueDate <= today;
+    if (!isDue) return { ok: false, state };
     const next: WorryLockerState = {
         version: 1,
         items: state.items.filter((item) => item.id !== id),

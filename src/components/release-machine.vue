@@ -364,6 +364,46 @@ const RELEASE_GUIDE_KEYS: Record<GuideMech, string> = {
 };
 const guideInstance = getCurrentInstance();
 const guideScope = guideInstance ? guideInstance.proxy : undefined;
+
+// 触摸命中用矩形：只在 setup 缓存的组件作用域内量取，不在事件回调里取 currentInstance
+type RectBox = { left: number; top: number; right: number; bottom: number };
+const RECTS_REFRESH_MS = 120;
+
+function toRectBoxes(res: any): RectBox[] {
+  if (!Array.isArray(res)) return [];
+  const rects: RectBox[] = [];
+  for (const r of res) {
+    if (
+      r &&
+      typeof r.left === "number" &&
+      typeof r.top === "number" &&
+      typeof r.right === "number" &&
+      typeof r.bottom === "number"
+    ) {
+      rects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  return rects;
+}
+
+/** selectAll(...).boundingClientRect 回调得到 rect[]，exec 回调得到 [rect[]] */
+function normalizeRectResult(raw: any): RectBox[] {
+  if (Array.isArray(raw) && raw.length === 1 && Array.isArray(raw[0])) {
+    return toRectBoxes(raw[0]);
+  }
+  return toRectBoxes(raw);
+}
+
+function hitRectIndex(rects: RectBox[], clientX: number, clientY: number): number {
+  return rects.findIndex(
+    (r) =>
+      clientX >= r.left &&
+      clientX <= r.right &&
+      clientY >= r.top &&
+      clientY <= r.bottom,
+  );
+}
+
 const guideVisible = ref(false);
 const guideStorageKey = computed(() => RELEASE_GUIDE_KEYS[mechanism.value]);
 const guideSteps = computed<GuideStep[]>(() => {
@@ -638,50 +678,71 @@ const popBubble = (idx: number) => {
 };
 
 // 滑动连续捏爆：touchmove 用坐标命中泡泡，逐个触发 popBubble
-let bubbleRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+let bubbleRects: RectBox[] = [];
+let bubbleRectsMeasuredAt = 0;
+let bubbleMeasuring = false;
 
-function measureBubbleRects() {
-  const inst = getCurrentInstance();
-  const q = uni.createSelectorQuery();
-  if (inst) q.in(inst.proxy as any);
-  q.selectAll(".rm-bb-bub")
-    .boundingClientRect((res: any) => {
-      if (res && Array.isArray(res) && res.length) {
-        bubbleRects = res.map((r: any) => ({
-          left: r.left,
-          top: r.top,
-          right: r.right,
-          bottom: r.bottom,
-        }));
-      }
-    })
-    .exec();
+function bubbleRectsStale() {
+  return !bubbleRects.length || Date.now() - bubbleRectsMeasuredAt > RECTS_REFRESH_MS;
 }
 
-function bubbleIndexAt(clientX: number, clientY: number) {
-  return bubbleRects.findIndex(
-    (r) =>
-      clientX >= r.left &&
-      clientX <= r.right &&
-      clientY >= r.top &&
-      clientY <= r.bottom,
-  );
+/** 量取泡泡矩形；回调收到最新 rects 后再命中（兼容小程序异步回调） */
+function measureBubbleRects(cb?: (rects: RectBox[]) => void) {
+  bubbleMeasuring = true;
+  let done = false;
+  const finish = (rects: RectBox[]) => {
+    if (done) return;
+    done = true;
+    bubbleMeasuring = false;
+    if (rects.length) {
+      bubbleRects = rects;
+      bubbleRectsMeasuredAt = Date.now();
+    }
+    if (cb) cb(rects.length ? rects : bubbleRects);
+  };
+  try {
+    const q = uni.createSelectorQuery();
+    // 复用 setup 缓存的组件作用域：事件回调里 getCurrentInstance() 为 null
+    if (guideScope) q.in(guideScope as any);
+    q.selectAll(".rm-bb-bub")
+      .boundingClientRect((res: any) => finish(normalizeRectResult(res)))
+      .exec((res: any) => finish(normalizeRectResult(res)));
+    later(() => finish([]), 600);
+  } catch {
+    finish([]);
+  }
+}
+
+function bubbleIndexAt(clientX: number, clientY: number, rects: RectBox[] = bubbleRects) {
+  return hitRectIndex(rects, clientX, clientY);
+}
+
+function popBubbleAt(clientX: number, clientY: number, rects: RectBox[] = bubbleRects) {
+  const idx = bubbleIndexAt(clientX, clientY, rects);
+  if (idx >= 0) popBubble(idx);
+  return idx >= 0;
 }
 
 function onBubbleTouchStart(event: any) {
-  measureBubbleRects();
   const touch = event.touches && event.touches[0];
   if (!touch) return;
-  const idx = bubbleIndexAt(touch.clientX, touch.clientY);
-  if (idx >= 0) popBubble(idx);
+  const { clientX, clientY } = touch;
+  measureBubbleRects((rects) => {
+    popBubbleAt(clientX, clientY, rects);
+  });
 }
 
 function onBubbleTouchMove(event: any) {
-  if (!bubbleRects.length) measureBubbleRects();
   const touch = event.touches && event.touches[0];
   if (!touch) return;
-  const idx = bubbleIndexAt(touch.clientX, touch.clientY);
-  if (idx >= 0) popBubble(idx);
+  const { clientX, clientY } = touch;
+  // 先用已有 rects 立即命中；过期或未命中时重测，回调返回后再命中（不能只在 rects 为空时才测）
+  const hit = popBubbleAt(clientX, clientY);
+  if ((!hit || bubbleRectsStale()) && !bubbleMeasuring) {
+    measureBubbleRects((rects) => {
+      popBubbleAt(clientX, clientY, rects);
+    });
+  }
 }
 
 function onBubbleTouchEnd() {
@@ -881,9 +942,8 @@ function drawPuppyArm(cx: number, cy: number) {
 }
 
 function initPuppyCanvas() {
-  const inst = getCurrentInstance();
   const q = uni.createSelectorQuery();
-  if (inst) q.in(inst.proxy as any);
+  if (guideScope) q.in(guideScope as any);
   q.select("#puppyCanvas")
     .fields({ node: true, size: true }, (res: any) => {
       if (!res || !res.node || !res.width) return;
@@ -954,6 +1014,14 @@ function puppyTick(_now: number) {
 }
 
 onMounted(() => {
+  if (mechanism.value === "bubbles") {
+    nextTick(() => measureBubbleRects());
+    return;
+  }
+  if (mechanism.value === "paper") {
+    nextTick(() => measurePaperRects());
+    return;
+  }
   if (mechanism.value !== "puppy") return;
   initPuppyCanvas();
   pRafId = pRaf(puppyTick);
@@ -1111,54 +1179,73 @@ function throwPaperBall() {
   later(() => emit("cleared"), 560);
 }
 
-let paperRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+let paperRects: RectBox[] = [];
+let paperRectsMeasuredAt = 0;
+let paperMeasuring = false;
 
-function measurePaperRects() {
+function paperRectsStale() {
+  return !paperRects.length || Date.now() - paperRectsMeasuredAt > RECTS_REFRESH_MS;
+}
+
+/** 量取纸片矩形；回调收到最新 rects 后再命中（兼容小程序异步回调） */
+function measurePaperRects(cb?: (rects: RectBox[]) => void) {
+  paperMeasuring = true;
+  let done = false;
+  const finish = (rects: RectBox[]) => {
+    if (done) return;
+    done = true;
+    paperMeasuring = false;
+    if (rects.length) {
+      paperRects = rects;
+      paperRectsMeasuredAt = Date.now();
+    }
+    if (cb) cb(rects.length ? rects : paperRects);
+  };
   try {
-    const inst = getCurrentInstance();
     const q = uni.createSelectorQuery();
-    if (inst) q.in(inst.proxy as any);
+    // 复用 setup 缓存的组件作用域：事件回调里 getCurrentInstance() 为 null
+    if (guideScope) q.in(guideScope as any);
     q.selectAll(".rm-pp-strip")
-      .boundingClientRect((res: any) => {
-        if (res && Array.isArray(res) && res.length) {
-          paperRects = res.map((r: any) => ({
-            left: r.left,
-            top: r.top,
-            right: r.right,
-            bottom: r.bottom,
-          }));
-        }
-      })
-      .exec();
+      .boundingClientRect((res: any) => finish(normalizeRectResult(res)))
+      .exec((res: any) => finish(normalizeRectResult(res)));
+    later(() => finish([]), 600);
   } catch {
     // 量不到矩形时仍支持逐条点击
+    finish([]);
   }
 }
 
-function paperIndexAt(clientX: number, clientY: number) {
-  return paperRects.findIndex(
-    (r) =>
-      clientX >= r.left &&
-      clientX <= r.right &&
-      clientY >= r.top &&
-      clientY <= r.bottom,
-  );
+function paperIndexAt(clientX: number, clientY: number, rects: RectBox[] = paperRects) {
+  return hitRectIndex(rects, clientX, clientY);
+}
+
+function tearPaperAt(clientX: number, clientY: number, rects: RectBox[] = paperRects) {
+  const idx = paperIndexAt(clientX, clientY, rects);
+  if (idx >= 0) tearPaperStrip(idx);
+  return idx >= 0;
 }
 
 function onPaperTouchStart(event: any) {
-  measurePaperRects();
   const touch = event.touches && event.touches[0];
   if (!touch) return;
-  const idx = paperIndexAt(touch.clientX, touch.clientY);
-  if (idx >= 0) tearPaperStrip(idx);
+  const { clientX, clientY } = touch;
+  // touchstart 重新测量，等矩形回调返回后再命中，避免首帧用旧坐标
+  measurePaperRects((rects) => {
+    tearPaperAt(clientX, clientY, rects);
+  });
 }
 
 function onPaperTouchMove(event: any) {
-  if (!paperRects.length) measurePaperRects();
   const touch = event.touches && event.touches[0];
   if (!touch) return;
-  const idx = paperIndexAt(touch.clientX, touch.clientY);
-  if (idx >= 0) tearPaperStrip(idx);
+  const { clientX, clientY } = touch;
+  // 先用已有 rects 立即命中，滑过即连续撕条；过期或未命中时重测，回调返回后再命中
+  const hit = tearPaperAt(clientX, clientY);
+  if ((!hit || paperRectsStale()) && !paperMeasuring) {
+    measurePaperRects((rects) => {
+      tearPaperAt(clientX, clientY, rects);
+    });
+  }
 }
 
 function onPaperTouchEnd() {

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { extname, resolve as resolvePath } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -28,6 +29,7 @@ const {
     normalizePopupReport,
     pickReportEnding,
     popupDateKey,
+    resolvePopupShowAction,
     savePopupReport,
 } = await import("../src/composables/use-brain-popup.ts");
 const {
@@ -179,4 +181,63 @@ test("日期 key 用本地日历（不是 toISOString）与结语/空列表兜�
     assert.ok(POPUP_REPORT_ENDINGS.includes(ending));
     assert.equal(pickReportEnding(POPUP_REPORT_ENDINGS, NOW), ending);
     assert.equal(pickReportEnding([], NOW), "");
+});
+
+test("跨午夜完成：报告 dateKey 与结语按本轮开始日，doneAt 记实际完成时间", () => {
+    store = {};
+    throwOnStorage = false;
+    const start = new Date(2026, 11, 24, 23, 59, 50);
+    const end = new Date(2026, 11, 25, 0, 0, 15);
+    const popups = getDailyPopups(start);
+    const escaped = getEscapedPopupText(popups);
+
+    // 仅传开始时间：dateKey 用开始日
+    const onlyStart = savePopupReport({ count: 12, escapedText: escaped }, start);
+    assert.equal(onlyStart.dateKey, "2026-12-24");
+    assert.equal(onlyStart.doneAt, start.getTime());
+
+    // 跨午夜：第三参 dateBase=开始日，doneAt=完成时间
+    const saved = savePopupReport({ count: 12, escapedText: escaped }, end, start);
+    assert.equal(saved.dateKey, "2026-12-24");
+    assert.equal(saved.count, 12);
+    assert.equal(saved.escapedText, escaped);
+    assert.equal(saved.doneAt, end.getTime());
+    assert.deepEqual(store[BRAIN_POPUP_REPORT_KEY], saved);
+
+    // 归属开始日：开始日算今日报告，次日不算
+    assert.deepEqual(getTodayPopupReport(start), saved);
+    assert.equal(getTodayPopupReport(end), null);
+
+    // 结语与开始日种子一致（同一轮 = 同一天）
+    assert.equal(
+        pickReportEnding(POPUP_REPORT_ENDINGS, start),
+        pickReportEnding(POPUP_REPORT_ENDINGS, new Date(2026, 11, 24, 23, 59, 59)),
+    );
+    // 次日弹窗是另一组，报告里的漏网文案仍来自开始日那组
+    const nextPopups = getDailyPopups(end);
+    assert.notEqual(nextPopups[0].id, popups[0].id);
+    assert.ok(popups.some((item) => item.text === saved.escapedText));
+    assert.ok(popups.every((item) => item.id.startsWith(saved.dateKey)));
+    assert.ok(nextPopups.every((item) => item.id.startsWith("2026-12-25")));
+});
+
+test("onShow 跨日判定：playing 保持本轮，report 跨日回 idle，idle 重建，页面接线一致", () => {
+    assert.equal(resolvePopupShowAction("playing", "2026-12-24", "2026-12-24"), "keep");
+    assert.equal(resolvePopupShowAction("playing", "2026-12-24", "2026-12-25"), "keep");
+    assert.equal(resolvePopupShowAction("report", "2026-12-24", "2026-12-24"), "keep");
+    assert.equal(resolvePopupShowAction("report", "2026-12-24", "2026-12-25"), "reset-idle");
+    assert.equal(resolvePopupShowAction("idle", "2026-12-24", "2026-12-24"), "refresh-idle");
+    assert.equal(resolvePopupShowAction("idle", "2026-12-24", "2026-12-25"), "refresh-idle");
+
+    // 页面源码接线：startRound 快照日期，finishRound 用同一日期，onShow 走跨日判定
+    const source = readFileSync(
+        resolvePath(import.meta.dirname, "..", "src/pages/popup/index.vue"),
+        "utf8",
+    );
+    assert.match(source, /roundStartedAt = now;/);
+    assert.match(source, /const roundDate = roundStartedAt \?\? now;/);
+    assert.match(source, /pickReportEnding\(POPUP_REPORT_ENDINGS, roundDate\)/);
+    assert.match(source, /savePopupReport\(\s*\{ count: popups\.value\.length, escapedText: escaped \},\s*now,\s*roundDate,\s*\)/);
+    assert.match(source, /resolvePopupShowAction\(phase\.value, viewDateKey\.value, todayKey\)/);
+    assert.match(source, /if \(action === "reset-idle"\)/);
 });
