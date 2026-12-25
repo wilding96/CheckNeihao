@@ -4,7 +4,7 @@
  * 仅在微信小程序（MP-WEIXIN）生效；H5 等其它端为 no-op。
  * 依赖云函数（见 /cloudfunctions）：
  *  - addReminder：登记一条次日提醒
- *  - sendDailyReminder：定时推送（每天 20:00）
+ *  - sendDailyReminder：定时推送（每天 10:00）
  */
 
 /** 用户同意订阅后，登记一条次日提醒；成功返回 true */
