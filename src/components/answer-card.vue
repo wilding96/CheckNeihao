@@ -354,61 +354,41 @@ const companionTip = computed(() => {
     flex: 1;
 }
 
-/* 情绪反馈条（新 tokens：墨黑底 + 黄/粉/珊瑚红呼吸渐变） */
+/* 情绪反馈条（奶油贴纸：浅色底 + 粗墨边 + 硬阴影） */
 .ac-feedback {
     position: relative;
     margin-top: 24rpx;
-    background-color: #24201f;
+    background-color: #fffdf7;
     border: 3rpx solid #24201f;
     border-radius: 26rpx;
-    box-shadow: 4rpx 4rpx 0 rgba(36, 32, 31, 0.16);
+    box-shadow: 5rpx 5rpx 0 #ead7b7;
     display: flex;
     min-height: 80rpx;
     animation: acFbSlideUp 0.4s ease;
     overflow: hidden;
 }
 
-/* 情绪色渐变背景 + 呼吸光效 */
+/* 情绪色：整蛊 / 偏高 / 偏高-cool / 清爽 */
 .ac-feedback.fb-fled {
-    background: linear-gradient(135deg, #24201f 0%, #4a2a2e 30%, #6b3a40 50%, #4a2a2e 70%, #24201f 100%);
-    background-size: 200% 100%;
-    animation: acFbSlideUp 0.4s ease, acFbBreatheFled 8s ease-in-out infinite;
+    background-color: #ffe3dc;
+    box-shadow: 5rpx 5rpx 0 #ff6659;
 }
 .ac-feedback.fb-high {
-    background: linear-gradient(135deg, #24201f 0%, #4a2420 30%, #6b2f28 50%, #4a2420 70%, #24201f 100%);
-    background-size: 200% 100%;
-    animation: acFbSlideUp 0.4s ease, acFbBreatheHigh 8s ease-in-out infinite;
+    background-color: #ffe8d9;
+    box-shadow: 5rpx 5rpx 0 #ff9a6b;
 }
 .ac-feedback.fb-cool {
-    background: linear-gradient(135deg, #24201f 0%, #4a3d20 30%, #6b572a 50%, #4a3d20 70%, #24201f 100%);
-    background-size: 200% 100%;
-    animation: acFbSlideUp 0.4s ease, acFbBreatheCool 8s ease-in-out infinite;
+    background-color: #fff1c8;
+    box-shadow: 5rpx 5rpx 0 #ffd34e;
 }
 .ac-feedback.fb-clear {
-    background: linear-gradient(135deg, #24201f 0%, #2c3d38 30%, #35594f 50%, #2c3d38 70%, #24201f 100%);
-    background-size: 200% 100%;
-    animation: acFbSlideUp 0.4s ease, acFbBreatheClear 8s ease-in-out infinite;
+    background-color: #e6f4ee;
+    box-shadow: 5rpx 5rpx 0 #7fd8b0;
 }
 
 @keyframes acFbSlideUp {
     from { opacity: 0; transform: translateY(16rpx); }
     to { opacity: 1; transform: translateY(0); }
-}
-@keyframes acFbBreatheFled {
-    0%, 100% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-}
-@keyframes acFbBreatheHigh {
-    0%, 100% { background-position: 0% 50%; }
-    50% { background-position: 100% 50%; }
-}
-@keyframes acFbBreatheCool {
-    0%, 100% { background-position: 100% 50%; }
-    50% { background-position: 0% 50%; }
-}
-@keyframes acFbBreatheClear {
-    0%, 100% { background-position: 100% 50%; }
-    50% { background-position: 0% 50%; }
 }
 
 /* 释放粒子 */
@@ -471,10 +451,10 @@ const companionTip = computed(() => {
 }
 
 .ac-fb-text {
-    font-size: 24rpx;
-    font-weight: 500;
-    color: #fff1e4;
-    line-height: 1.7;
+    font-size: 26rpx;
+    font-weight: 600;
+    color: #24201f;
+    line-height: 1.65;
     letter-spacing: 0.5rpx;
 }
 
@@ -488,13 +468,15 @@ const companionTip = computed(() => {
 
 .ac-companion-tip {
     margin-bottom: 10rpx;
-    padding: 6rpx 14rpx;
-    border: 2rpx solid rgba(36, 32, 31, 0.14);
+    padding: 7rpx 16rpx;
+    border: 2rpx solid #24201f;
     border-radius: 999rpx;
-    background: rgba(255, 253, 247, 0.85);
-    color: #7c7066;
-    font-size: 18rpx;
-    letter-spacing: 1rpx;
+    background: #fffdf7;
+    box-shadow: 2rpx 2rpx 0 #ead7b7;
+    color: #5e534a;
+    font-size: 19rpx;
+    font-weight: 600;
+    letter-spacing: 0.5rpx;
 }
 
 /* 题目末尾"再点一次"提示（内嵌题目文字流，随句子同行渲染） */

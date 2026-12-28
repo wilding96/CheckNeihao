@@ -110,6 +110,9 @@ test("AnswerCard 换新皮肤且保留整蛊 / 粒子 / 陪答员", () => {
     assert.match(card, /hideQuestion/);
     assert.match(card, /#24201f/i);
     assert.match(card, /border-radius:\s*30rpx/);
+    // 整蛊反馈条跟随奶油贴纸风：浅底 + 粗墨边 + 硬阴影，不再用旧深色渐变
+    assert.match(card, /\.ac-feedback\.fb-fled\s*\{[^}]*background-color:\s*#ffe3dc/i);
+    assert.doesNotMatch(card, /linear-gradient\(135deg, #24201f/i);
     // 8 种整蛊 + 粒子都还在
     for (const trick of [
         "trick-dangle",
