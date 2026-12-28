@@ -59,16 +59,29 @@
             <text class="cal-detail-verdict">{{ pastDetail.verdict }}</text>
         </view>
     </view>
+
+    <!-- 新手漫游引导（一次性） -->
+    <GuideTour
+        v-model:visible="calendarGuideVisible"
+        :steps="calendarGuideSteps"
+        storage-key="neihao_guide_calendar_v1"
+        :scope="guideScope"
+        finish-label="知道啦"
+        @finish="calendarGuideVisible = false"
+        @skip="calendarGuideVisible = false"
+    />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, nextTick, getCurrentInstance } from "vue";
 import {
     getDailyRecords,
     getRecordForDate,
     getQuestionForDate,
     getDailyVerdict,
 } from "@/composables/use-question-generator";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 // ===== 日历状态 =====
 const calYear = ref(0);
@@ -77,6 +90,22 @@ const todayYear = ref(0);
 const todayMonth = ref(0);
 const calToday = ref(0);
 const weekDays = ["日", "一", "二", "三", "四", "五", "六"];
+
+// ===== 新手漫游引导（一次性） =====
+const CALENDAR_GUIDE_KEY = "neihao_guide_calendar_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const calendarGuideVisible = ref(false);
+const calendarGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".cal-nav",
+        text: "左右箭头切换月份，看看之前哪天打了卡。",
+    },
+    {
+        target: ".cal-grid",
+        text: "打过卡的格子有圆点；点一下有记录的日子能看当天详情。",
+    },
+]);
 
 const pastDetail = ref<{
     dateLabel: string;
@@ -154,15 +183,20 @@ onMounted(() => {
     todayYear.value = now.getFullYear();
     todayMonth.value = now.getMonth();
     calToday.value = now.getDate();
+    nextTick(() => {
+        if (hasSeenGuide(CALENDAR_GUIDE_KEY)) return;
+        calendarGuideVisible.value = true;
+    });
 });
 </script>
 
 <style scoped>
 /* ===== 日历视图 ===== */
 .dz-calendar {
-    background: #fff;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
     padding: 32rpx 28rpx 28rpx;
     margin-top: 16rpx;
 }
@@ -173,12 +207,26 @@ onMounted(() => {
     margin-bottom: 24rpx;
 }
 .cal-nav-btn {
-    font-size: 32rpx;
-    font-weight: 700;
-    color: #1a1a1a;
-    padding: 8rpx 16rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56rpx;
+    height: 56rpx;
+    box-sizing: border-box;
+    font-size: 28rpx;
+    font-weight: 900;
+    line-height: 1;
+    color: #24201F;
+    padding: 0;
+    background: #FFFDF8;
+    border: 3rpx solid #24201F;
+    border-radius: 50%;
+    box-shadow: 4rpx 4rpx 0 #24201F;
 }
-.cal-nav-btn:active { opacity: 0.4; }
+.cal-nav-btn:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
+}
 .cal-nav-title {
     font-size: 28rpx;
     font-weight: 700;
@@ -193,7 +241,7 @@ onMounted(() => {
 .cal-weekday {
     font-size: 20rpx;
     font-weight: 700;
-    color: #bbb;
+    color: #9A8E82;
     letter-spacing: 1rpx;
     padding: 8rpx 0;
 }
@@ -207,26 +255,27 @@ onMounted(() => {
     position: relative;
     padding: 10rpx 0;
     min-height: 68rpx;
+    border-radius: 20rpx;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
 }
 .cal-cell-empty { pointer-events: none; }
-.cal-cell-today { border: 2rpx solid #cc4b37; }
-.cal-cell-today .cal-cell-num { font-weight: 900; color: #cc4b37; }
+.cal-cell-today { border: 3rpx solid #24201F; background: #FFD34E; }
+.cal-cell-today .cal-cell-num { font-weight: 900; color: #24201F; }
 .cal-cell-future { opacity: 0.2; pointer-events: none; }
-.cal-cell-answered { background: rgba(204, 75, 55, 0.06); }
+.cal-cell-answered { background: rgba(255, 102, 89, 0.06); }
 .cal-cell-answered .cal-cell-num { font-weight: 700; }
 .cal-cell-num {
     font-size: 28rpx;
     font-weight: 500;
-    color: #1a1a1a;
+    color: #24201F;
     line-height: 1.3;
 }
 .cal-cell-dot {
     font-size: 14rpx;
-    color: #cc4b37;
+    color: #FF6659;
     line-height: 1;
     margin-top: 2rpx;
 }
@@ -236,22 +285,22 @@ onMounted(() => {
     gap: 32rpx;
     margin-top: 20rpx;
     padding-top: 20rpx;
-    border-top: 1rpx solid #eee;
+    border-top: 1rpx solid rgba(36, 32, 31, 0.12);
 }
 .cal-legend-item {
     display: flex;
     align-items: center;
     gap: 6rpx;
     font-size: 20rpx;
-    color: #999;
+    color: #6F645C;
 }
 .cal-legend-dot { font-size: 16rpx; }
-.cal-legend-dot.answered { color: #cc4b37; }
-.cal-legend-dot.today { color: #cc4b37; }
+.cal-legend-dot.answered { color: #FF6659; }
+.cal-legend-dot.today { color: #FFD34E; }
 .cal-stats {
     text-align: center;
     font-size: 20rpx;
-    color: #bbb;
+    color: #8B7F74;
     margin-top: 16rpx;
     letter-spacing: 1rpx;
 }
@@ -261,7 +310,7 @@ onMounted(() => {
     position: fixed;
     inset: 0;
     z-index: 999;
-    background: rgba(0, 0, 0, 0.55);
+    background: rgba(36, 32, 31, 0.55);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -270,9 +319,10 @@ onMounted(() => {
 }
 .cal-detail-card {
     position: relative;
-    background: #f9f8f6;
-    border: 3rpx solid #1a1a1a;
-    box-shadow: 8rpx 8rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
     padding: 48rpx 40rpx 40rpx;
     width: 100%;
     max-width: 600rpx;
@@ -283,17 +333,31 @@ onMounted(() => {
 }
 .cal-detail-close {
     position: absolute;
-    top: 24rpx;
-    right: 24rpx;
-    font-size: 32rpx;
-    color: #bbb;
-    font-weight: 300;
+    top: 20rpx;
+    right: 20rpx;
+    width: 56rpx;
+    height: 56rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-size: 26rpx;
+    color: #24201F;
+    font-weight: 700;
+    line-height: 1;
+    background: #FFFDF8;
+    border: 3rpx solid #24201F;
+    border-radius: 50%;
+    box-shadow: 4rpx 4rpx 0 #24201F;
 }
-.cal-detail-close:active { color: #1a1a1a; }
+.cal-detail-close:active {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
+}
 .cal-detail-date {
     font-size: 28rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     letter-spacing: 4rpx;
     text-align: center;
     margin-bottom: 16rpx;
@@ -301,13 +365,13 @@ onMounted(() => {
 .cal-detail-divider {
     width: 60rpx;
     height: 2rpx;
-    background: #ddd;
+    background: rgba(36, 32, 31, 0.12);
     margin: 20rpx auto;
 }
 .cal-detail-label {
     font-size: 20rpx;
     font-weight: 700;
-    color: #999;
+    color: #6F645C;
     letter-spacing: 3rpx;
     margin-bottom: 8rpx;
 }
@@ -315,7 +379,7 @@ onMounted(() => {
     font-size: 28rpx;
     font-weight: 700;
     line-height: 1.7;
-    color: #1a1a1a;
+    color: #24201F;
     margin-bottom: 8rpx;
 }
 .cal-detail-option {
@@ -323,34 +387,35 @@ onMounted(() => {
     align-items: flex-start;
     gap: 12rpx;
     padding: 20rpx 24rpx;
-    background: #fff;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 3rpx 3rpx 0 #1a1a1a;
+    background: #FFF9F0;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    box-shadow: 4rpx 4rpx 0 #24201F;
     margin-top: 8rpx;
 }
 .cal-detail-opt-letter {
     font-size: 24rpx;
     font-weight: 900;
-    color: #1a1a1a;
+    color: #24201F;
     flex-shrink: 0;
 }
 .cal-detail-opt-text {
     font-size: 24rpx;
     font-weight: 500;
-    color: #1a1a1a;
+    color: #24201F;
     line-height: 1.6;
 }
 .cal-detail-score {
     font-size: 22rpx;
     font-weight: 700;
-    color: #cc4b37;
+    color: #FF6659;
     text-align: center;
     margin: 16rpx 0 4rpx;
 }
 .cal-detail-verdict {
     font-size: 22rpx;
     font-style: italic;
-    color: #888;
+    color: #6F645C;
     text-align: center;
     line-height: 1.6;
 }

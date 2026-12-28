@@ -380,18 +380,18 @@ async function drawSharePoster(
     ctx.fillStyle = "rgba(250, 248, 242, 0.88)";
     ctx.fill();
     ctx.strokeStyle = secret
-        ? "rgba(217, 56, 41, 0.5)"
+        ? "rgba(255, 102, 89, 0.5)"
         : "rgba(43, 36, 30, 0.36)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = secret ? "#d93829" : "#3d352e";
+    ctx.fillStyle = secret ? "#FF6659" : "#3d352e";
     ctx.fillText(edition, cardRect.x + cardRect.w / 2, pillY + 20);
 
     // 卡面文案
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const kicker = duo ? "双宠彩蛋卡 · NEI HAO" : secret ? "彩蛋卡 · NEI HAO" : "普通卡 · NEI HAO";
-    ctx.fillStyle = secret ? "#b8462f" : "#9c8f82";
+    ctx.fillStyle = secret ? "#FF6659" : "#9c8f82";
     ctx.font = "700 18px sans-serif";
     ctx.fillText(kicker, cardRect.x + cardRect.w / 2, cardRect.y + 102);
 
@@ -400,7 +400,7 @@ async function drawSharePoster(
     ctx.fillText(card.name, cardRect.x + cardRect.w / 2, cardRect.y + 144);
 
     // 分隔短线
-    ctx.fillStyle = secret ? "#cc4b37" : "#d89b76";
+    ctx.fillStyle = secret ? "#FF6659" : "#d89b76";
     ctx.fillRect(cardRect.x + cardRect.w / 2 - 34, cardRect.y + 222, 68, 4);
 
     ctx.fillStyle = "#74675d";
@@ -482,7 +482,7 @@ async function drawSharePoster(
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.strokeStyle = "rgba(204, 75, 55, 0.62)";
+        ctx.strokeStyle = "rgba(255, 102, 89, 0.62)";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(sealX, sealY, 60, 0, Math.PI * 2);
@@ -493,7 +493,7 @@ async function drawSharePoster(
         ctx.arc(sealX, sealY, 51, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "#cf4027";
+        ctx.fillStyle = "#FF6659";
         ctx.font = "800 30px sans-serif";
         ctx.fillText("彩蛋", sealX, sealY - 10);
         ctx.font = "700 11px monospace";
@@ -683,7 +683,7 @@ defineExpose({ save });
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(26, 26, 26, 0.38);
+    background: rgba(36, 32, 31, 0.38);
 }
 .mcp-saving-box {
     display: flex;
@@ -691,14 +691,15 @@ defineExpose({ save });
     align-items: center;
     gap: 14rpx;
     padding: 48rpx 56rpx;
-    border: 3rpx solid #1a1a1a;
-    background: #fffdf6;
-    box-shadow: 6rpx 6rpx 0 #1a1a1a;
+    border: 3rpx solid #24201F;
+    border-radius: 20rpx;
+    background: #FFFDF8;
+    box-shadow: 4rpx 4rpx 0 #24201F;
 }
 .mcp-saving-spin {
     width: 48rpx;
     height: 48rpx;
-    border: 4rpx solid #1a1a1a;
+    border: 4rpx solid #24201F;
     border-top-color: transparent;
     border-radius: 50%;
     animation: mcpSpin 0.8s linear infinite;
@@ -707,13 +708,13 @@ defineExpose({ save });
     font-size: 26rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .mcp-saving-sub {
     font-size: 20rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #888;
+    color: #8B7F74;
 }
 @keyframes mcpSpin {
     to { transform: rotate(360deg); }

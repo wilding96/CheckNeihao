@@ -174,16 +174,169 @@
         ></view>
       </view>
     </view>
+
+    <!-- ═══════════ F: 撕纸团 ═══════════ -->
+    <view v-else-if="mechanism === 'paper'" class="rm-pp">
+      <view class="rm-noise"></view>
+      <text class="rm-pp-hint" :class="{ 'is-done': cleared }">{{ paperHint }}</text>
+      <view class="rm-pp-stage">
+        <view
+          v-if="!paperBall"
+          class="rm-paper-sheet"
+          @touchstart="onPaperTouchStart"
+          @touchmove.stop.prevent="onPaperTouchMove"
+          @touchend="onPaperTouchEnd"
+          @touchcancel="onPaperTouchEnd"
+        >
+          <view
+            v-for="(strip, i) in PAPER_STRIPS"
+            :key="strip"
+            class="rm-pp-strip"
+            :class="{ 'is-torn': paperTorn[i] }"
+            @click="tearPaperStrip(i)"
+          ></view>
+          <text class="rm-pp-word">内耗</text>
+        </view>
+        <view v-else class="rm-pp-ball-wrap">
+          <view
+            class="rm-pp-ball"
+            :class="{ 'is-thrown': paperThrown }"
+            hover-class="rm-pp-ball--pressed"
+            :hover-stay-time="60"
+            @click="throwPaperBall"
+          >
+            <text class="rm-pp-ball-text">扔出去</text>
+          </view>
+          <text v-if="!paperThrown" class="rm-pp-ball-tip">纸条变成纸球了，点它扔出去</text>
+        </view>
+      </view>
+      <view class="rm-pp-bar">
+        <view class="rm-pp-track">
+          <view class="rm-pp-fill" :style="{ width: paperPct + '%' }"></view>
+        </view>
+        <text class="rm-pp-pct">{{ paperPct }}%</text>
+      </view>
+    </view>
+
+    <!-- ═══════════ G: 拍扁 bug ═══════════ -->
+    <view v-else-if="mechanism === 'bug'" class="rm-bugs">
+      <view class="rm-noise"></view>
+      <view class="rm-bug-field">
+        <view
+          v-for="(bug, i) in BUGS"
+          :key="bug.word"
+          class="rm-bug-cell"
+          :style="{ left: bug.left + '%', top: bug.top + '%' }"
+        >
+          <view
+            class="rm-bug-body"
+            :class="{
+              'is-squashing': bugState[i] === 2,
+              'is-squashed': bugState[i] === 1,
+            }"
+            @click="squashBug(i)"
+          >
+            <view class="rm-bug-shell"></view>
+            <view class="rm-bug-head"></view>
+            <view class="rm-bug-leg rm-bug-leg-l1"></view>
+            <view class="rm-bug-leg rm-bug-leg-l2"></view>
+            <view class="rm-bug-leg rm-bug-leg-r1"></view>
+            <view class="rm-bug-leg rm-bug-leg-r2"></view>
+            <view class="rm-bug-ant rm-bug-ant-l"></view>
+            <view class="rm-bug-ant rm-bug-ant-r"></view>
+            <text class="rm-bug-word">{{ bug.word }}</text>
+          </view>
+        </view>
+        <text
+          v-for="f in bugFloats"
+          :key="f.id"
+          class="rm-bug-float"
+          :style="{ left: f.left + '%', top: f.top + '%' }"
+        >啪</text>
+      </view>
+      <view class="rm-bug-bar">
+        <view class="rm-bug-track">
+          <view class="rm-bug-fill" :style="{ width: bugPct + '%' }"></view>
+        </view>
+        <text class="rm-bug-pct">{{ bugPct }}%</text>
+      </view>
+      <text class="rm-bug-hint" :class="{ 'is-done': cleared }">{{ bugHint }}</text>
+    </view>
+
+    <!-- ═══════════ H: 戳气球 ═══════════ -->
+    <view v-else-if="mechanism === 'balloon'" class="rm-bl">
+      <view class="rm-noise"></view>
+      <view class="rm-balloon-field">
+        <view
+          v-for="(balloon, i) in BALLOONS"
+          :key="i"
+          class="rm-bl-cell"
+          :style="{ left: balloon.left + '%', top: balloon.top + '%' }"
+        >
+          <view
+            class="rm-bl-balloon"
+            :class="{
+              'is-popping': balloonState[i] === 2,
+              'is-popped': balloonState[i] === 1,
+            }"
+            :style="{ '--bl-color': balloon.color }"
+            @click="popBalloon(i)"
+          >
+            <view class="rm-bl-shine"></view>
+          </view>
+          <view class="rm-bl-string" :class="{ 'is-popped': balloonState[i] !== 0 }"></view>
+        </view>
+        <view
+          v-for="c in balloonBits"
+          :key="c.id"
+          class="rm-bl-bit"
+          :style="{
+            left: c.left + '%',
+            top: c.top + '%',
+            background: c.color,
+            '--dx': c.dx + 'px',
+            '--dy': c.dy + 'px',
+            '--rot': c.rot + 'deg',
+          }"
+        ></view>
+        <text
+          v-for="f in balloonFloats"
+          :key="f.id"
+          class="rm-bl-float"
+          :style="{ left: f.left + '%', top: f.top + '%' }"
+        >啪</text>
+      </view>
+      <view class="rm-bl-bar">
+        <view class="rm-bl-track">
+          <view class="rm-bl-fill" :style="{ width: balloonPct + '%' }"></view>
+        </view>
+        <text class="rm-bl-pct">{{ balloonPct }}%</text>
+      </view>
+      <text class="rm-bl-hint" :class="{ 'is-done': cleared }">{{ balloonHint }}</text>
+    </view>
+
+    <!-- 新手漫游引导（一次性；按机制各弹一次） -->
+    <GuideTour
+      v-model:visible="guideVisible"
+      :steps="guideSteps"
+      :storage-key="guideStorageKey"
+      :scope="guideScope"
+      finish-label="知道了"
+      @finish="guideVisible = false"
+      @skip="guideVisible = false"
+    />
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
+import { ref, computed, nextTick, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const props = defineProps<{
   score: number; // 0-100
-  /** 指定释放机制（自由畅玩时由用户选）；缺省则随机（不含 puppy） */
-  mechanism?: "campfire" | "bubbles" | "tub" | "puppy";
+  /** 指定释放机制（自由畅玩时由用户选）；缺省则随机 */
+  mechanism?: "campfire" | "bubbles" | "tub" | "puppy" | "paper" | "bug" | "balloon";
 }>();
 
 const emit = defineEmits<{
@@ -192,14 +345,141 @@ const emit = defineEmits<{
   'score-update': [value: number];
 }>();
 
-// 选机制：传入则用指定，否则随机（含 puppy，结果页释放器也会随机到摸狗狗）
-const pool = ["campfire", "bubbles", "tub", "puppy"] as const;
-const mechanism = ref<"campfire" | "bubbles" | "tub" | "puppy">(
+// 选机制：传入则用指定，否则随机（7 种机制，结果页释放器也会随机到）
+const pool = ["campfire", "bubbles", "tub", "puppy", "paper", "bug", "balloon"] as const;
+const mechanism = ref<"campfire" | "bubbles" | "tub" | "puppy" | "paper" | "bug" | "balloon">(
   props.mechanism ?? pool[Math.floor(Math.random() * pool.length)]
 );
 
+// ═══ 新手漫游引导（一次性；每个机制全站只弹一次） ═══
+type GuideMech = "campfire" | "bubbles" | "tub" | "puppy" | "paper" | "bug" | "balloon";
+const RELEASE_GUIDE_KEYS: Record<GuideMech, string> = {
+  campfire: "neihao_guide_release_campfire_v1",
+  bubbles: "neihao_guide_release_bubbles_v1",
+  tub: "neihao_guide_release_tub_v1",
+  puppy: "neihao_guide_release_puppy_v1",
+  paper: "neihao_guide_release_paper_v1",
+  bug: "neihao_guide_release_bug_v1",
+  balloon: "neihao_guide_release_balloon_v1",
+};
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+
+// 触摸命中用矩形：只在 setup 缓存的组件作用域内量取，不在事件回调里取 currentInstance
+type RectBox = { left: number; top: number; right: number; bottom: number };
+const RECTS_REFRESH_MS = 120;
+
+function toRectBoxes(res: any): RectBox[] {
+  if (!Array.isArray(res)) return [];
+  const rects: RectBox[] = [];
+  for (const r of res) {
+    if (
+      r &&
+      typeof r.left === "number" &&
+      typeof r.top === "number" &&
+      typeof r.right === "number" &&
+      typeof r.bottom === "number"
+    ) {
+      rects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  return rects;
+}
+
+/** selectAll(...).boundingClientRect 回调得到 rect[]，exec 回调得到 [rect[]] */
+function normalizeRectResult(raw: any): RectBox[] {
+  if (Array.isArray(raw) && raw.length === 1 && Array.isArray(raw[0])) {
+    return toRectBoxes(raw[0]);
+  }
+  return toRectBoxes(raw);
+}
+
+function hitRectIndex(rects: RectBox[], clientX: number, clientY: number): number {
+  return rects.findIndex(
+    (r) =>
+      clientX >= r.left &&
+      clientX <= r.right &&
+      clientY >= r.top &&
+      clientY <= r.bottom,
+  );
+}
+
+const guideVisible = ref(false);
+const guideStorageKey = computed(() => RELEASE_GUIDE_KEYS[mechanism.value]);
+const guideSteps = computed<GuideStep[]>(() => {
+  const score = Math.round(props.score);
+  switch (mechanism.value) {
+    case "campfire":
+      return [
+        {
+          target: ".rm-cf-btn",
+          text: `点一下篝火，把今天的 ${score}% 内耗烧个干净。`,
+        },
+      ];
+    case "bubbles":
+      return [
+        {
+          target: ".rm-bb-grid",
+          text: "手指按住滑过泡泡，连续捏爆，全部捏完就释放啦。",
+        },
+      ];
+    case "tub":
+      return [
+        {
+          target: ".rm-tb-plug",
+          text: "点一下拔掉塞子，把内耗放掉。",
+        },
+      ];
+    case "paper":
+      return [
+        {
+          target: ".rm-paper-sheet",
+          text: "按住纸片左右划，把它撕成一条条，撕碎烦恼。",
+        },
+      ];
+    case "bug":
+      return [
+        {
+          target: ".rm-bug-field",
+          text: "点一下拍扁一只，把脑子里的内耗虫拍走。",
+        },
+      ];
+    case "balloon":
+      return [
+        {
+          target: ".rm-balloon-field",
+          text: "点破每一只气球，把内耗放掉。",
+        },
+      ];
+    default:
+      return [
+        {
+          target: ".rm-pu-rub-zone",
+          text: "手指在狗狗头顶左右滑动，揉一揉，把内耗揉走。",
+        },
+      ];
+  }
+});
+
+onMounted(() => {
+  nextTick(() => {
+    if (hasSeenGuide(RELEASE_GUIDE_KEYS[mechanism.value])) return;
+    guideVisible.value = true;
+  });
+});
+
 const cleared = ref(false);
 const isVenting = ref(false);
+
+// 新机制（撕纸团 / 拍扁 bug / 戳气球）的延时统一登记，卸载时一并清除
+const extraTimers = new Set<ReturnType<typeof setTimeout>>();
+function later(fn: () => void, ms: number) {
+  const id = setTimeout(() => {
+    extraTimers.delete(id);
+    fn();
+  }, ms);
+  extraTimers.add(id);
+}
 
 // ═══ 通用：递减逻辑 ═══
 let drainTimer: ReturnType<typeof setInterval> | null = null;
@@ -245,6 +525,8 @@ onBeforeUnmount(() => {
   if (puppyHeartTimer) clearInterval(puppyHeartTimer);
   if (pRubLiftTimer) clearTimeout(pRubLiftTimer);
   if (pRafId) pCaf(pRafId);
+  for (const timer of extraTimers) clearTimeout(timer);
+  extraTimers.clear();
 });
 
 // ═══════════ B: 篝火 ═══════════
@@ -396,50 +678,71 @@ const popBubble = (idx: number) => {
 };
 
 // 滑动连续捏爆：touchmove 用坐标命中泡泡，逐个触发 popBubble
-let bubbleRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+let bubbleRects: RectBox[] = [];
+let bubbleRectsMeasuredAt = 0;
+let bubbleMeasuring = false;
 
-function measureBubbleRects() {
-  const inst = getCurrentInstance();
-  const q = uni.createSelectorQuery();
-  if (inst) q.in(inst.proxy as any);
-  q.selectAll(".rm-bb-bub")
-    .boundingClientRect((res: any) => {
-      if (res && Array.isArray(res) && res.length) {
-        bubbleRects = res.map((r: any) => ({
-          left: r.left,
-          top: r.top,
-          right: r.right,
-          bottom: r.bottom,
-        }));
-      }
-    })
-    .exec();
+function bubbleRectsStale() {
+  return !bubbleRects.length || Date.now() - bubbleRectsMeasuredAt > RECTS_REFRESH_MS;
 }
 
-function bubbleIndexAt(clientX: number, clientY: number) {
-  return bubbleRects.findIndex(
-    (r) =>
-      clientX >= r.left &&
-      clientX <= r.right &&
-      clientY >= r.top &&
-      clientY <= r.bottom,
-  );
+/** 量取泡泡矩形；回调收到最新 rects 后再命中（兼容小程序异步回调） */
+function measureBubbleRects(cb?: (rects: RectBox[]) => void) {
+  bubbleMeasuring = true;
+  let done = false;
+  const finish = (rects: RectBox[]) => {
+    if (done) return;
+    done = true;
+    bubbleMeasuring = false;
+    if (rects.length) {
+      bubbleRects = rects;
+      bubbleRectsMeasuredAt = Date.now();
+    }
+    if (cb) cb(rects.length ? rects : bubbleRects);
+  };
+  try {
+    const q = uni.createSelectorQuery();
+    // 复用 setup 缓存的组件作用域：事件回调里 getCurrentInstance() 为 null
+    if (guideScope) q.in(guideScope as any);
+    q.selectAll(".rm-bb-bub")
+      .boundingClientRect((res: any) => finish(normalizeRectResult(res)))
+      .exec((res: any) => finish(normalizeRectResult(res)));
+    later(() => finish([]), 600);
+  } catch {
+    finish([]);
+  }
+}
+
+function bubbleIndexAt(clientX: number, clientY: number, rects: RectBox[] = bubbleRects) {
+  return hitRectIndex(rects, clientX, clientY);
+}
+
+function popBubbleAt(clientX: number, clientY: number, rects: RectBox[] = bubbleRects) {
+  const idx = bubbleIndexAt(clientX, clientY, rects);
+  if (idx >= 0) popBubble(idx);
+  return idx >= 0;
 }
 
 function onBubbleTouchStart(event: any) {
-  measureBubbleRects();
   const touch = event.touches && event.touches[0];
   if (!touch) return;
-  const idx = bubbleIndexAt(touch.clientX, touch.clientY);
-  if (idx >= 0) popBubble(idx);
+  const { clientX, clientY } = touch;
+  measureBubbleRects((rects) => {
+    popBubbleAt(clientX, clientY, rects);
+  });
 }
 
 function onBubbleTouchMove(event: any) {
-  if (!bubbleRects.length) measureBubbleRects();
   const touch = event.touches && event.touches[0];
   if (!touch) return;
-  const idx = bubbleIndexAt(touch.clientX, touch.clientY);
-  if (idx >= 0) popBubble(idx);
+  const { clientX, clientY } = touch;
+  // 先用已有 rects 立即命中；过期或未命中时重测，回调返回后再命中（不能只在 rects 为空时才测）
+  const hit = popBubbleAt(clientX, clientY);
+  if ((!hit || bubbleRectsStale()) && !bubbleMeasuring) {
+    measureBubbleRects((rects) => {
+      popBubbleAt(clientX, clientY, rects);
+    });
+  }
 }
 
 function onBubbleTouchEnd() {
@@ -639,9 +942,8 @@ function drawPuppyArm(cx: number, cy: number) {
 }
 
 function initPuppyCanvas() {
-  const inst = getCurrentInstance();
   const q = uni.createSelectorQuery();
-  if (inst) q.in(inst.proxy as any);
+  if (guideScope) q.in(guideScope as any);
   q.select("#puppyCanvas")
     .fields({ node: true, size: true }, (res: any) => {
       if (!res || !res.node || !res.width) return;
@@ -712,6 +1014,14 @@ function puppyTick(_now: number) {
 }
 
 onMounted(() => {
+  if (mechanism.value === "bubbles") {
+    nextTick(() => measureBubbleRects());
+    return;
+  }
+  if (mechanism.value === "paper") {
+    nextTick(() => measurePaperRects());
+    return;
+  }
   if (mechanism.value !== "puppy") return;
   initPuppyCanvas();
   pRafId = pRaf(puppyTick);
@@ -818,6 +1128,275 @@ function onPuppyRubEnd() {
     }
   }, 600);
 }
+
+// ═══════════ F: 撕纸团 ═══════════
+const PAPER_STRIPS = [0, 1, 2, 3, 4, 5, 6, 7];
+const paperTorn = ref<boolean[]>(Array(PAPER_STRIPS.length).fill(false));
+const paperBall = ref(false);
+const paperThrown = ref(false);
+let paperStarted = false;
+
+const paperTornCount = computed(() => paperTorn.value.filter(Boolean).length);
+const paperPct = computed(() =>
+  Math.round((paperTornCount.value / PAPER_STRIPS.length) * 100),
+);
+const paperHint = computed(() => {
+  if (cleared.value) return "✦ 扔掉了 · 内耗已释放 ✓";
+  if (paperThrown.value) return "纸球飞出去啦…";
+  if (paperBall.value) return "纸球捏好了，点它扔出去";
+  if (paperTornCount.value > 0) {
+    return `继续撕 · 已撕 ${paperTornCount.value} / ${PAPER_STRIPS.length}`;
+  }
+  return "按住纸片左右划，或逐条点，把它撕碎";
+});
+
+function tearPaperStrip(idx: number) {
+  if (cleared.value || paperBall.value || paperTorn.value[idx]) return;
+  if (!paperStarted) {
+    paperStarted = true;
+    emit("started");
+  }
+  try { uni.vibrateShort(); } catch {}
+  paperTorn.value[idx] = true;
+  const torn = paperTorn.value.filter(Boolean).length;
+  emit(
+    "score-update",
+    Math.round((props.score * Math.max(0, PAPER_STRIPS.length - torn)) / PAPER_STRIPS.length),
+  );
+  if (torn >= PAPER_STRIPS.length) {
+    later(() => {
+      paperBall.value = true;
+    }, 380);
+  }
+}
+
+function throwPaperBall() {
+  if (cleared.value || paperThrown.value || !paperBall.value) return;
+  paperThrown.value = true;
+  try { uni.vibrateShort(); } catch {}
+  cleared.value = true;
+  emit("score-update", 0);
+  later(() => emit("cleared"), 560);
+}
+
+let paperRects: RectBox[] = [];
+let paperRectsMeasuredAt = 0;
+let paperMeasuring = false;
+
+function paperRectsStale() {
+  return !paperRects.length || Date.now() - paperRectsMeasuredAt > RECTS_REFRESH_MS;
+}
+
+/** 量取纸片矩形；回调收到最新 rects 后再命中（兼容小程序异步回调） */
+function measurePaperRects(cb?: (rects: RectBox[]) => void) {
+  paperMeasuring = true;
+  let done = false;
+  const finish = (rects: RectBox[]) => {
+    if (done) return;
+    done = true;
+    paperMeasuring = false;
+    if (rects.length) {
+      paperRects = rects;
+      paperRectsMeasuredAt = Date.now();
+    }
+    if (cb) cb(rects.length ? rects : paperRects);
+  };
+  try {
+    const q = uni.createSelectorQuery();
+    // 复用 setup 缓存的组件作用域：事件回调里 getCurrentInstance() 为 null
+    if (guideScope) q.in(guideScope as any);
+    q.selectAll(".rm-pp-strip")
+      .boundingClientRect((res: any) => finish(normalizeRectResult(res)))
+      .exec((res: any) => finish(normalizeRectResult(res)));
+    later(() => finish([]), 600);
+  } catch {
+    // 量不到矩形时仍支持逐条点击
+    finish([]);
+  }
+}
+
+function paperIndexAt(clientX: number, clientY: number, rects: RectBox[] = paperRects) {
+  return hitRectIndex(rects, clientX, clientY);
+}
+
+function tearPaperAt(clientX: number, clientY: number, rects: RectBox[] = paperRects) {
+  const idx = paperIndexAt(clientX, clientY, rects);
+  if (idx >= 0) tearPaperStrip(idx);
+  return idx >= 0;
+}
+
+function onPaperTouchStart(event: any) {
+  const touch = event.touches && event.touches[0];
+  if (!touch) return;
+  const { clientX, clientY } = touch;
+  // touchstart 重新测量，等矩形回调返回后再命中，避免首帧用旧坐标
+  measurePaperRects((rects) => {
+    tearPaperAt(clientX, clientY, rects);
+  });
+}
+
+function onPaperTouchMove(event: any) {
+  const touch = event.touches && event.touches[0];
+  if (!touch) return;
+  const { clientX, clientY } = touch;
+  // 先用已有 rects 立即命中，滑过即连续撕条；过期或未命中时重测，回调返回后再命中
+  const hit = tearPaperAt(clientX, clientY);
+  if ((!hit || paperRectsStale()) && !paperMeasuring) {
+    measurePaperRects((rects) => {
+      tearPaperAt(clientX, clientY, rects);
+    });
+  }
+}
+
+function onPaperTouchEnd() {
+  // 松手即停
+}
+
+// ═══════════ G: 拍扁 bug ═══════════
+const BUGS = [
+  { word: "内耗", left: 8, top: 8 },
+  { word: "想太多", left: 58, top: 4 },
+  { word: "纠结", left: 32, top: 25 },
+  { word: "比较", left: 76, top: 32 },
+  { word: "后悔", left: 6, top: 46 },
+  { word: "担心", left: 45, top: 52 },
+  { word: "脑补", left: 73, top: 66 },
+  { word: "较劲", left: 20, top: 70 },
+];
+const bugState = ref<number[]>(Array(BUGS.length).fill(0)); // 0 活 1 已拍扁 2 正在拍
+const bugFloats = ref<{ id: number; left: number; top: number }[]>([]);
+let bugFloatId = 0;
+let bugStarted = false;
+
+const bugDoneCount = computed(() => bugState.value.filter((s) => s === 1).length);
+const bugPct = computed(() => Math.round((bugDoneCount.value / BUGS.length) * 100));
+const bugHint = computed(() => {
+  if (cleared.value) return "✦ 拍干净了 · 内耗已释放 ✓";
+  if (bugDoneCount.value > 0) {
+    return `继续拍 · 还剩 ${BUGS.length - bugDoneCount.value} 只`;
+  }
+  return "点一下拍扁一只，把内耗虫拍走";
+});
+
+function spawnBugFloat(bug: { left: number; top: number }) {
+  const id = ++bugFloatId;
+  bugFloats.value.push({ id, left: bug.left + 3, top: bug.top });
+  later(() => {
+    bugFloats.value = bugFloats.value.filter((f) => f.id !== id);
+  }, 650);
+}
+
+function squashBug(idx: number) {
+  if (cleared.value || bugState.value[idx] !== 0) return;
+  if (!bugStarted) {
+    bugStarted = true;
+    emit("started");
+  }
+  try { uni.vibrateShort(); } catch {}
+  bugState.value[idx] = 2;
+  spawnBugFloat(BUGS[idx]);
+  later(() => {
+    bugState.value[idx] = 1;
+    const done = bugState.value.filter((s) => s === 1).length;
+    if (done >= BUGS.length) {
+      cleared.value = true;
+      emit("score-update", 0);
+      later(() => emit("cleared"), 560);
+    } else {
+      emit(
+        "score-update",
+        Math.round((props.score * (BUGS.length - done)) / BUGS.length),
+      );
+    }
+  }, 260);
+}
+
+// ═══════════ H: 戳气球 ═══════════
+const BALLOON_COLORS = ["#FF6659", "#FFD34E", "#7FD8B0", "#7DB8F0", "#FFB8C8"];
+const BALLOONS = [
+  { left: 2, top: 0 },
+  { left: 36, top: 2 },
+  { left: 70, top: 0 },
+  { left: 16, top: 20 },
+  { left: 50, top: 22 },
+  { left: 78, top: 32 },
+  { left: 2, top: 42 },
+  { left: 34, top: 48 },
+  { left: 65, top: 54 },
+  { left: 18, top: 68 },
+].map((pos, i) => ({ ...pos, color: BALLOON_COLORS[i % BALLOON_COLORS.length] }));
+const balloonState = ref<number[]>(Array(BALLOONS.length).fill(0));
+const balloonFloats = ref<{ id: number; left: number; top: number }[]>([]);
+const balloonBits = ref<
+  { id: number; left: number; top: number; color: string; dx: number; dy: number; rot: number }[]
+>([]);
+let balloonFloatId = 0;
+let balloonBitId = 0;
+let balloonStarted = false;
+
+const balloonDoneCount = computed(
+  () => balloonState.value.filter((s) => s === 1).length,
+);
+const balloonPct = computed(() =>
+  Math.round((balloonDoneCount.value / BALLOONS.length) * 100),
+);
+const balloonHint = computed(() => {
+  if (cleared.value) return "✦ 全戳破了 · 内耗已释放 ✓";
+  if (balloonDoneCount.value > 0) {
+    return `继续戳 · 还剩 ${BALLOONS.length - balloonDoneCount.value} 只`;
+  }
+  return "点破每一只气球，把内耗放掉";
+});
+
+function spawnBalloonPop(idx: number) {
+  const balloon = BALLOONS[idx];
+  const fid = ++balloonFloatId;
+  balloonFloats.value.push({ id: fid, left: balloon.left + 4, top: balloon.top - 2 });
+  later(() => {
+    balloonFloats.value = balloonFloats.value.filter((f) => f.id !== fid);
+  }, 650);
+  for (let k = 0; k < 4; k += 1) {
+    const id = ++balloonBitId;
+    const angle = (Math.PI * 2 * k) / 4 + Math.random() * 0.8;
+    balloonBits.value.push({
+      id,
+      left: balloon.left + 7,
+      top: balloon.top + 6,
+      color: balloon.color,
+      dx: Math.round(Math.cos(angle) * (36 + Math.random() * 36)),
+      dy: Math.round(Math.sin(angle) * (36 + Math.random() * 36)),
+      rot: Math.round(-60 + Math.random() * 120),
+    });
+    later(() => {
+      balloonBits.value = balloonBits.value.filter((b) => b.id !== id);
+    }, 560);
+  }
+}
+
+function popBalloon(idx: number) {
+  if (cleared.value || balloonState.value[idx] !== 0) return;
+  if (!balloonStarted) {
+    balloonStarted = true;
+    emit("started");
+  }
+  try { uni.vibrateShort(); } catch {}
+  balloonState.value[idx] = 2;
+  spawnBalloonPop(idx);
+  later(() => {
+    balloonState.value[idx] = 1;
+    const done = balloonState.value.filter((s) => s === 1).length;
+    if (done >= BALLOONS.length) {
+      cleared.value = true;
+      emit("score-update", 0);
+      later(() => emit("cleared"), 560);
+    } else {
+      emit(
+        "score-update",
+        Math.round((props.score * (BALLOONS.length - done)) / BALLOONS.length),
+      );
+    }
+  }, 280);
+}
 </script>
 
 <style scoped>
@@ -846,8 +1425,9 @@ function onPuppyRubEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 80% 0%, rgba(255,180,100,0.18) 0%, transparent 55%),
     radial-gradient(ellipse at 0% 100%, rgba(255,80,40,0.12) 0%, transparent 50%),
@@ -995,7 +1575,7 @@ function onPuppyRubEnd() {
 .rm-cf-log {
   position: absolute;
   background: linear-gradient(90deg, #b09070, #c8a880, #b09070);
-  border: 2rpx solid #1a1a1a;
+  border: 2rpx solid #24201F;
   border-radius: 10rpx;
 }
 .rm-cf-log1 {
@@ -1024,28 +1604,30 @@ function onPuppyRubEnd() {
 .rm-cf-btn {
   margin-top: 12rpx;
   padding: 16rpx 44rpx;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 3rpx 3rpx 0 #1a1a1a;
-  background: #fff;
+  border: 3rpx solid #24201F;
+  border-radius: 999rpx;
+  box-shadow: 6rpx 6rpx 0 #24201F;
+  background: #FFD34E;
+  color: #24201F;
   font-size: 24rpx;
-  font-weight: 700;
+  font-weight: 900;
   letter-spacing: 1rpx;
   transition: all 0.1s;
 }
 .rm-cf-btn:active {
-  transform: translate(2rpx, 2rpx);
-  box-shadow: 1rpx 1rpx 0 #1a1a1a;
+  transform: translate(3rpx, 3rpx);
+  box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .rm-cf-btn.is-venting {
-  background: #1a1a1a;
-  color: #f9f8f6;
-  box-shadow: 3rpx 3rpx 0 #cc4b37;
-  border-color: #cc4b37;
+  background: #FF6659;
+  color: #FFFDF8;
+  box-shadow: 3rpx 3rpx 0 #24201F;
+  border-color: #24201F;
 }
 .rm-cf-btn.is-done {
-  background: #f0efea;
-  color: #999;
-  border-color: #999;
+  background: #F0E9DF;
+  color: #9A8E82;
+  border-color: #C9BFB5;
   box-shadow: none;
   pointer-events: none;
 }
@@ -1054,13 +1636,13 @@ function onPuppyRubEnd() {
   margin-top: 16rpx;
   font-size: 26rpx;
   font-weight: 700;
-  color: #777;
+  color: #6F645C;
   letter-spacing: 1rpx;
 }
 .rm-cf-hint {
   margin-top: 8rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
 }
 
@@ -1069,8 +1651,9 @@ function onPuppyRubEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 20% 10%, rgba(120,200,255,0.15) 0%, transparent 50%),
     radial-gradient(ellipse at 100% 100%, rgba(180,130,255,0.12) 0%, transparent 55%),
@@ -1092,8 +1675,8 @@ function onPuppyRubEnd() {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  border: 2rpx solid #1a1a1a;
-  background: radial-gradient(circle at 35% 28%, #ffffff, #eae8e4 65%);
+  border: 2rpx solid #24201F;
+  background: radial-gradient(circle at 35% 28%, #ffffff, #F4EDE2 65%);
   box-shadow: inset -2rpx -4rpx 8rpx rgba(0,0,0,0.06), inset 4rpx 2rpx 8rpx rgba(255,255,255,0.7);
   transition: all 0.1s;
 }
@@ -1102,9 +1685,9 @@ function onPuppyRubEnd() {
   animation: bbPop 0.3s ease forwards;
 }
 .rm-bb-bub.is-popped {
-  background: #ddd;
+  background: #E5DACA;
   box-shadow: none;
-  border-color: #ccc;
+  border-color: rgba(36, 32, 31, 0.12);
   transform: scale(0.8);
   opacity: 0.25;
   pointer-events: none;
@@ -1142,11 +1725,13 @@ function onPuppyRubEnd() {
 .rm-bb-track {
   flex: 1;
   height: 6rpx;
-  background: #e8e6e0;
+  background: #F3E3C8;
+  border-radius: 999rpx;
+  overflow: hidden;
 }
 .rm-bb-fill {
   height: 100%;
-  background: #1a1a1a;
+  background: #FF6659;
   transition: width 0.3s;
 }
 .rm-bb-pct {
@@ -1158,7 +1743,7 @@ function onPuppyRubEnd() {
 .rm-bb-hint {
   margin-top: 14rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
 }
 
@@ -1167,8 +1752,9 @@ function onPuppyRubEnd() {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 0% 0%, rgba(80,200,190,0.18) 0%, transparent 50%),
     radial-gradient(ellipse at 100% 100%, rgba(60,120,200,0.12) 0%, transparent 55%),
@@ -1179,14 +1765,14 @@ function onPuppyRubEnd() {
 .rm-tb-tub {
   width: 280rpx;
   height: 224rpx;
-  border: 3rpx solid #1a1a1a;
+  border: 3rpx solid #24201F;
   border-top-left-radius: 56rpx;
   border-top-right-radius: 56rpx;
-  border-bottom: 8rpx solid #1a1a1a;
-  background: #f5f4f0;
+  border-bottom: 8rpx solid #24201F;
+  background: #F5F1EA;
   position: relative;
   overflow: hidden;
-  box-shadow: inset 0 -2rpx 0 #1a1a1a;
+  box-shadow: inset 0 -2rpx 0 #24201F;
 }
 
 /* 波浪水面（CSS 双伪元素模拟） */
@@ -1250,7 +1836,7 @@ function onPuppyRubEnd() {
   transform: translate(-50%, -50%);
   font-size: 64rpx;
   font-weight: 900;
-  color: #1a1a1a;
+  color: #24201F;
   text-shadow: 0 0 8rpx rgba(255,255,255,0.5);
   z-index: 5;
   pointer-events: none;
@@ -1268,10 +1854,10 @@ function onPuppyRubEnd() {
   margin-left: -24rpx;
   width: 48rpx;
   height: 24rpx;
-  border: 3rpx solid #1a1a1a;
+  border: 3rpx solid #24201F;
   border-top: none;
   border-radius: 0 0 12rpx 12rpx;
-  background: #555;
+  background: #6F645C;
   z-index: 2;
 }
 .rm-tb-plug {
@@ -1281,11 +1867,11 @@ function onPuppyRubEnd() {
   margin-left: -20rpx;
   width: 40rpx;
   height: 28rpx;
-  background: #1a1a1a;
+  background: #24201F;
   border-radius: 4rpx 4rpx 8rpx 8rpx;
   z-index: 3;
   transition: transform 0.3s, opacity 0.3s;
-  box-shadow: 0 3rpx 0 #000;
+  box-shadow: 0 3rpx 0 rgba(36, 32, 31, 0.5);
 }
 .rm-tb-plug::after {
   content: "";
@@ -1295,7 +1881,7 @@ function onPuppyRubEnd() {
   margin-left: -4rpx;
   width: 8rpx;
   height: 14rpx;
-  border: 2rpx solid #1a1a1a;
+  border: 2rpx solid #24201F;
   border-bottom: none;
   border-radius: 3rpx 3rpx 0 0;
 }
@@ -1307,26 +1893,27 @@ function onPuppyRubEnd() {
 .rm-tb-label {
   margin-top: 28rpx;
   font-size: 26rpx;
-  color: #666;
+  color: #6F645C;
   font-weight: 500;
   letter-spacing: 1rpx;
 }
 .rm-tb-hint {
   margin-top: 8rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
   transition: color 0.3s;
 }
-.rm-tb-hint.is-done { color: #1a1a1a; font-weight: 700; }
+.rm-tb-hint.is-done { color: #24201F; font-weight: 700; }
 
 /* ═══════════ E: 摸狗狗 ═══════════ */
 .rm-pu {
   display: flex;
   flex-direction: column;
   align-items: center;
-  border: 2rpx solid #1a1a1a;
-  box-shadow: 4rpx 4rpx 0 #1a1a1a;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
   background:
     radial-gradient(ellipse at 80% 0%, rgba(255, 200, 110, 0.20) 0%, transparent 55%),
     radial-gradient(ellipse at 0% 100%, rgba(240, 170, 80, 0.14) 0%, transparent 50%),
@@ -1360,7 +1947,7 @@ function onPuppyRubEnd() {
 .rm-pu-heart {
   position: absolute;
   top: 24rpx;
-  color: #e6536f;
+  color: #FF6659;
   pointer-events: none;
   z-index: 6;
   animation: puHeartFloat 1.6s ease-out forwards;
@@ -1374,12 +1961,12 @@ function onPuppyRubEnd() {
 .rm-pu-hint {
   margin-top: 14rpx;
   font-size: 24rpx;
-  color: #666;
+  color: #6F645C;
   letter-spacing: 1rpx;
   transition: color 0.3s;
   text-align: center;
 }
-.rm-pu-hint.is-done { color: #1a1a1a; font-weight: 700; }
+.rm-pu-hint.is-done { color: #24201F; font-weight: 700; }
 .rm-pu-rub-zone {
   position: absolute;
   left: 50%;
@@ -1399,10 +1986,10 @@ function onPuppyRubEnd() {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2rpx dashed rgba(26, 26, 26, 0.4);
+  border: 2rpx dashed rgba(36, 32, 31, 0.4);
   border-radius: 50%;
-  background: rgba(255, 253, 246, 0.72);
-  color: #1a1a1a;
+  background: rgba(255, 253, 248, 0.8);
+  color: #24201F;
   font-size: 20rpx;
   font-weight: 800;
   letter-spacing: 1rpx;
@@ -1412,20 +1999,441 @@ function onPuppyRubEnd() {
 .rm-pu-rub-ring.is-petting {
   transform: scale(1.08);
   border-style: solid;
-  border-color: #cc4b37;
-  color: #cc4b37;
+  border-color: #FF6659;
+  color: #FF6659;
 }
 .rm-pu-progress {
   margin-top: 14rpx;
   width: 340rpx;
   height: 8rpx;
-  border: 2rpx solid #1a1a1a;
-  background: #e8e6e0;
+  border: 2rpx solid #24201F;
+  border-radius: 999rpx;
+  overflow: hidden;
+  background: #F3E3C8;
   box-sizing: border-box;
 }
 .rm-pu-progress-fill {
   height: 100%;
-  background: #cc4b37;
+  background: #FF6659;
   transition: width 0.12s linear;
+}
+
+/* ═══════════ F: 撕纸团 ═══════════ */
+.rm-pp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 214, 160, 0.22) 0%, transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgba(210, 180, 120, 0.14) 0%, transparent 50%),
+    linear-gradient(135deg, #fffbf2 0%, #f6eedd 100%);
+  padding: 32rpx 28rpx 28rpx;
+  position: relative;
+}
+.rm-pp-hint {
+  position: relative;
+  z-index: 2;
+  font-size: 24rpx;
+  color: #6F645C;
+  letter-spacing: 1rpx;
+  margin-bottom: 20rpx;
+  text-align: center;
+  transition: color 0.3s;
+}
+.rm-pp-hint.is-done { color: #24201F; font-weight: 700; }
+.rm-pp-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 420rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rm-paper-sheet {
+  position: relative;
+  display: flex;
+  width: 420rpx;
+  height: 340rpx;
+  border: 3rpx solid #24201F;
+  border-radius: 12rpx;
+  overflow: hidden;
+  box-shadow: 6rpx 6rpx 0 rgba(36, 32, 31, 0.18);
+  background: #FFFDF8;
+  touch-action: none;
+  transform: rotate(-2deg);
+}
+.rm-pp-strip {
+  flex: 1;
+  height: 100%;
+  border-right: 2rpx dashed rgba(36, 32, 31, 0.35);
+  background: linear-gradient(180deg, #FFFDF8 0%, #FBF3E4 100%);
+  transition: background-color 0.15s;
+  box-sizing: border-box;
+}
+.rm-pp-strip:last-child { border-right: none; }
+.rm-pp-strip:active { background: #FFE9B8; }
+.rm-pp-strip.is-torn {
+  background: transparent;
+  border-right-color: transparent;
+  animation: ppTearAway 0.38s ease forwards;
+  pointer-events: none;
+}
+@keyframes ppTearAway {
+  0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(120rpx) rotate(9deg); }
+}
+.rm-pp-word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  margin-top: -42rpx;
+  text-align: center;
+  font-size: 78rpx;
+  font-weight: 900;
+  color: #24201F;
+  letter-spacing: 10rpx;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.rm-pp-ball-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24rpx;
+}
+.rm-pp-ball {
+  position: relative;
+  width: 220rpx;
+  height: 220rpx;
+  border-radius: 50%;
+  border: 4rpx solid #24201F;
+  background: radial-gradient(circle at 34% 28%, #FFFDF8 0%, #F1E4CB 55%, #E2CFAC 100%);
+  box-shadow: 8rpx 8rpx 0 rgba(36, 32, 31, 0.25), inset -14rpx -10rpx 0 rgba(36, 32, 31, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: ppBallIn 0.32s ease;
+}
+.rm-pp-ball::before,
+.rm-pp-ball::after {
+  content: "";
+  position: absolute;
+  background: rgba(36, 32, 31, 0.28);
+  border-radius: 999rpx;
+}
+.rm-pp-ball::before { left: 42rpx; top: 86rpx; width: 70rpx; height: 4rpx; transform: rotate(-24deg); }
+.rm-pp-ball::after { right: 40rpx; bottom: 78rpx; width: 64rpx; height: 4rpx; transform: rotate(28deg); }
+.rm-pp-ball-text {
+  position: relative;
+  z-index: 2;
+  font-size: 30rpx;
+  font-weight: 900;
+  color: #24201F;
+  letter-spacing: 4rpx;
+}
+.rm-pp-ball--pressed { transform: scale(0.95); }
+.rm-pp-ball.is-thrown {
+  animation: ppThrow 0.56s cubic-bezier(0.3, 0.7, 0.4, 1) forwards;
+  pointer-events: none;
+}
+@keyframes ppBallIn {
+  from { opacity: 0; transform: scale(0.4) rotate(-30deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes ppThrow {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+  35% { transform: translate(120rpx, -120rpx) scale(0.9) rotate(160deg); opacity: 1; }
+  100% { transform: translate(320rpx, -300rpx) scale(0.35) rotate(520deg); opacity: 0; }
+}
+.rm-pp-ball-tip {
+  font-size: 22rpx;
+  color: #6F645C;
+  letter-spacing: 1rpx;
+}
+.rm-pp-bar,
+.rm-bug-bar,
+.rm-bl-bar {
+  position: relative;
+  z-index: 2;
+  margin-top: 8rpx;
+  width: 340rpx;
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.rm-pp-track,
+.rm-bug-track,
+.rm-bl-track {
+  flex: 1;
+  height: 8rpx;
+  background: #F3E3C8;
+  border-radius: 999rpx;
+  overflow: hidden;
+}
+.rm-pp-fill,
+.rm-bug-fill,
+.rm-bl-fill {
+  height: 100%;
+  background: #FF6659;
+  transition: width 0.25s;
+  border-radius: 999rpx;
+}
+.rm-pp-pct,
+.rm-bug-pct,
+.rm-bl-pct {
+  font-size: 24rpx;
+  font-weight: 900;
+  min-width: 56rpx;
+  text-align: right;
+  color: #24201F;
+}
+
+/* ═══════════ G: 拍扁 bug ═══════════ */
+.rm-bugs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
+  background:
+    radial-gradient(ellipse at 80% 0%, rgba(130, 220, 170, 0.20) 0%, transparent 55%),
+    radial-gradient(ellipse at 0% 100%, rgba(90, 190, 150, 0.12) 0%, transparent 50%),
+    linear-gradient(135deg, #f6fff9 0%, #e9f8ef 100%);
+  padding: 24rpx 20rpx 28rpx;
+  position: relative;
+}
+.rm-bug-field {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 600rpx;
+}
+.rm-bug-cell {
+  position: absolute;
+  width: 140rpx;
+  height: 120rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rm-bug-body {
+  position: relative;
+  width: 120rpx;
+  height: 104rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s;
+}
+.rm-bug-body:active { transform: scale(0.94); }
+.rm-bug-shell {
+  position: absolute;
+  left: 12rpx;
+  top: 26rpx;
+  width: 96rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  border: 3rpx solid #24201F;
+  background: radial-gradient(circle at 35% 28%, #FFB3A9 0%, #FF7A6D 70%);
+  box-shadow: inset -6rpx -6rpx 0 rgba(36, 32, 31, 0.10);
+}
+.rm-bug-head {
+  position: absolute;
+  left: 41rpx;
+  top: 6rpx;
+  width: 38rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  border: 3rpx solid #24201F;
+  background: #FFD34E;
+  z-index: 2;
+  box-sizing: border-box;
+}
+.rm-bug-head::before,
+.rm-bug-head::after {
+  content: "";
+  position: absolute;
+  top: 10rpx;
+  width: 6rpx;
+  height: 6rpx;
+  border-radius: 50%;
+  background: #24201F;
+}
+.rm-bug-head::before { left: 7rpx; }
+.rm-bug-head::after { right: 7rpx; }
+.rm-bug-leg {
+  position: absolute;
+  width: 34rpx;
+  height: 4rpx;
+  border-radius: 999rpx;
+  background: #24201F;
+  z-index: 0;
+}
+.rm-bug-leg-l1 { left: -8rpx; top: 40rpx; transform: rotate(24deg); }
+.rm-bug-leg-l2 { left: -8rpx; top: 74rpx; transform: rotate(-24deg); }
+.rm-bug-leg-r1 { right: -8rpx; top: 40rpx; transform: rotate(-24deg); }
+.rm-bug-leg-r2 { right: -8rpx; top: 74rpx; transform: rotate(24deg); }
+.rm-bug-ant {
+  position: absolute;
+  top: -6rpx;
+  width: 22rpx;
+  height: 4rpx;
+  border-radius: 999rpx;
+  background: #24201F;
+}
+.rm-bug-ant-l { left: 34rpx; transform: rotate(-42deg); }
+.rm-bug-ant-r { right: 34rpx; transform: rotate(42deg); }
+.rm-bug-word {
+  position: relative;
+  z-index: 3;
+  margin-top: 22rpx;
+  font-size: 22rpx;
+  font-weight: 900;
+  color: #FFFDF8;
+  letter-spacing: 1rpx;
+  text-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.35);
+  white-space: nowrap;
+}
+.rm-bug-body.is-squashing {
+  animation: bugSquash 0.26s ease forwards;
+  pointer-events: none;
+}
+.rm-bug-body.is-squashed {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes bugSquash {
+  0% { transform: scale(1, 1); opacity: 1; }
+  45% { transform: scale(1.32, 0.22) translateY(30rpx); opacity: 1; }
+  100% { transform: scale(1.4, 0.12) translateY(38rpx); opacity: 0; }
+}
+.rm-bug-float,
+.rm-bl-float {
+  position: absolute;
+  z-index: 8;
+  font-size: 30rpx;
+  font-weight: 900;
+  color: #24201F;
+  pointer-events: none;
+  animation: rmPopFloat 0.65s ease-out forwards;
+}
+@keyframes rmPopFloat {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+  25% { opacity: 1; transform: translate(-50%, -16rpx) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -70rpx) scale(1); }
+}
+.rm-bug-hint,
+.rm-bl-hint {
+  position: relative;
+  z-index: 2;
+  margin-top: 14rpx;
+  font-size: 24rpx;
+  color: #6F645C;
+  letter-spacing: 1rpx;
+  text-align: center;
+}
+.rm-bug-hint.is-done,
+.rm-bl-hint.is-done { color: #24201F; font-weight: 700; }
+
+/* ═══════════ H: 戳气球 ═══════════ */
+.rm-bl {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 4rpx solid #24201F;
+  border-radius: 28rpx;
+  box-shadow: 8rpx 8rpx 0 #24201F;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 160, 180, 0.20) 0%, transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgba(255, 200, 120, 0.14) 0%, transparent 50%),
+    linear-gradient(135deg, #fff8fa 0%, #ffedf2 100%);
+  padding: 24rpx 20rpx 28rpx;
+  position: relative;
+}
+.rm-balloon-field {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 660rpx;
+}
+.rm-bl-cell {
+  position: absolute;
+  width: 128rpx;
+  height: 172rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.rm-bl-balloon {
+  position: relative;
+  width: 96rpx;
+  height: 112rpx;
+  border-radius: 50% 50% 50% 50% / 46% 46% 54% 54%;
+  border: 3rpx solid #24201F;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 34%),
+    var(--bl-color, #FF6659);
+  box-shadow: inset -8rpx -8rpx 0 rgba(36, 32, 31, 0.10), 4rpx 6rpx 0 rgba(36, 32, 31, 0.14);
+  transition: transform 0.1s;
+  box-sizing: border-box;
+}
+.rm-bl-balloon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -10rpx;
+  width: 0;
+  height: 0;
+  margin-left: -8rpx;
+  border-left: 8rpx solid transparent;
+  border-right: 8rpx solid transparent;
+  border-top: 12rpx solid #24201F;
+}
+.rm-bl-balloon:active { transform: scale(0.94); }
+.rm-bl-shine {
+  position: absolute;
+  left: 16rpx;
+  top: 18rpx;
+  width: 12rpx;
+  height: 24rpx;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  transform: rotate(-18deg);
+}
+.rm-bl-string {
+  width: 3rpx;
+  height: 44rpx;
+  background: #24201F;
+  border-radius: 999rpx;
+  margin-top: 8rpx;
+  transition: opacity 0.12s ease;
+}
+.rm-bl-string.is-popped { opacity: 0; }
+.rm-bl-balloon.is-popping { animation: blPop 0.28s ease forwards; }
+.rm-bl-balloon.is-popped { opacity: 0; pointer-events: none; }
+@keyframes blPop {
+  0% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(1.28); opacity: 0.95; }
+  100% { transform: scale(1.5) translateY(-12rpx); opacity: 0; }
+}
+.rm-bl-bit {
+  position: absolute;
+  z-index: 7;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 3rpx;
+  pointer-events: none;
+  opacity: 0;
+  animation: blBitFly 0.56s ease-out forwards;
+}
+@keyframes blBitFly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
 }
 </style>

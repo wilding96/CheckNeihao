@@ -1,15 +1,18 @@
 <template>
     <view class="wk-page">
+        <image class="page-paper-bg" src="/static/home-art/bg-paper-cream.jpg" mode="aspectFill" aria-hidden="true" />
+        <view class="page-paper-glow" aria-hidden="true"></view>
         <TopNavBar
             title="内耗周报"
             :tag="streak > 1 ? `已连续 ${streak} 天` : ''"
+            variant="cream"
             @back="goBack"
         />
 
         <view class="wk-body">
             <!-- 未解锁态 -->
             <view v-if="!unlocked" class="wk-lock">
-                <text class="wk-lock-icon">🔒</text>
+                <image class="wk-lock-icon wk-lock-icon--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
                 <text class="wk-lock-title">周报尚未解锁</text>
                 <text class="wk-lock-desc">累计打卡满 7 天解锁（当前 {{ totalChecked }}/7）</text>
             </view>
@@ -18,7 +21,11 @@
             <template v-else>
                 <WeeklyReport />
                 <view v-if="!hasData" class="wk-lock">
-                    <text class="wk-lock-icon">🗓</text>
+                    <image
+                        class="wk-lock-icon wk-lock-icon--img"
+                        src="/static/home-art/icon_calendar.png"
+                        mode="aspectFit"
+                    />
                     <text class="wk-lock-title">本周还没有打卡记录</text>
                     <text class="wk-lock-desc">回首页答一道今天的题，明天就能攒数据</text>
                 </view>
@@ -45,6 +52,10 @@ onMounted(() => {
 });
 
 const goBack = () => {
+    if (getCurrentPages().length <= 1) {
+        uni.reLaunch({ url: "/pages/home/index" });
+        return;
+    }
     uni.navigateBack({
         fail: () => uni.reLaunch({ url: "/pages/home/index" }),
     });
@@ -58,20 +69,44 @@ onShareAppMessage(() => ({
 
 <style>
 page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
 }
 </style>
 
 <style scoped>
 .wk-page {
-    background-color: #f9f8f6;
+    background-color: #FFF6EA;
     min-height: 100vh;
-    color: #1a1a1a;
+    color: #24201F;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
+    position: relative;
+}
+.page-paper-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+.page-paper-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 380rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, #FFEEC6 0%, rgba(255, 238, 198, 0) 100%);
 }
 .wk-body {
+    position: relative;
+    z-index: 1;
     padding: 24rpx 48rpx 80rpx;
 }
 
@@ -82,22 +117,28 @@ page {
     align-items: center;
     gap: 12rpx;
     padding: 100rpx 40rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
-    background: #fff;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
+    background: #FFFDF8;
 }
 .wk-lock-icon {
     font-size: 64rpx;
+}
+.wk-lock-icon--img {
+    width: 76rpx;
+    height: 76rpx;
+    display: block;
 }
 .wk-lock-title {
     font-size: 30rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 .wk-lock-desc {
     font-size: 22rpx;
-    color: #999;
+    color: #6F645C;
     letter-spacing: 1rpx;
 }
 </style>

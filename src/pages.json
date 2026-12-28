@@ -11,7 +11,7 @@
       "path": "pages/mood-card/index",
       "style": {
         "navigationBarTitleText": "心情卡",
-        "navigationBarBackgroundColor": "#F7EFE6",
+        "navigationBarBackgroundColor": "#FFF9F0",
         "navigationBarTextStyle": "black",
         "navigationStyle": "custom"
       }
@@ -20,7 +20,7 @@
       "path": "pages/mood-card/gallery",
       "style": {
         "navigationBarTitleText": "我的展柜",
-        "navigationBarBackgroundColor": "#F9F8F6",
+        "navigationBarBackgroundColor": "#FFF6EA",
         "navigationBarTextStyle": "black",
         "navigationStyle": "custom"
       }
@@ -56,7 +56,10 @@
     {
       "path": "pages/result/index",
       "style": {
-        "navigationBarTitleText": "检测结果"
+        "navigationBarTitleText": "检测结果",
+        "navigationStyle": "custom",
+        "navigationBarBackgroundColor": "#FFF9F0",
+        "backgroundColor": "#FFF6EA"
       }
     },
     {
@@ -65,31 +68,52 @@
         "navigationBarTitleText": "只想释放",
         "navigationStyle": "custom"
       }
+    },
+    {
+      "path": "pages/locker/index",
+      "style": {
+        "navigationBarTitleText": "烦恼寄存柜",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/weather-jar/index",
+      "style": {
+        "navigationBarTitleText": "情绪天气瓶",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/popup/index",
+      "style": {
+        "navigationBarTitleText": "脑内弹窗拦截器",
+        "navigationStyle": "custom"
+      }
     }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "内耗实验室",
-    "navigationBarBackgroundColor": "#F8F8F8",
-    "backgroundColor": "#F8F8F8"
+    "navigationBarBackgroundColor": "#FFF9F0",
+    "backgroundColor": "#FFF6EA"
   },
   "tabBar": {
     "color": "#746E68",
-    "selectedColor": "#1A1A1A",
-    "backgroundColor": "#FFFFFF",
+    "selectedColor": "#24201F",
+    "backgroundColor": "#FFF6EA",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "不内耗",
-        "iconPath": "static/tabbar/calm.png",
-        "selectedIconPath": "static/tabbar/calm-active.png"
+        "text": "实验室",
+        "iconPath": "static/tabbar/lab.png",
+        "selectedIconPath": "static/tabbar/lab-active.png"
       },
       {
         "pagePath": "pages/mood-card/index",
         "text": "心情卡",
-        "iconPath": "static/tabbar/mood-card.png",
-        "selectedIconPath": "static/tabbar/mood-card-active.png"
+        "iconPath": "static/tabbar/mood.png",
+        "selectedIconPath": "static/tabbar/mood-active.png"
       }
     ]
   }

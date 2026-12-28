@@ -74,7 +74,7 @@
             <view class="rs-trigger-btn">
                 <view class="rs-trigger-ring rs-trigger-ring-outer"></view>
                 <view class="rs-trigger-ring rs-trigger-ring-inner"></view>
-                <view class="rs-trigger-icon"></view>
+                <image class="rs-trigger-icon rs-trigger-icon--img" src="/static/home-art/release-trigger.png" mode="aspectFit" />
             </view>
             <text class="rs-trigger-hint">释放内耗</text>
         </view>
@@ -119,10 +119,21 @@
 
     <!-- 底部操作 -->
     <slot name="footer" />
+
+    <!-- 新手漫游引导（一次性；由结果页 guide-enabled 开启） -->
+    <GuideTour
+        v-model:visible="resultGuideVisible"
+        :steps="resultGuideSteps"
+        storage-key="neihao_guide_result_v1"
+        :scope="guideScope"
+        finish-label="知道啦"
+        @finish="resultGuideVisible = false"
+        @skip="resultGuideVisible = false"
+    />
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, getCurrentInstance, nextTick, onMounted, onBeforeUnmount } from "vue";
 import { useRelease } from "@/composables/use-release";
 import { useUnlocks } from "@/composables/use-unlocks";
 import { useAnalytics } from "@/composables/use-analytics";
@@ -131,6 +142,8 @@ import ReleaseMachine from "@/components/release-machine.vue";
 import PetMascot from "@/components/pet-mascot.vue";
 import { getDailyPetTeam } from "@/composables/use-pet-companion";
 import type { PetAction } from "@/data/desktop-pets";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 
 const props = withDefaults(defineProps<{
     headerLabel: string;
@@ -150,6 +163,8 @@ const props = withDefaults(defineProps<{
     isDaily?: boolean;
     /** 隐藏判词卡片（每日诊断卡已承担洞察职责时使用） */
     hideVerdict?: boolean;
+    /** 是否启用结果页新手引导（仅结果页传 true，0 分蛋场景不弹） */
+    guideEnabled?: boolean;
 }>(), {
     scoreUnit: "",
     personalDiagnosis: "",
@@ -159,6 +174,7 @@ const props = withDefaults(defineProps<{
     showShareBar: false,
     isDaily: false,
     hideVerdict: false,
+    guideEnabled: false,
 });
 
 defineEmits<{
@@ -349,10 +365,34 @@ function onReleaseCleared() {
     clearingPhase.value = "healing";
 }
 
+// ===== 新手漫游引导（一次性） =====
+const RESULT_GUIDE_KEY = "neihao_guide_result_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const resultGuideVisible = ref(false);
+const resultGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".rs-release-trigger",
+        text: `读完判词，点一下这里的「释放内耗」，把今天的 ${Math.round(props.score)}% 内耗清零。`,
+    },
+]);
+let resultGuideAttempted = false;
+
+function maybeShowResultGuide() {
+    if (resultGuideAttempted) return;
+    resultGuideAttempted = true;
+    if (!props.guideEnabled) return;
+    if (!props.isScored) return;
+    if (clearingPhase.value !== "idle") return;
+    if (hasSeenGuide(RESULT_GUIDE_KEY)) return;
+    resultGuideVisible.value = true;
+}
+
 onMounted(() => {
     randomize();
     startCountUp();
     setTimeout(startLightning, 200);
+    nextTick(() => maybeShowResultGuide());
 });
 
 onBeforeUnmount(() => {
@@ -376,13 +416,13 @@ onBeforeUnmount(() => {
 .rs-print-block {
     width: 10rpx;
     height: 10rpx;
-    background: #1a1a1a;
+    background: #24201F;
     flex-shrink: 0;
 }
 .rs-print-line {
     flex: 1;
     height: 2rpx;
-    background: #1a1a1a;
+    background: #24201F;
     margin: 0 12rpx;
 }
 
@@ -397,12 +437,12 @@ onBeforeUnmount(() => {
     font-size: 20rpx;
     font-weight: 900;
     letter-spacing: 5rpx;
-    color: #888;
+    color: #6F645C;
 }
 .rs-header-right {
     font-size: 20rpx;
     font-weight: 500;
-    color: #bbb;
+    color: #9A8E82;
     letter-spacing: 2rpx;
 }
 
@@ -413,8 +453,11 @@ onBeforeUnmount(() => {
     align-items: center;
     padding: 56rpx 40rpx 44rpx;
     margin-bottom: 40rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
+    background: #FFFDF8;
+    color: #24201F;
     position: relative;
     overflow: hidden;
 }
@@ -431,48 +474,50 @@ onBeforeUnmount(() => {
 }
 
 .rs-score-pet-label {
-    color: rgba(26, 26, 26, 0.55);
+    color: rgba(36, 32, 31, 0.55);
     font-size: 14rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
 }
 
-.rs-score-zone.score-neon .rs-score-pet-label,
+.rs-score-zone.score-neon .rs-score-pet-label {
+    color: rgba(36, 32, 31, 0.6);
+}
 .rs-score-zone.score-fever .rs-score-pet-label {
-    color: rgba(255, 255, 255, 0.62);
+    color: rgba(255, 253, 248, 0.85);
 }
 
 .rs-score-zone.score-faded {
-    background: linear-gradient(135deg, #e4e3df, #f0efe9);
+    background: linear-gradient(135deg, #F4EDE2, #FFF9F0);
 }
 .rs-score-zone.score-faded .rs-score-num,
 .rs-score-zone.score-faded .rs-score-unit,
 .rs-score-zone.score-faded .rs-score-label {
-    color: #6a6a6a;
+    color: #6F645C;
     letter-spacing: 6rpx;
 }
 
 .rs-score-zone.score-neon {
-    background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a);
+    background: linear-gradient(180deg, #FFF6E4, #FFF0F3, #FFE9B8);
     animation: neonBreathe 8s ease-in-out infinite;
 }
 .rs-score-zone.score-neon .rs-score-num {
-    color: #c8c0ff;
+    color: #24201F;
     text-shadow:
-        3rpx 0 0 #ff00cc,
-        -3rpx 0 0 #0066ff;
+        3rpx 0 0 #FFB8C8,
+        -3rpx 0 0 #FFD34E;
 }
 .rs-score-zone.score-neon .rs-score-unit,
 .rs-score-zone.score-neon .rs-score-label {
-    color: #9999cc;
+    color: #6F645C;
 }
 
 .rs-score-zone.score-fever {
     background: radial-gradient(
         ellipse at center,
-        #5a1608 0%,
-        #3a0e05 40%,
-        #0a0100 100%
+        #FF6659 0%,
+        #FF857B 45%,
+        #FFB8C8 100%
     );
     animation: feverShake 0.15s ease infinite alternate;
 }
@@ -484,21 +529,21 @@ onBeforeUnmount(() => {
     z-index: 2;
     background: repeating-linear-gradient(
         0deg,
-        rgba(255, 255, 255, 0.05) 0,
-        rgba(255, 255, 255, 0.05) 2rpx,
+        rgba(255, 253, 248, 0.12) 0,
+        rgba(255, 253, 248, 0.12) 2rpx,
         transparent 2rpx,
         transparent 6rpx
     );
 }
 .rs-score-zone.score-fever .rs-score-num {
-    color: #ff9980;
+    color: #FFFDF8;
     text-shadow:
-        4rpx 4rpx 0 rgba(255, 30, 0, 0.4),
-        -2rpx -2rpx 0 rgba(255, 60, 0, 0.3);
+        4rpx 4rpx 0 rgba(36, 32, 31, 0.35),
+        -2rpx -2rpx 0 rgba(36, 32, 31, 0.15);
 }
 .rs-score-zone.score-fever .rs-score-unit,
 .rs-score-zone.score-fever .rs-score-label {
-    color: #cc6a5a;
+    color: #FFFDF8;
 }
 
 .rs-score-num {
@@ -529,8 +574,8 @@ onBeforeUnmount(() => {
 }
 
 @keyframes neonBreathe {
-    0%, 100% { background: linear-gradient(180deg, #1a1a3e, #2a0a4e, #3e0a2a); }
-    50% { background: linear-gradient(180deg, #12122e, #220a40, #480a30); }
+    0%, 100% { background: linear-gradient(180deg, #FFF6E4, #FFF0F3, #FFE9B8); }
+    50% { background: linear-gradient(180deg, #FFEEC6, #FFE4EC, #FFD9A0); }
 }
 @keyframes feverShake {
     0% { transform: translate(0, 0); }
@@ -543,11 +588,13 @@ onBeforeUnmount(() => {
 
 /* 判词卡片 */
 .rs-verdict {
-    background: #1a1a1a;
+    background: #FFFDF8;
     padding: 44rpx 40rpx 140rpx 40rpx;
     margin-bottom: 110rpx;
-    border: 2rpx solid #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    border: 4rpx solid #24201F;
+    border-radius: 28rpx;
+    box-shadow: 8rpx 8rpx 0 #24201F;
+    color: #24201F;
     position: relative;
     overflow: visible;
 }
@@ -555,7 +602,7 @@ onBeforeUnmount(() => {
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #ff8a70;
+    color: #FF6659;
     display: block;
     margin-bottom: 8rpx;
     text-align: center;
@@ -563,7 +610,7 @@ onBeforeUnmount(() => {
 .rs-verdict-title {
     font-size: 28rpx;
     font-weight: 700;
-    color: #f9f8f6;
+    color: #24201F;
     display: block;
     margin-bottom: 20rpx;
     text-align: center;
@@ -581,8 +628,8 @@ onBeforeUnmount(() => {
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #ff8a70;
-    border: 2rpx solid #ff8a70;
+    color: #FF6659;
+    border: 2rpx solid #FF6659;
     padding: 4rpx 18rpx;
     margin-bottom: 18rpx;
     transform: rotate(-2deg);
@@ -590,7 +637,7 @@ onBeforeUnmount(() => {
 .rs-persona-name {
     font-size: 46rpx;
     font-weight: 900;
-    color: #f9f8f6;
+    color: #24201F;
     letter-spacing: 4rpx;
     line-height: 1.2;
     text-align: center;
@@ -600,8 +647,8 @@ onBeforeUnmount(() => {
 .rs-prescription {
     margin-top: 8rpx;
     margin-bottom: 24rpx;
-    border-left: 4rpx solid #cc4b37;
-    background: rgba(204, 75, 55, 0.1);
+    border-left: 4rpx solid #FF6659;
+    background: rgba(255, 102, 89, 0.1);
     padding: 20rpx 24rpx;
     display: flex;
     flex-direction: column;
@@ -611,30 +658,30 @@ onBeforeUnmount(() => {
     font-size: 18rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #ff8a70;
+    color: #FF6659;
 }
 .rs-prescription-text {
     font-size: 24rpx;
     line-height: 1.8;
-    color: #f0ece4;
+    color: #24201F;
     font-weight: 500;
 }
 .rs-verdict-diagnosis {
     font-size: 24rpx;
     line-height: 1.8;
-    color: #f0c040;
+    color: #24201F;
     display: block;
     margin-bottom: 24rpx;
     text-align: center;
     font-style: italic;
     padding: 16rpx 20rpx;
-    border-left: 4rpx solid #f0c040;
-    background: rgba(240, 192, 64, 0.06);
+    border-left: 4rpx solid #FFD34E;
+    background: rgba(255, 211, 78, 0.22);
 }
 .rs-verdict-text {
     font-size: 24rpx;
     line-height: 1.9;
-    color: #aaa;
+    color: #6F645C;
     text-align: justify;
     font-weight: 500;
 }
@@ -698,33 +745,10 @@ onBeforeUnmount(() => {
     border: 2rpx solid transparent;
     pointer-events: none;
 }
-.rs-trigger-icon {
-    position: relative;
-    width: 64rpx;
-    height: 64rpx;
-}
-.rs-trigger-icon::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 6rpx;
-    height: 36rpx;
-    border-radius: 3rpx;
-}
-.rs-trigger-icon::after {
-    content: "";
-    position: absolute;
-    bottom: 6rpx;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 38rpx;
-    height: 18rpx;
-    border-width: 6rpx;
-    border-style: solid;
-    border-top: none;
-    border-radius: 0 0 22rpx 22rpx;
+.rs-trigger-icon--img {
+    width: 96rpx;
+    height: 96rpx;
+    display: block;
 }
 .rs-trigger-hint {
     margin-top: 8rpx;
@@ -777,14 +801,6 @@ onBeforeUnmount(() => {
     animation: ringCounter 4s linear infinite;
 }
 .lt-theme.theme-a .rs-trigger-icon { animation: a-icon 3s ease-in-out infinite; }
-.lt-theme.theme-a .rs-trigger-icon::before {
-    background: #ffffff;
-    box-shadow: 0 0 8rpx rgba(255, 255, 255, 0.6);
-}
-.lt-theme.theme-a .rs-trigger-icon::after {
-    border-color: #ffffff;
-    filter: drop-shadow(4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3)) drop-shadow(-4rpx 4rpx 4rpx rgba(255, 255, 255, 0.3));
-}
 @keyframes a-icon { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
 .lt-theme.theme-a .rs-trigger-hint {
     color: #5599cc;
@@ -806,7 +822,7 @@ onBeforeUnmount(() => {
 
 /* 主题 B：黑白极简 */
 .lt-theme.theme-b .rs-trigger-btn {
-    background: radial-gradient(circle at 40% 35%, #fafafa 0%, #e8e4df 50%, #d5d0ca 100%);
+    background: radial-gradient(circle at 40% 35%, #FFFDF8 0%, #FFF6EA 50%, #FFE9C8 100%);
     box-shadow: 0 2rpx 20rpx rgba(0, 0, 0, 0.06), 0 0 0 1rpx rgba(0, 0, 0, 0.04), inset 0 1rpx 0 rgba(255, 255, 255, 0.8);
     animation: b-breath 3s ease-in-out infinite;
 }
@@ -819,8 +835,8 @@ onBeforeUnmount(() => {
 }
 .lt-theme.theme-b .rs-trigger-ring-inner {
     width: 136rpx; height: 136rpx;
-    border-top: 1rpx solid #1a1a1a;
-    border-bottom: 1rpx solid #1a1a1a;
+    border-top: 1rpx solid #24201F;
+    border-bottom: 1rpx solid #24201F;
     border-left: 1rpx solid rgba(0, 0, 0, 0.15);
     border-right: 1rpx solid rgba(0, 0, 0, 0.15);
     filter: drop-shadow(0 0 4rpx rgba(0, 0, 0, 0.1));
@@ -828,24 +844,16 @@ onBeforeUnmount(() => {
 }
 .lt-theme.theme-b .rs-trigger-ring-outer {
     width: 162rpx; height: 162rpx;
-    border-top: 1rpx solid #1a1a1a;
-    border-right: 1rpx solid #1a1a1a;
+    border-top: 1rpx solid #24201F;
+    border-right: 1rpx solid #24201F;
     border-left: 1rpx solid rgba(0, 0, 0, 0.05);
     border-bottom: 1rpx solid rgba(0, 0, 0, 0.05);
     filter: drop-shadow(0 0 3rpx rgba(0, 0, 0, 0.08));
     animation: ringCounter 5s linear infinite;
 }
 .lt-theme.theme-b .rs-trigger-icon { animation: b-icon 4s ease-in-out infinite; }
-.lt-theme.theme-b .rs-trigger-icon::before {
-    background: #1a1a1a;
-    box-shadow: 0 0 4rpx rgba(0, 0, 0, 0.15);
-}
-.lt-theme.theme-b .rs-trigger-icon::after {
-    border-color: #1a1a1a;
-    filter: drop-shadow(3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15)) drop-shadow(-3rpx 3rpx 4rpx rgba(0, 0, 0, 0.15));
-}
 @keyframes b-icon { 0%, 100% { opacity: 1; } 50% { opacity: 0.75; } }
-.lt-theme.theme-b .rs-trigger-hint { color: #4a4a4a; font-weight: 300; letter-spacing: 6rpx; }
+.lt-theme.theme-b .rs-trigger-hint { color: #6F645C; font-weight: 300; letter-spacing: 6rpx; }
 .lt-theme.theme-b .bolt-group {
     filter: drop-shadow(0 0 4rpx rgba(255,255,255,0.3)) drop-shadow(0 0 8rpx rgba(255,255,255,0.1));
     pointer-events: none;
@@ -882,7 +890,7 @@ onBeforeUnmount(() => {
 }
 .rs-share-bar-text {
     font-size: 20rpx;
-    color: #ccc;
+    color: #C9BFB5;
     letter-spacing: 4rpx;
     font-weight: 400;
 }

@@ -87,8 +87,16 @@ export function useAnswerInteraction(dFeedbackPool: string[] = DEFAULT_D_FEEDBAC
         }
     }
 
-    /** 正常选中：写入选中态 + 反馈文案（D 逃逸口用轮换文案覆盖） */
-    function select(idx: number, feedback: string, isEscapeOption: boolean) {
+    /**
+     * 正常选中：写入选中态 + 反馈文案（D 逃逸口用轮换文案覆盖）
+     * lock 默认 true（quiz 一选即锁）；daily 传 false 允许提交前改选
+     */
+    function select(
+        idx: number,
+        feedback: string,
+        isEscapeOption: boolean,
+        lock = true,
+    ) {
         selectedOptionIndex.value = idx;
         if (isEscapeOption) {
             systemFeedback.value = dPool[dFeedbackIndex % dPool.length];
@@ -96,7 +104,7 @@ export function useAnswerInteraction(dFeedbackPool: string[] = DEFAULT_D_FEEDBAC
         } else {
             systemFeedback.value = feedback;
         }
-        isLocked.value = true;
+        if (lock) isLocked.value = true;
     }
 
     /** B/C 选中释放粒子（D 不放） */
@@ -113,10 +121,11 @@ export function useAnswerInteraction(dFeedbackPool: string[] = DEFAULT_D_FEEDBAC
         const emojiCount = 1 + Math.floor(Math.random() * 2);
         const emojiPicks = emojis.sort(() => Math.random() - 0.5).slice(0, emojiCount);
         for (let e = 0; e < emojiCount; e++) pool.push(emojiPicks[e]);
+        // 新 tokens：B 选黄 / 粉，C 选粉 / 珊瑚红
         const palette =
             idx === 1
-                ? ["rgba(248,208,120,0.95)", "rgba(228,168,72,0.88)", "rgba(252,220,148,0.82)", "rgba(216,152,56,0.9)", "rgba(240,188,104,0.86)"]
-                : ["rgba(104,216,192,0.95)", "rgba(136,224,208,0.88)", "rgba(88,188,176,0.82)", "rgba(152,232,216,0.86)", "rgba(120,216,200,0.9)"];
+                ? ["rgba(255,211,78,0.95)", "rgba(255,184,200,0.92)", "rgba(255,228,140,0.9)", "rgba(255,166,120,0.9)", "rgba(255,211,78,0.85)"]
+                : ["rgba(255,184,200,0.95)", "rgba(255,102,89,0.9)", "rgba(255,205,214,0.92)", "rgba(255,211,78,0.88)", "rgba(255,140,130,0.9)"];
         const ps: Particle[] = [];
         for (let i = 0; i < count; i++) {
             ps.push({

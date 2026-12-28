@@ -1,6 +1,11 @@
 <template>
     <view class="gallery-page">
-        <TopNavBar title="我的展柜" @back="goBack" />
+        <image
+            class="gallery-bg"
+            :src="galleryBg"
+            mode="aspectFill"
+        />
+        <TopNavBar title="我的展柜" @back="goBack" variant="cream" />
         <view class="gallery-header">
             <text class="eyebrow">NEI HAO · COLLECTION</text>
             <text class="count">{{ headerCount }}</text>
@@ -30,11 +35,13 @@
                         class="wall-slot"
                         @click="openPreview(card)"
                     >
-                        <MoodCardView
-                            :card="card"
-                            side="front"
-                            :width="wallCardWidth"
-                        />
+                        <view class="wall-card-scale">
+                            <MoodCardView
+                                :card="card"
+                                side="front"
+                                :width="600"
+                            />
+                        </view>
                     </view>
                     <view
                         v-for="n in emptySlotCount"
@@ -73,7 +80,6 @@
                     @touchstart="onTouchStart"
                     @touchend="onTouchEnd"
                 >
-                    <view class="stage-light" />
                     <view class="coverflow">
                         <view
                             v-for="(card, index) in stageCards"
@@ -82,7 +88,6 @@
                             :class="coverClass(index)"
                             @click="handleCardClick(index)"
                         >
-                            <view class="slide-halo" />
                             <MoodCardView
                                 :card="card"
                                 side="front"
@@ -91,7 +96,6 @@
                             <view class="card-ground-shadow" />
                         </view>
                     </view>
-                    <view class="shelf" />
                     <view class="stage-nav">
                         <text class="nav-arrow" @click.stop="prevCard"
                             >‹</text
@@ -133,6 +137,11 @@
         </view>
 
         <view v-if="previewCard" class="preview" @click="closePreview">
+            <image
+                class="preview-bg"
+                :src="MOOD_GALLERY_STAGE_BG"
+                mode="aspectFill"
+            />
             <view class="preview-card" @click.stop="togglePreviewSide">
                 <MoodCardView
                     :card="previewCard"
@@ -155,16 +164,36 @@
             >
             <MoodCardPoster ref="posterRef" :card="previewCard" />
         </view>
+
+        <!-- 新手漫游引导（一次性；空展柜不弹不写） -->
+        <GuideTour
+            v-model:visible="galleryGuideVisible"
+            :steps="galleryGuideSteps"
+            storage-key="neihao_guide_gallery_v1"
+            :scope="guideScope"
+            finish-label="知道啦"
+            @finish="galleryGuideVisible = false"
+            @skip="galleryGuideVisible = false"
+        />
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, nextTick, onMounted, getCurrentInstance } from "vue";
 import { onShareAppMessage, onShow } from "@dcloudio/uni-app";
 import MoodCardView from "@/components/mood-card.vue";
 import MoodCardPoster from "@/components/mood-card-poster.vue";
 import TopNavBar from "@/components/top-nav-bar.vue";
-import type { MoodCard, MoodCardKind } from "@/data/mood-cards";
+import GuideTour from "@/components/guide-tour.vue";
+import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
+import type {
+    MoodCard,
+    MoodCardKind,
+} from "@/data/mood-cards";
+import {
+    MOOD_GALLERY_STAGE_BG,
+    MOOD_GALLERY_WALL_BG,
+} from "@/data/mood-cards";
 import {
     loadMoodCards,
     patchStoredMoodCard,
@@ -174,6 +203,30 @@ import {
 type GalleryFilter = "all" | MoodCardKind;
 
 const cards = ref<MoodCard[]>([]);
+
+// ===== 新手漫游引导（一次性；空展柜不弹不写） =====
+const GALLERY_GUIDE_KEY = "neihao_guide_gallery_v1";
+const guideInstance = getCurrentInstance();
+const guideScope = guideInstance ? guideInstance.proxy : undefined;
+const galleryGuideVisible = ref(false);
+const galleryGuideSteps = computed<GuideStep[]>(() => [
+    {
+        target: ".mode-switch",
+        text: "展柜有两种摆法：「图鉴墙」一墙看全，「展台」一张张翻。",
+    },
+    {
+        target: ".wall-slot",
+        text: "点卡片就能放大预览、保存分享图；底部「重新演示」会清空展柜，慎点。",
+    },
+]);
+
+function maybeShowGalleryGuide() {
+    if (!cards.value.length) return;
+    if (hasSeenGuide(GALLERY_GUIDE_KEY)) return;
+    if (galleryGuideVisible.value) return;
+    galleryGuideVisible.value = true;
+}
+
 const viewMode = ref<"wall" | "stage">("wall");
 const filterKind = ref<GalleryFilter>("all");
 const activeIndex = ref(0);
@@ -182,13 +235,18 @@ const previewSide = ref<"front" | "back">("front");
 const savingPreview = ref(false);
 const posterRef = ref<any>(null);
 
-const wallCardWidth = 210;
 const emptySlotCount = 3;
 
 const stageCards = computed<MoodCard[]>(() =>
     filterKind.value === "all"
         ? cards.value
         : cards.value.filter((card) => card.kind === filterKind.value),
+);
+
+const galleryBg = computed(() =>
+    viewMode.value === "stage"
+        ? MOOD_GALLERY_STAGE_BG
+        : MOOD_GALLERY_WALL_BG,
 );
 
 const kindCounts = computed(() => ({
@@ -382,7 +440,7 @@ function resetDemo() {
         title: "重新演示",
         content: "会清空本地已收藏的心情卡，重新走一遍教程流程。",
         confirmText: "重新开始",
-        confirmColor: "#CC4B37",
+        confirmColor: "#FF6659",
         success: (result) => {
             if (!result.confirm) return;
             resetMoodCards();
@@ -392,7 +450,14 @@ function resetDemo() {
     });
 }
 
-onShow(refresh);
+onShow(() => {
+    refresh();
+    nextTick(() => maybeShowGalleryGuide());
+});
+
+onMounted(() => {
+    nextTick(() => maybeShowGalleryGuide());
+});
 
 onShareAppMessage(() => ({
     title: "来看看我的心情卡展柜",
@@ -411,15 +476,28 @@ onShareAppMessage(() => ({
     padding: 0 0 42rpx;
     box-sizing: border-box;
     overflow: hidden;
-    background-color: #f9f8f6;
-    color: #1a1a1a;
+    background-color: #fff6ea;
+    color: #24201F;
+}
+
+/* 展柜底图：图鉴墙 / 展台两张 9:16 手绘底图铺满整页 */
+.gallery-bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
 }
 
 .gallery-header {
     position: relative;
     z-index: 1;
     padding: 20rpx 44rpx 18rpx;
-    border-bottom: 3rpx solid #1a1a1a;
+    border-bottom: 3rpx solid #24201F;
     margin-bottom: 20rpx;
 }
 
@@ -427,14 +505,14 @@ onShareAppMessage(() => ({
     font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
     font-size: 20rpx;
     letter-spacing: 2rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .count {
     display: block;
     margin-top: 10rpx;
     font-size: 22rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .gallery-stage {
@@ -445,17 +523,6 @@ onShareAppMessage(() => ({
     align-items: center;
     justify-content: center;
     perspective: 1800rpx;
-}
-
-.stage-light {
-    position: absolute;
-    top: 4%;
-    left: 50%;
-    width: 760rpx;
-    height: 900rpx;
-    transform: translateX(-50%);
-    background: radial-gradient(ellipse at 50% 20%, rgba(255, 214, 170, 0.32) 0%, rgba(255, 214, 170, 0) 62%);
-    pointer-events: none;
 }
 
 .coverflow {
@@ -515,24 +582,6 @@ onShareAppMessage(() => ({
     transform: translateX(500rpx) scale(0.64) rotateY(-20deg);
 }
 
-.slide-halo {
-    position: absolute;
-    top: 8%;
-    left: 50%;
-    width: 560rpx;
-    height: 640rpx;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(255, 244, 228, 0.7) 0%, rgba(255, 244, 228, 0) 68%);
-    opacity: 0;
-    transition: opacity 0.45s ease;
-    pointer-events: none;
-}
-
-.cover-card.is-active .slide-halo {
-    opacity: 1;
-}
-
 .card-ground-shadow {
     position: absolute;
     bottom: 4rpx;
@@ -542,25 +591,6 @@ onShareAppMessage(() => ({
     transform: translateX(-50%);
     border-radius: 50%;
     background: radial-gradient(ellipse, rgba(88, 64, 54, 0.2) 0%, rgba(88, 64, 54, 0) 70%);
-    pointer-events: none;
-}
-
-.shelf {
-    position: absolute;
-    bottom: 74rpx;
-    left: 50%;
-    width: 620rpx;
-    height: 2rpx;
-    transform: translateX(-50%);
-    background: linear-gradient(
-        90deg,
-        rgba(196, 140, 100, 0) 0%,
-        rgba(196, 140, 100, 0.34) 22%,
-        rgba(196, 140, 100, 0.52) 50%,
-        rgba(196, 140, 100, 0.34) 78%,
-        rgba(196, 140, 100, 0) 100%
-    );
-    box-shadow: 0 0 30rpx rgba(255, 208, 160, 0.4);
     pointer-events: none;
 }
 
@@ -578,14 +608,14 @@ onShareAppMessage(() => ({
     padding: 10rpx 26rpx;
     font-size: 44rpx;
     line-height: 1;
-    color: #1a1a1a;
-    border: 2rpx solid #1a1a1a;
-    background: #fffdf6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    color: #24201F;
+    border: 2rpx solid #24201F;
+    background: #FFFDF8;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 .nav-arrow:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 0 0 0 #1a1a1a;
+    box-shadow: 0 0 0 #24201F;
 }
 
 .nav-counter {
@@ -593,7 +623,7 @@ onShareAppMessage(() => ({
     font-size: 21rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #555;
+    color: #6F645C;
     text-align: center;
 }
 
@@ -618,14 +648,14 @@ onShareAppMessage(() => ({
     font-size: 38rpx;
     font-weight: 900;
     letter-spacing: 4rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 .empty-copy {
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: #666;
+    color: #6F645C;
     text-align: center;
 }
 
@@ -637,19 +667,19 @@ onShareAppMessage(() => ({
     height: 88rpx;
     margin-top: 36rpx;
     padding: 0;
-    border: 2rpx solid #1a1a1a;
-    border-radius: 0;
-    background: #fffdf6;
-    color: #1a1a1a;
+    border: 3rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #FFD34E;
+    color: #24201F;
     font-size: 27rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    box-shadow: 6rpx 6rpx 0 #24201F;
 }
 
 .empty-button:active {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    transform: translate(3rpx, 3rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .empty-button::after {
@@ -668,12 +698,13 @@ onShareAppMessage(() => ({
 .footer-hint {
     font-size: 21rpx;
     letter-spacing: 1rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .reset-link {
     font-size: 21rpx;
-    color: #666;
+    color: #FF6659;
+    font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 6rpx;
 }
@@ -689,39 +720,57 @@ onShareAppMessage(() => ({
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background-color: #f9f8f6;
+    background-color: #fff6ea;
+}
+
+.preview-bg {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
 }
 
 .preview-card {
+    position: relative;
+    z-index: 1;
     transform: scale(0.96);
     transition: transform 0.3s ease;
 }
 
 .preview-actions {
+    position: relative;
+    z-index: 1;
     margin-top: 30rpx;
 }
 
 .preview-save {
     display: inline-block;
     padding: 16rpx 38rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 0;
-    background: #fffdf6;
+    background: #FFFDF8;
     font-size: 24rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
-    box-shadow: 4rpx 4rpx 0 #1a1a1a;
+    color: #24201F;
+    box-shadow: 4rpx 4rpx 0 #24201F;
 }
 .preview-save:active {
     transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .preview-hint {
+    position: relative;
+    z-index: 1;
     margin-top: 26rpx;
     font-size: 22rpx;
-    color: #666;
+    color: #6F645C;
 }
 
 .mode-switch {
@@ -734,10 +783,10 @@ onShareAppMessage(() => ({
 
 .mode-switch__track {
     display: flex;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 0;
-    background: #fffdf6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .mode-switch__item {
@@ -746,13 +795,13 @@ onShareAppMessage(() => ({
     font-size: 25rpx;
     font-weight: 700;
     letter-spacing: 2rpx;
-    color: #666;
+    color: #6F645C;
     transition: background 0.25s ease, color 0.25s ease;
 }
 
 .mode-switch__item.is-active {
-    background: #1a1a1a;
-    color: #f9f8f6;
+    background: #24201F;
+    color: #fff6ea;
 }
 
 .filter-row {
@@ -770,32 +819,32 @@ onShareAppMessage(() => ({
     align-items: center;
     gap: 8rpx;
     padding: 10rpx 22rpx;
-    border: 2rpx solid #1a1a1a;
+    border: 2rpx solid #24201F;
     border-radius: 0;
-    background: #fffdf6;
-    box-shadow: 2rpx 2rpx 0 #1a1a1a;
+    background: #FFFDF8;
+    box-shadow: 2rpx 2rpx 0 #24201F;
 }
 
 .filter-chip--active {
-    border-color: #cc4b37;
-    background: #fdeeea;
-    box-shadow: 2rpx 2rpx 0 #cc4b37;
+    border-color: #FF6659;
+    background: rgba(255, 102, 89, 0.1);
+    box-shadow: 2rpx 2rpx 0 #FF6659;
 }
 
 .filter-chip__label {
     font-size: 24rpx;
     letter-spacing: 1rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 .filter-chip__count {
     font-size: 20rpx;
-    color: #888;
+    color: #8B7F74;
 }
 
 .filter-chip--active .filter-chip__label,
 .filter-chip--active .filter-chip__count {
-    color: #b8462f;
+    color: #FF6659;
 }
 
 .wall {
@@ -818,6 +867,20 @@ onShareAppMessage(() => ({
     width: 210rpx;
     height: 280rpx;
     flex-shrink: 0;
+    /* 圆章/投影略超出 210×280，留给 grid gap，不裁切 */
+    overflow: visible;
+}
+
+/* 图鉴墙小卡：600×800 设计尺寸整体等比缩到 210×280（scale 0.35），
+   避免固定 rpx 圆角/字号在 210rpx 宽度下溢出裁切 */
+.wall-card-scale {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 600rpx;
+    height: 800rpx;
+    transform: scale(0.35);
+    transform-origin: top left;
 }
 
 .wall-slot--empty {
@@ -825,15 +888,15 @@ onShareAppMessage(() => ({
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2rpx dashed rgba(26, 26, 26, 0.35);
+    border: 2rpx dashed rgba(36, 32, 31, 0.35);
     border-radius: 0;
-    background: rgba(255, 255, 255, 0.45);
+    background: rgba(255, 253, 248, 0.45);
 }
 
 .wall-slot__hint {
     font-size: 22rpx;
     letter-spacing: 2rpx;
-    color: #888;
+    color: #8B7F74;
 }
 
 .stage-empty {
@@ -851,14 +914,14 @@ onShareAppMessage(() => ({
     font-size: 34rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #1a1a1a;
+    color: #24201F;
 }
 
 .stage-empty__copy {
     margin-top: 14rpx;
     font-size: 24rpx;
     line-height: 1.7;
-    color: #666;
+    color: #6F645C;
     text-align: center;
 }
 </style>

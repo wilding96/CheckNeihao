@@ -424,3 +424,31 @@ export function getRecordForDate(date: Date): DailyRecord | undefined {
   const dateStr = date.toDateString();
   return getDailyRecords().find((r) => r.date === dateStr);
 }
+
+// ===== 内耗等级三档（今日诊断屏） =====
+
+/** 每日一题分数分档：≥25 极度 / 12–24 轻度 / ≤11 正常 */
+export type NeihaoBand = "high" | "mid" | "low";
+
+export function getScoreBand(score: number): NeihaoBand {
+  if (score >= 25) return "high";
+  if (score >= 12) return "mid";
+  return "low";
+}
+
+export interface NeihaoLevelCounts {
+  high: number;
+  mid: number;
+  low: number;
+}
+
+/** daily_records 累计天数按当日分数分档统计（跳过/0 分计入正常档） */
+export function getLevelCounts(): NeihaoLevelCounts {
+  const counts: NeihaoLevelCounts = { high: 0, mid: 0, low: 0 };
+  for (const record of getDailyRecords()) {
+    if (!record.answered) continue;
+    const score = typeof record.score === "number" ? record.score : 0;
+    counts[getScoreBand(score)]++;
+  }
+  return counts;
+}

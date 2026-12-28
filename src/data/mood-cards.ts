@@ -40,6 +40,12 @@ export interface MoodCard {
 
 export const MOOD_CARD_BACK_IMAGE = "/static/mood-cards/back.jpg";
 
+/** 展柜底图：图鉴墙（奶油暖黄墙面 + 云朵彩虹橘猫） */
+export const MOOD_GALLERY_WALL_BG = "/static/mood-cards/gallery-wall.jpg";
+
+/** 展柜底图：展台（暖黄聚光灯 + 低矮圆形展台） */
+export const MOOD_GALLERY_STAGE_BG = "/static/mood-cards/gallery-stage.jpg";
+
 export const MOOD_CARD_TEMPLATES: Record<MoodCardKind, MoodCardTemplate> = {
     normal: {
         kind: "normal",
@@ -68,6 +74,57 @@ export const MOOD_CARD_SPECIES_LABEL: Record<PetSpecies, string> = {
     cat: "猫",
     pig: "猪",
     bear: "熊",
+};
+
+/** 心情卡新设计稿物种展示名（橘猫 / 粉猪 / 棕熊）；旧表保留给分享图沿用 */
+export const MOOD_CARD_SPECIES_DISPLAY: Record<PetSpecies, string> = {
+    cat: "橘猫",
+    pig: "粉猪",
+    bear: "棕熊",
+};
+
+/** 正面右下角压卡角圆形印章的中文简称 */
+export const MOOD_CARD_SPECIES_SEAL: Record<PetSpecies, string> = {
+    cat: "喵",
+    pig: "猪",
+    bear: "熊",
+};
+
+/** 心情卡新 IP 透明插画（猫 / 猪 / 熊均走设计稿新插画） */
+export const MOOD_CARD_ART = {
+    catIdle: "/static/mood-cards/art/cat-idle.png",
+    catLie: "/static/mood-cards/art/cat-lie.png",
+    catAvatar: "/static/mood-cards/art/cat-avatar.png",
+    pigLie: "/static/mood-cards/art/pig-lie.png",
+    pigAvatar: "/static/mood-cards/art/pig-avatar.png",
+    bearFront: "/static/mood-cards/art/bear-front.png",
+} as const;
+
+export interface MoodCardSpeciesArt {
+    /** 卡片正面主角插画（无则走 PetMascot） */
+    lie: string;
+    /** 背面处方笺头像（贴纸 / 头像图，无则走 PetMascot badge） */
+    avatar: string;
+    /** 头像是否自带奶油方框贴纸（橘猫头像从设计稿整块裁切） */
+    sticker: boolean;
+}
+
+export const MOOD_CARD_SPECIES_ART: Record<PetSpecies, MoodCardSpeciesArt | null> = {
+    cat: {
+        lie: MOOD_CARD_ART.catLie,
+        avatar: MOOD_CARD_ART.catAvatar,
+        sticker: true,
+    },
+    bear: {
+        lie: MOOD_CARD_ART.bearFront,
+        avatar: MOOD_CARD_ART.bearFront,
+        sticker: false,
+    },
+    pig: {
+        lie: MOOD_CARD_ART.pigLie,
+        avatar: MOOD_CARD_ART.pigAvatar,
+        sticker: true,
+    },
 };
 
 /** 处方笺背面：每个物种的今日建议 */

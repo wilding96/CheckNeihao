@@ -12,7 +12,11 @@
     "test:tabbar": "node --test tests/tabbar.test.mjs",
     "test:cats": "node --test tests/desktop-pets.test.mjs tests/pet-companion-ui.test.mjs",
     "test:mood": "node --test tests/mood-cards.test.mjs",
-    "test:mood-weather": "node --test tests/mood-weather.test.mjs"
+    "test:mood-weather": "node --test tests/mood-weather.test.mjs",
+    "test:home": "node --test tests/home-stats.test.mjs tests/home-entries.test.mjs",
+    "test:daily": "node --test tests/daily-flow.test.mjs",
+    "test:guide": "node --test tests/guide-tour.test.mjs",
+    "test:ui-skin": "node --test tests/ui-skin.test.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-4080420251103001",
