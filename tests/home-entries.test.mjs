@@ -190,9 +190,14 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
     assert.match(home, /saveHomeEntryOffset/);
     assert.match(home, /pickNextQuizScene/);
     assert.match(home, /看今日诊断/);
-    assert.match(home, /今日已打卡，去心情卡抽一张/);
-    assert.match(home, /每天一张，收进你的展柜/);
-    assert.match(home, /今日已打卡，明天再来/);
+    // 3D 首屏新文案：主按钮未答态使用 HOME3D_ART.startButton，已答态同款胶囊「看今日诊断」；
+    // 云朵贴纸 / 掌机 / 玻璃瓶入口文案与情绪天气标签
+    assert.match(home, /HOME3D_ART\.startButton/);
+    assert.match(home, /hero-start-done/);
+    assert.match(home, /解压释放/);
+    assert.match(home, /情绪寄存/);
+    assert.match(home, /今天 · \$\{weather\}｜连续 \$\{streak\.value\} 天/);
+    assert.match(home, /未记录/);
     assert.match(home, /mode=fish/);
     assert.match(home, /switchTab/);
     assert.match(home, /\/pages\/mood-card\/index/);
@@ -210,7 +215,17 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
     );
     assert.equal(rainbowPng.readUInt32BE(16), rainbowPng.readUInt32BE(20), "彩虹图标应为方版");
     assert.match(read("scripts/generate-home-rainbow-icon.mjs"), /icon_rainbow_square\.png/);
-    assert.match(home, /START_BUTTON_DONE_SRC/);
+    // 3D 素材入口：新素材统一走 HOME3D_ART（src/data/home-3d-art.ts），不再引用旧 HOME_MARKS / ROBOT / START_BUTTON_DONE
+    assert.match(home, /from "@\/data\/home-3d-art"/);
+    assert.match(home, /HOME3D_ART\.tray/);
+    assert.match(home, /HOME3D_ART\.hamster/);
+    assert.match(home, /HOME3D_ART\.bubble|hero-bubble/);
+    assert.match(home, /HOME3D_ART\.cloud/);
+    assert.match(home, /HOME3D_ART\.console/);
+    assert.match(home, /HOME3D_ART\.bottle/);
+    assert.match(home, /HOME3D_ART\.robot/);
+    assert.match(home, /HOME3D_ART\.wordmark/);
+    assert.doesNotMatch(home, /START_BUTTON_DONE_SRC/);
     assert.match(home, /trackHomeEntry/);
     // 3 个新入口：标签 / 图标引用 / 跳转路径 / 到期徽标
     assert.match(home, /label: "寄存柜", icon: HOME_ICON\.locker/);
@@ -242,8 +257,9 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
         "hero-mascot--pressed",
         "today-options-swap--pressed",
         "today-option--pressed",
-        "stat-card--pressed",
-        "robot-banner--pressed",
+        "hero-robot--pressed",
+        "hero-status-hit--pressed",
+        "hero-entry--pressed",
         "hero-next--pressed",
         "mood-option--pressed",
         "mood-reselect--pressed",
@@ -271,6 +287,94 @@ test("首页接入：已答态文案 / 换一批持久化 / hover-class / 埋点
         '"mood_" + key',
     ]) {
         assert.ok(home.includes(entry), `缺少埋点入口 ${entry}`);
+    }
+});
+
+test("3D 首屏：perspective/preserve-3d 舞台、4 图层错层、2D 兜底、mood 弹层在 3D 容器外", () => {
+    const home = read("src/pages/home/index.vue");
+    // 舞台与 4 个绝对定位图层
+    assert.match(home, /class="hero-stage"/);
+    assert.match(home, /class="hero-world"/);
+    for (const layer of ["base", "mascot", "bubble", "cta"]) {
+        assert.match(home, new RegExp(`class="hero-layer hero-layer--${layer}"`));
+    }
+    const stageRule = home.match(/\.hero-stage\s*\{([^}]*)\}/);
+    assert.ok(stageRule, "缺少 .hero-stage 规则");
+    assert.match(stageRule[1], /perspective:\s*1200rpx/);
+    assert.doesNotMatch(
+        stageRule[1],
+        /(?:^|[;\s])(transform|overflow|filter|opacity|isolation|mix-blend-mode|clip-path|mask|contain|backdrop-filter)\s*:/,
+        ".hero-stage 不能带 grouping / transform 属性",
+    );
+    const worldRule = home.match(/\.hero-world\s*\{([^}]*)\}/);
+    assert.ok(worldRule, "缺少 .hero-world 规则");
+    assert.match(worldRule[1], /transform-style:\s*preserve-3d/);
+    assert.doesNotMatch(
+        worldRule[1],
+        /(?:^|[;\s])(transform|overflow|filter|opacity|isolation|mix-blend-mode|clip-path|mask|contain|backdrop-filter)\s*:/,
+        ".hero-world 不能带 grouping / transform 属性",
+    );
+    // translateZ 四档错开 + rotateX/rotateY
+    for (const z of ["-24rpx", "24rpx", "46rpx", "68rpx"]) {
+        assert.match(home, new RegExp(`translate3d\\([^)]*${z.replace("-", "\\-")}\\)`), `缺少 translateZ ${z}`);
+    }
+    assert.match(home, /rotateX\(/);
+    assert.match(home, /rotateY\(/);
+    // 每个图层先写 2D transform（兜底）再写 3D transform
+    for (const layer of ["base", "mascot", "bubble", "cta"]) {
+        const layerRule = home.match(new RegExp(`\\.hero-layer--${layer}\\s*\\{([^}]*)\\}`));
+        assert.ok(layerRule, `缺少 .hero-layer--${layer}`);
+        const body = layerRule[1];
+        const t2d = body.search(/transform:\s*(?!translate3d)/);
+        const t3d = body.search(/transform:\s*translate3d/);
+        assert.ok(t2d >= 0 && t3d > t2d, `.hero-layer--${layer} 缺少 2D→3D 兜底顺序`);
+    }
+    // 阴影错开：底框 / 仓鼠 / 按钮用叶子 drop-shadow，气泡用 box-shadow
+    assert.match(home, /\.hero-base-img\s*\{[^}]*filter:\s*drop-shadow/);
+    assert.match(home, /\.hero-mascot-img\s*\{[^}]*filter:\s*drop-shadow/);
+    assert.match(home, /\.hero-start-img\s*\{[^}]*filter:\s*drop-shadow/);
+    assert.match(home, /\.hero-bubble\s*\{[^}]*box-shadow/);
+    // 仓鼠层裁切；连击粒子层独立，不在带 drop-shadow 的仓鼠层内
+    assert.match(home, /\.hero-mascot-clip\s*\{[^}]*clip-path:\s*polygon/);
+    const mascotLayerBlock = home.slice(
+        home.indexOf('class="hero-layer hero-layer--mascot"'),
+        home.indexOf('class="hero-layer hero-layer--bubble"'),
+    );
+    assert.ok(!mascotLayerBlock.includes("hero-burst-layer"), "连击粒子层不应放进带 drop-shadow 的仓鼠层");
+    assert.match(home, /class="hero-burst-layer"/);
+    // perspective 不在 .nh-page / .hero 上；fixed 情绪天气弹层挂 .nh-page 直属、位于舞台之外
+    const pageRule = home.match(/\.nh-page\s*\{([^}]*)\}/);
+    assert.ok(pageRule && !/perspective/.test(pageRule[1]), ".nh-page 不能设 perspective");
+    const heroRule = home.match(/\.hero\s*\{([^}]*)\}/);
+    assert.ok(heroRule && !/perspective|overflow/.test(heroRule[1]), ".hero 不能设 perspective / overflow");
+    const moodHook = home.indexOf("        </view>\n\n        <!-- ========== 情绪天气浮层");
+    const moodPanelIdx = home.indexOf('class="mood-panel"');
+    assert.ok(moodHook > 0 && moodPanelIdx > moodHook, "情绪天气浮层应在舞台 / .nh-page 内容之后");
+    assert.match(home, /\.mood-panel\s*\{[^}]*position:\s*fixed/);
+    assert.ok(!/\.mood-fab/.test(home), "旧 FAB 样式应已移除");
+    // reduced-motion：关动画但保留静态 3D（不把 perspective / transform 重置为 none）
+    const reduced = home.slice(home.indexOf("@media (prefers-reduced-motion: reduce)"));
+    assert.match(reduced, /\.hero-mascot-anim/);
+    assert.match(reduced, /\.hero-burst-layer\s*\{\s*display:\s*none/);
+    assert.ok(!/perspective:\s*none|transform:\s*none/.test(reduced));
+    // 状态行三热区 / 戳一戳 / 气泡 / 三入口
+    assert.match(home, /class="hero-robot"[\s\S]*@click\.stop="onRobotBannerTap"/);
+    assert.match(home, /@click\.stop="onStatAnsweredTap"/);
+    assert.match(home, /@click\.stop="onStatNeihaoTap"/);
+    assert.match(home, /@click\.stop="pokeLead"/);
+    assert.match(home, /\{\{\s*speechText\s*\}\}/);
+    assert.match(home, /class="hero-entry hero-entry--cloud mood-zone"/);
+    assert.match(home, /@click="onConsoleEntryTap"/);
+    assert.match(home, /@click="onBottleEntryTap"/);
+    assert.match(home, /class="hero-entry-due"/);
+    assert.match(home, /function onConsoleEntryTap\(\)[\s\S]*?onEntryTap\("relax"\)/);
+    assert.match(home, /function onBottleEntryTap\(\)[\s\S]*?onEntryTap\("locker"\)/);
+    // 3D 素材文件齐备且非空
+    for (const f of ["tray", "hamster", "start-button", "cloud", "console", "bottle", "robot", "wordmark"]) {
+        assert.ok(
+            readFileSync(resolvePath(root, `src/static/home-3d/${f}.png`)).length > 0,
+            `缺少 home-3d/${f}.png`,
+        );
     }
 });
 

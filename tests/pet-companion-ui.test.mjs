@@ -100,7 +100,9 @@ test("第一批页面统一使用共享宠物组件和今日小队", () => {
         assert.match(source, /PetMascot/);
         assert.match(source, /getDailyPetTeam/);
     }
-    assert.match(home, /HomeMascot/);
+    // 3D 重做后首屏仓鼠改用烘焙素材 HOME3D_ART.hamster（旧 HomeMascot 不再挂在首页）
+    assert.match(home, /HOME3D_ART\.hamster/);
+    assert.match(home, /hero-mascot/);
     assert.match(home, /variant="badge"/);
     assert.match(answer, /今日陪答员/);
     assert.match(result, /观察员/);
