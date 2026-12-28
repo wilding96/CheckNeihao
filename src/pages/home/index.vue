@@ -62,16 +62,22 @@
 
         <!-- ========== 今日选项（5 格整块容器 + 竖分隔线） ========== -->
         <view class="section">
-            <view class="today-options" :class="swapRollClass">
+            <view class="today-options" :class="swapRootClass">
                 <view class="today-options-pill"><text>今日选项</text></view>
                 <view class="today-options-swap" hover-class="today-options-swap--pressed" :hover-stay-time="60" @click="onSwapEntries">
                     <text>换一批</text>
                     <text class="today-options-swap-ico">↻</text>
                 </view>
-                <view class="today-options-row">
-                    <template v-for="(entry, i) in orderedEntries" :key="entry.key">
+                <view class="today-options-row" :class="swapPhaseClass">
+                    <template v-for="(entry, i) in displayEntries" :key="entry.key">
                         <view v-if="i > 0" class="today-options-divider" aria-hidden="true"></view>
-                        <view class="today-option" hover-class="today-option--pressed" :hover-stay-time="60" @click="onEntryTap(entry.key)">
+                        <view
+                            class="today-option"
+                            :class="'today-option--slot-' + i"
+                            hover-class="today-option--pressed"
+                            :hover-stay-time="60"
+                            @click="onEntryTap(entry.key)"
+                        >
                             <view class="today-option-icon-wrap">
                                 <image class="today-option-icon" :src="entry.icon" mode="aspectFit" />
                                 <view v-if="entry.key === 'daily' && hasAnswered" class="entry-done"><text>✓</text></view>
@@ -534,6 +540,7 @@ function clearHomeFxTimers() {
         clearTimeout(pokeLineTimer);
         pokeLineTimer = null;
     }
+    resetSwapIdle();
 }
 
 onHide(() => {
@@ -603,13 +610,66 @@ const entryOffset = ref(0);
 const orderedEntries = computed(() =>
     getEntryBatch(entryOffset.value).map((key) => entryDefs[key]),
 );
-// 「换一批」整行滚动洗牌：swapTick 为 0（首次/回读 offset）不播；之后奇偶交替两套 keyframes，
-// 连点必重播（不靠 setTimeout 清 class、不重建节点、不改 :key）。
-const swapTick = ref(0);
-const swapRollClass = computed(() => {
-    if (swapTick.value === 0) return "";
-    return swapTick.value % 2 === 1 ? "today-options--roll-a" : "today-options--roll-b";
+// 「换一批」老虎机两段式：out（旧排 5 格按列错峰滚出）→ 切新批 → in（新排 5 格依次滚入回弹落定）。
+// 阶段用 class 驱动；奇偶两套「同名不同 keyframes」保证连点/连续两轮都能重播（不重建节点、不改 :key）。
+// 每段都 < 600ms，整段 220 + 500 = 720ms；所有动画只动 transform / opacity。
+type SwapPhase = "idle" | "out" | "in";
+const SWAP_OUT_MS = 140;
+const SWAP_OUT_STEP_MS = 20;
+const SWAP_IN_MS = 300;
+const SWAP_IN_STEP_MS = 50;
+const SWAP_OUT_TOTAL_MS = SWAP_OUT_MS + SWAP_OUT_STEP_MS * 4; // 220ms
+const SWAP_IN_TOTAL_MS = SWAP_IN_MS + SWAP_IN_STEP_MS * 4; // 500ms
+const swapPhase = ref<SwapPhase>("idle");
+const swapRound = ref(0);
+// 非 idle 时的渲染快照：out 阶段持有被换下的旧排，in 阶段持有新排（idle 回落到 orderedEntries）
+const swapSnapshot = ref<Entry[] | null>(null);
+let swapOutTimer: ReturnType<typeof setTimeout> | null = null;
+let swapInTimer: ReturnType<typeof setTimeout> | null = null;
+const displayEntries = computed<Entry[]>(
+    () => swapSnapshot.value ?? orderedEntries.value,
+);
+const swapRootClass = computed(() => {
+    if (swapRound.value === 0) return "";
+    return swapRound.value % 2 === 1 ? "today-options--swap-a" : "today-options--swap-b";
 });
+const swapPhaseClass = computed(() => {
+    if (swapPhase.value === "out") return "today-options-row--out";
+    if (swapPhase.value === "in") return "today-options-row--in";
+    return "";
+});
+
+// H5 命中 reduced-motion 时直接换数据、不设延迟；小程序端无可靠 window.matchMedia（可能缺失/恒 false），
+// 这里按未开启处理，由 CSS @media (prefers-reduced-motion: reduce) 关动画 + 两段 timer 总时长兜底。
+function prefersReducedMotion(): boolean {
+    try {
+        if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+            return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        }
+    } catch {
+        // 环境不支持 matchMedia：按未开启处理
+    }
+    return false;
+}
+
+function clearSwapTimers() {
+    if (swapOutTimer !== null) {
+        clearTimeout(swapOutTimer);
+        swapOutTimer = null;
+    }
+    if (swapInTimer !== null) {
+        clearTimeout(swapInTimer);
+        swapInTimer = null;
+    }
+}
+
+// 清理（onHide / onUnload / onBeforeUnmount）与 reduced-motion 兜底：phase 复位 idle，显示回到最新 orderedEntries
+function resetSwapIdle() {
+    clearSwapTimers();
+    swapPhase.value = "idle";
+    swapSnapshot.value = null;
+}
+
 // 寄存柜到期件数（首页 onShow 刷新，>0 时在「寄存柜」格右上角显示小圆点）
 const dueCount = ref(0);
 function refreshDueCount() {
@@ -617,10 +677,33 @@ function refreshDueCount() {
 }
 
 function onSwapEntries() {
-    swapTick.value += 1;
+    // 每次点击都照旧前进一批、持久化并埋点一次（与动画阶段无关，连点不丢数据）
+    const outgoing = displayEntries.value.slice();
     const next = nextEntryOffset(entryOffset.value);
     entryOffset.value = saveHomeEntryOffset(next);
     trackHomeEntry("swap", { offset: entryOffset.value });
+
+    // 重入：清掉上一轮 timer，从当前正在展示的那一排立刻重新滚出，结束后落入最新的 orderedEntries
+    clearSwapTimers();
+    if (prefersReducedMotion()) {
+        swapPhase.value = "idle";
+        swapSnapshot.value = null;
+        return;
+    }
+
+    swapSnapshot.value = outgoing;
+    swapRound.value += 1;
+    swapPhase.value = "out";
+    swapOutTimer = setTimeout(() => {
+        swapOutTimer = null;
+        swapSnapshot.value = orderedEntries.value.slice();
+        swapPhase.value = "in";
+        swapInTimer = setTimeout(() => {
+            swapInTimer = null;
+            swapPhase.value = "idle";
+            swapSnapshot.value = null;
+        }, SWAP_IN_TOTAL_MS);
+    }, SWAP_OUT_TOTAL_MS);
 }
 
 function onEntryTap(key: HomeEntryKey) {
@@ -1213,46 +1296,134 @@ page {
     display: flex;
     align-items: stretch;
 }
-/* 换一批：整行滚入 + ↻ 转一圈（奇偶两套同名不同 keyframes，连点必重播；不加 overflow / 模糊 / fill-mode） */
-.today-options--roll-a .today-options-row {
-    animation: slotRowRollA 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+/* 换一批：老虎机两段式（旧排按列错峰滚出 → 新排 5 格依次滚入回弹落定）
+   - out: .today-option 140ms ease-in，每列延迟 20ms（总 220ms）
+   - in:  .today-option 300ms，每列延迟 50ms（总 500ms）
+   - 奇偶两套「同名不同 keyframes」保证连点/连续两轮必重播；fill-mode: both 让延迟期间停在各段起点
+   - 只动 transform / opacity；不加 overflow / 模糊 / will-change */
+.today-options--swap-a .today-options-row--out .today-option {
+    animation: slotCellOutA 0.14s ease-in both;
 }
-.today-options--roll-b .today-options-row {
-    animation: slotRowRollB 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+.today-options--swap-b .today-options-row--out .today-option {
+    animation: slotCellOutB 0.14s ease-in both;
 }
-@keyframes slotRowRollA {
+.today-options--swap-a .today-options-row--in .today-option {
+    animation: slotCellInA 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.today-options--swap-b .today-options-row--in .today-option {
+    animation: slotCellInB 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* 按列错峰：从左到右 out 每列 +20ms / in 每列 +50ms（选择器带根奇偶类，特异性与上面一致且在后覆盖 delay） */
+.today-options--swap-a .today-options-row--out .today-option--slot-0,
+.today-options--swap-b .today-options-row--out .today-option--slot-0 {
+    animation-delay: 0ms;
+}
+.today-options--swap-a .today-options-row--out .today-option--slot-1,
+.today-options--swap-b .today-options-row--out .today-option--slot-1 {
+    animation-delay: 20ms;
+}
+.today-options--swap-a .today-options-row--out .today-option--slot-2,
+.today-options--swap-b .today-options-row--out .today-option--slot-2 {
+    animation-delay: 40ms;
+}
+.today-options--swap-a .today-options-row--out .today-option--slot-3,
+.today-options--swap-b .today-options-row--out .today-option--slot-3 {
+    animation-delay: 60ms;
+}
+.today-options--swap-a .today-options-row--out .today-option--slot-4,
+.today-options--swap-b .today-options-row--out .today-option--slot-4 {
+    animation-delay: 80ms;
+}
+.today-options--swap-a .today-options-row--in .today-option--slot-0,
+.today-options--swap-b .today-options-row--in .today-option--slot-0 {
+    animation-delay: 0ms;
+}
+.today-options--swap-a .today-options-row--in .today-option--slot-1,
+.today-options--swap-b .today-options-row--in .today-option--slot-1 {
+    animation-delay: 50ms;
+}
+.today-options--swap-a .today-options-row--in .today-option--slot-2,
+.today-options--swap-b .today-options-row--in .today-option--slot-2 {
+    animation-delay: 100ms;
+}
+.today-options--swap-a .today-options-row--in .today-option--slot-3,
+.today-options--swap-b .today-options-row--in .today-option--slot-3 {
+    animation-delay: 150ms;
+}
+.today-options--swap-a .today-options-row--in .today-option--slot-4,
+.today-options--swap-b .today-options-row--in .today-option--slot-4 {
+    animation-delay: 200ms;
+}
+@keyframes slotCellOutA {
+    0% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-52rpx);
+    }
+}
+@keyframes slotCellOutB {
+    0% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-52rpx);
+    }
+}
+@keyframes slotCellInA {
     0% {
         opacity: 0;
-        transform: translateY(16rpx);
+        transform: translateY(52rpx);
     }
-    60% {
+    30% {
         opacity: 1;
-        transform: translateY(-3rpx);
+        transform: translateY(-6rpx);
+    }
+    55% {
+        opacity: 1;
+        transform: translateY(2rpx);
+    }
+    78% {
+        opacity: 1;
+        transform: translateY(-1rpx);
     }
     100% {
         opacity: 1;
         transform: translateY(0);
     }
 }
-@keyframes slotRowRollB {
+@keyframes slotCellInB {
     0% {
         opacity: 0;
-        transform: translateY(16rpx);
+        transform: translateY(52rpx);
     }
-    60% {
+    30% {
         opacity: 1;
-        transform: translateY(-3rpx);
+        transform: translateY(-6rpx);
+    }
+    55% {
+        opacity: 1;
+        transform: translateY(2rpx);
+    }
+    78% {
+        opacity: 1;
+        transform: translateY(-1rpx);
     }
     100% {
         opacity: 1;
         transform: translateY(0);
     }
 }
-.today-options--roll-a .today-options-swap-ico {
-    animation: swapIcoSpinA 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+/* ↻ 与整段换批（约 0.72s）对齐转一圈 */
+.today-options--swap-a .today-options-swap-ico {
+    animation: swapIcoSpinA 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.today-options--roll-b .today-options-swap-ico {
-    animation: swapIcoSpinB 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+.today-options--swap-b .today-options-swap-ico {
+    animation: swapIcoSpinB 0.72s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes swapIcoSpinA {
     from {
@@ -1905,10 +2076,12 @@ page {
     .mood-chip,
     .mood-reselect,
     .hero-start-img--done,
-    .today-options--roll-a .today-options-row,
-    .today-options--roll-b .today-options-row,
-    .today-options--roll-a .today-options-swap-ico,
-    .today-options--roll-b .today-options-swap-ico,
+    .today-options--swap-a .today-options-row--out .today-option,
+    .today-options--swap-b .today-options-row--out .today-option,
+    .today-options--swap-a .today-options-row--in .today-option,
+    .today-options--swap-b .today-options-row--in .today-option,
+    .today-options--swap-a .today-options-swap-ico,
+    .today-options--swap-b .today-options-swap-ico,
     .hero-burst-p {
         animation: none !important;
     }
