@@ -332,6 +332,7 @@
 import { ref, computed, nextTick, onBeforeUnmount, onMounted, getCurrentInstance } from "vue";
 import GuideTour from "@/components/guide-tour.vue";
 import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
+import { sfx } from "@/utils/sfx";
 
 const props = defineProps<{
   score: number; // 0-100
@@ -646,6 +647,7 @@ const popBubble = (idx: number) => {
   if (cleared.value || bubbleState.value[idx] !== 0) return;
   // 每戳破一个泡泡，短震一下
   try { uni.vibrateShort(); } catch {}
+  try { sfx.pop(); } catch {}
   // 标记为正在破
   bubbleState.value[idx] = 2;
   bubblePopping.value = idx;
@@ -1293,6 +1295,7 @@ function squashBug(idx: number) {
     emit("started");
   }
   try { uni.vibrateShort(); } catch {}
+  try { sfx.crack(); } catch {}
   bugState.value[idx] = 2;
   spawnBugFloat(BUGS[idx]);
   later(() => {
@@ -1380,6 +1383,7 @@ function popBalloon(idx: number) {
     emit("started");
   }
   try { uni.vibrateShort(); } catch {}
+  try { sfx.crack(); } catch {}
   balloonState.value[idx] = 2;
   spawnBalloonPop(idx);
   later(() => {

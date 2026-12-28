@@ -22,6 +22,27 @@
                     <HomeMascot :size="380" :poke-nonce="pokeNonce" :pose="mascotPose" />
                 </view>
 
+                <!-- 12 连击「囤粮爆仓」彩蛋：一次性粒子层（独立于带 drop-shadow 的 .hero-mascot） -->
+                <view v-if="burstParticles.length" class="hero-burst-layer" aria-hidden="true">
+                    <text
+                        v-for="p in burstParticles"
+                        :key="p.id"
+                        class="hero-burst-p"
+                        :class="'hero-burst-p--' + p.variant"
+                        :style="{
+                            left: p.left + 'rpx',
+                            top: p.top + 'rpx',
+                            color: p.color,
+                            fontSize: p.size + 'rpx',
+                            animationDelay: p.delay + 'ms',
+                            '--dx': p.dx + 'rpx',
+                            '--dy': p.dy + 'rpx',
+                            '--rot': p.rot + 'deg',
+                            '--i': p.i,
+                        }"
+                    >{{ p.char }}</text>
+                </view>
+
                 <!-- 黄卡右上角两个黄色「!!」（仓鼠头顶上方） -->
                 <image class="hero-marks" :src="HERO_MARKS_SRC" mode="aspectFit" aria-hidden="true" />
 
@@ -41,7 +62,7 @@
 
         <!-- ========== 今日选项（5 格整块容器 + 竖分隔线） ========== -->
         <view class="section">
-            <view class="today-options">
+            <view class="today-options" :class="swapRollClass">
                 <view class="today-options-pill"><text>今日选项</text></view>
                 <view class="today-options-swap" hover-class="today-options-swap--pressed" :hover-stay-time="60" @click="onSwapEntries">
                     <text>换一批</text>
@@ -230,9 +251,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, getCurrentInstance } from "vue";
+import { ref, computed, onMounted, nextTick, getCurrentInstance, onBeforeUnmount } from "vue";
 import { scenes as sceneList } from "@/data/questions";
-import { onLoad, onShow, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
+import { onLoad, onShow, onHide, onUnload, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
     getStreak,
     hasAnsweredToday,
@@ -321,6 +342,7 @@ const MOOD_POSE: Record<string, MascotPose> = {
     breeze: "main", // 微风：正面
 };
 const mascotPose = computed<MascotPose>(() => {
+    if (tapCount.value >= 12) return "star"; // 12 连击彩蛋：抱星星（复用 mascot_star）
     if (isCombo.value) return "back"; // 连击：转身不理你
     if (pokeLine.value) return "peek"; // 单次戳：探出头
     return MOOD_POSE[selectedMoodKey.value ?? ""] ?? "main";
@@ -385,6 +407,7 @@ const COMBO_LINES = [
     "连击 ×5，戳急眼了！",
     "连击 ×7，我要去投诉你了。",
     "连击 ×9，值班台要被你戳塌了。",
+    "连击 ×12，囤的瓜子全爆仓啦！",
 ];
 
 const pokeNonce = ref(0);
@@ -393,6 +416,61 @@ const tapCount = ref(0);
 let lastTapAt = 0;
 let pokeResetTimer: ReturnType<typeof setTimeout> | null = null;
 let pokeLineTimer: ReturnType<typeof setTimeout> | null = null;
+
+// 12 连击「囤粮爆仓」一次性粒子（10 颗，只动 transform/opacity）
+interface HeroBurstParticle {
+    id: number;
+    i: number;
+    variant: number;
+    char: string;
+    left: number;
+    top: number;
+    dx: number;
+    dy: number;
+    rot: number;
+    delay: number;
+    size: number;
+    color: string;
+}
+const HERO_BURST_CHARS = ["🌰", "🥜", "🌻", "✨", "●", "◆"];
+const HERO_BURST_COLORS = ["#FFD34E", "#FFB8C8", "#FF6659", "#FFA670"];
+const HERO_BURST_MS = 1400;
+const burstParticles = ref<HeroBurstParticle[]>([]);
+let burstSeq = 0;
+let burstTimer: ReturnType<typeof setTimeout> | null = null;
+
+function spawnBurst() {
+    if (burstTimer !== null) {
+        clearTimeout(burstTimer);
+        burstTimer = null;
+    }
+    const list: HeroBurstParticle[] = [];
+    for (let i = 0; i < 10; i += 1) {
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.6;
+        const dist = 120 + Math.random() * 110;
+        const dx = Math.round(Math.cos(angle) * dist);
+        const dy = Math.round(Math.sin(angle) * dist - 60 - Math.random() * 50);
+        list.push({
+            id: ++burstSeq,
+            i,
+            variant: (i % 3) + 1,
+            char: HERO_BURST_CHARS[(i + Math.floor(Math.random() * HERO_BURST_CHARS.length)) % HERO_BURST_CHARS.length],
+            left: Math.round(150 + Math.random() * 80),
+            top: Math.round(150 + Math.random() * 80),
+            dx,
+            dy,
+            rot: Math.round(-180 + Math.random() * 360),
+            delay: i * 30,
+            size: 26 + Math.round(Math.random() * 16),
+            color: HERO_BURST_COLORS[i % HERO_BURST_COLORS.length],
+        });
+    }
+    burstParticles.value = list;
+    burstTimer = setTimeout(() => {
+        burstTimer = null;
+        burstParticles.value = [];
+    }, HERO_BURST_MS);
+}
 
 const isCombo = computed(() => tapCount.value >= 5);
 
@@ -414,12 +492,17 @@ function pokeLead() {
     }, 1200);
 
     let line: string;
-    if (tapCount.value >= 5) {
-        const level = Math.min(
-            Math.floor((tapCount.value - 5) / 2),
-            COMBO_LINES.length - 1,
-        );
-        line = COMBO_LINES[level];
+    let triggerBurst = false;
+    if (tapCount.value >= 12) {
+        line = COMBO_LINES[3];
+        // 只在第 12 下放一次粒子；13+ 保持文案不再放
+        triggerBurst = tapCount.value === 12;
+    } else if (tapCount.value >= 9) {
+        line = COMBO_LINES[2];
+    } else if (tapCount.value >= 7) {
+        line = COMBO_LINES[1];
+    } else if (tapCount.value >= 5) {
+        line = COMBO_LINES[0];
     } else {
         line = POKE_LINES[pokeIndex.value % POKE_LINES.length];
         pokeIndex.value += 1;
@@ -433,7 +516,41 @@ function pokeLead() {
         pokeLine.value = "";
         pokeLineTimer = null;
     }, 1600);
+
+    if (triggerBurst) spawnBurst();
 }
+
+function clearHomeFxTimers() {
+    if (burstTimer !== null) {
+        clearTimeout(burstTimer);
+        burstTimer = null;
+    }
+    burstParticles.value = [];
+    if (pokeResetTimer !== null) {
+        clearTimeout(pokeResetTimer);
+        pokeResetTimer = null;
+    }
+    if (pokeLineTimer !== null) {
+        clearTimeout(pokeLineTimer);
+        pokeLineTimer = null;
+    }
+}
+
+onHide(() => {
+    clearHomeFxTimers();
+    tapCount.value = 0;
+    pokeLine.value = "";
+});
+
+onUnload(() => {
+    clearHomeFxTimers();
+    tapCount.value = 0;
+    pokeLine.value = "";
+});
+
+onBeforeUnmount(() => {
+    clearHomeFxTimers();
+});
 
 // ===== 品牌词标（内耗日报报头信息） =====
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -486,6 +603,13 @@ const entryOffset = ref(0);
 const orderedEntries = computed(() =>
     getEntryBatch(entryOffset.value).map((key) => entryDefs[key]),
 );
+// 「换一批」整行滚动洗牌：swapTick 为 0（首次/回读 offset）不播；之后奇偶交替两套 keyframes，
+// 连点必重播（不靠 setTimeout 清 class、不重建节点、不改 :key）。
+const swapTick = ref(0);
+const swapRollClass = computed(() => {
+    if (swapTick.value === 0) return "";
+    return swapTick.value % 2 === 1 ? "today-options--roll-a" : "today-options--roll-b";
+});
 // 寄存柜到期件数（首页 onShow 刷新，>0 时在「寄存柜」格右上角显示小圆点）
 const dueCount = ref(0);
 function refreshDueCount() {
@@ -493,6 +617,7 @@ function refreshDueCount() {
 }
 
 function onSwapEntries() {
+    swapTick.value += 1;
     const next = nextEntryOffset(entryOffset.value);
     entryOffset.value = saveHomeEntryOffset(next);
     trackHomeEntry("swap", { offset: entryOffset.value });
@@ -913,6 +1038,76 @@ page {
     opacity: 0.9;
 }
 
+/* 12 连击「囤粮爆仓」粒子层：位置盒对齐 .hero-mascot，绝不放进带 drop-shadow 的仓鼠容器 */
+.hero-burst-layer {
+    position: absolute;
+    right: -4rpx;
+    top: -66rpx;
+    width: 380rpx;
+    height: 380rpx;
+    z-index: 2;
+    pointer-events: none;
+}
+.hero-burst-p {
+    position: absolute;
+    line-height: 1;
+    font-weight: 900;
+    opacity: 0;
+    pointer-events: none;
+}
+.hero-burst-p--1 {
+    animation: burstUp1 0.95s cubic-bezier(0.16, 0.84, 0.44, 1) both;
+}
+.hero-burst-p--2 {
+    animation: burstUp2 1.05s cubic-bezier(0.16, 0.84, 0.44, 1) both;
+}
+.hero-burst-p--3 {
+    animation: burstUp3 1.1s cubic-bezier(0.16, 0.84, 0.44, 1) both;
+}
+/* 三段式：中心 scale(.3) 透明 → 喷出 scale(1.15) → 扩散回落透明（只动 transform/opacity） */
+@keyframes burstUp1 {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg);
+    }
+    28% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot));
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(var(--dx), calc(var(--dy) + 90rpx)) scale(0.7) rotate(var(--rot));
+    }
+}
+@keyframes burstUp2 {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg);
+    }
+    28% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot));
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(var(--dx), calc(var(--dy) + 120rpx)) scale(0.6) rotate(var(--rot));
+    }
+}
+@keyframes burstUp3 {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg);
+    }
+    28% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot));
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(var(--dx), calc(var(--dy) + 70rpx)) scale(0.85) rotate(var(--rot));
+    }
+}
+
 /* 黄卡右上角两个黄色「!!」贴纸（悬在仓鼠头顶上方，随卡一起倾斜） */
 .hero-marks {
     position: absolute;
@@ -1010,12 +1205,70 @@ page {
     transform: translateY(1rpx);
 }
 .today-options-swap-ico {
+    display: inline-block;
     font-size: 28rpx;
     line-height: 1;
 }
 .today-options-row {
     display: flex;
     align-items: stretch;
+}
+/* 换一批：整行滚入 + ↻ 转一圈（奇偶两套同名不同 keyframes，连点必重播；不加 overflow / 模糊 / fill-mode） */
+.today-options--roll-a .today-options-row {
+    animation: slotRowRollA 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.today-options--roll-b .today-options-row {
+    animation: slotRowRollB 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes slotRowRollA {
+    0% {
+        opacity: 0;
+        transform: translateY(16rpx);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(-3rpx);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+@keyframes slotRowRollB {
+    0% {
+        opacity: 0;
+        transform: translateY(16rpx);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(-3rpx);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.today-options--roll-a .today-options-swap-ico {
+    animation: swapIcoSpinA 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.today-options--roll-b .today-options-swap-ico {
+    animation: swapIcoSpinB 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes swapIcoSpinA {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes swapIcoSpinB {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 .today-options-divider {
     width: 2rpx;
@@ -1651,8 +1904,16 @@ page {
     .hero-bubble,
     .mood-chip,
     .mood-reselect,
-    .hero-start-img--done {
+    .hero-start-img--done,
+    .today-options--roll-a .today-options-row,
+    .today-options--roll-b .today-options-row,
+    .today-options--roll-a .today-options-swap-ico,
+    .today-options--roll-b .today-options-swap-ico,
+    .hero-burst-p {
         animation: none !important;
+    }
+    .hero-burst-layer {
+        display: none;
     }
 }
 </style>

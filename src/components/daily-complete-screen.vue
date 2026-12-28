@@ -33,6 +33,37 @@
                 <text class="done-bubble-line">在内耗的路上</text>
                 <text class="done-bubble-line">你又前进了一步！</text>
             </view>
+
+            <!-- 亲手盖章：绝对定位覆盖层，不参与文档流（层透传触摸，只有印章本体可点） -->
+            <view v-if="sealParticles.length" class="seal-particles" aria-hidden="true">
+                <text
+                    v-for="p in sealParticles"
+                    :key="p.id"
+                    class="seal-p"
+                    :style="{
+                        color: p.color,
+                        fontSize: p.size + 'rpx',
+                        animationDelay: (p.i * 30) + 'ms',
+                        '--dx': p.dx + 'rpx',
+                        '--dy': p.dy + 'rpx',
+                        '--ex': p.ex + 'rpx',
+                        '--ey': p.ey + 'rpx',
+                        '--rot': p.rot + 'deg',
+                        '--i': p.i,
+                    }"
+                >{{ p.char }}</text>
+            </view>
+            <view class="seal-layer">
+                <view
+                    class="seal-stamp"
+                    :class="'seal-stamp--' + sealPhase"
+                    role="button"
+                    @click.stop="onSealTap"
+                >
+                    <text class="seal-stamp-main">打卡成功</text>
+                    <text v-if="streakCount > 0" class="seal-stamp-sub">连续 {{ displayStreak }} 天</text>
+                </view>
+            </view>
         </view>
 
         <!-- 主按钮：黄色大胶囊 再来一题 -->
@@ -75,7 +106,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, nextTick, onMounted, ref } from "vue";
+import {
+    computed,
+    getCurrentInstance,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+} from "vue";
 import {
     HAPPY_MASCOT_SRC,
     ROBOT_SRC,
@@ -83,15 +121,182 @@ import {
 } from "@/data/home-art";
 import GuideTour from "@/components/guide-tour.vue";
 import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
+import { sfx } from "@/utils/sfx";
 
-defineProps<{
-    unlocks: { name: string; icon: string }[];
-}>();
+const props = withDefaults(
+    defineProps<{
+        unlocks: { name: string; icon: string }[];
+        /** 当前连续打卡天数（印章「连续 N 天」；<=0 时不显示第二行） */
+        streak?: number;
+    }>(),
+    { streak: 0 },
+);
 
 defineEmits<{
     (e: "retry"): void;
     (e: "home"): void;
 }>();
+
+// ===== 亲手盖章：idle → stamping → stamped =====
+type SealPhase = "idle" | "stamping" | "stamped";
+
+/** H5 可探测 prefers-reduced-motion；MP 无可靠接口，默认不降级（靠 CSS 媒体查询收敛动画） */
+function prefersReducedMotion(): boolean {
+    try {
+        return (
+            typeof window !== "undefined" &&
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        );
+    } catch {
+        return false;
+    }
+}
+
+const reduceMotion = prefersReducedMotion();
+const AUTO_SEAL_MS = 3000;
+const STAMP_PHASE_MS = 420;
+const SEAL_COUNT_DURATION_MS = 700;
+const SEAL_PARTICLE_MS = 1400;
+
+const streakCount = computed(() => {
+    const n = Math.floor(Number(props.streak) || 0);
+    return n > 0 ? n : 0;
+});
+
+// 同步初始化：reduced-motion 直接终态（不启计时器、不播动画）
+const sealPhase = ref<SealPhase>(reduceMotion ? "stamped" : "idle");
+const displayStreak = ref<number>(reduceMotion ? streakCount.value : 0);
+
+interface SealParticle {
+    id: number;
+    i: number;
+    char: string;
+    dx: number;
+    dy: number;
+    ex: number;
+    ey: number;
+    rot: number;
+    size: number;
+    color: string;
+}
+
+const SEAL_PARTICLE_CHARS = ["✦", "★", "●", "◆", "✧", "■"];
+const SEAL_PARTICLE_COLORS = ["#FFD34E", "#FF6659", "#FFB8C8", "#24201F", "#FFA670"];
+const sealParticles = ref<SealParticle[]>([]);
+let sealParticleSeq = 0;
+
+let autoSealTimer: ReturnType<typeof setTimeout> | null = null;
+let phaseTimer: ReturnType<typeof setTimeout> | null = null;
+let countTimer: ReturnType<typeof setInterval> | null = null;
+let particleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function easeOutCubic(t: number): number {
+    return 1 - Math.pow(1 - t, 3);
+}
+
+function clearSealTimers() {
+    if (autoSealTimer !== null) {
+        clearTimeout(autoSealTimer);
+        autoSealTimer = null;
+    }
+    if (phaseTimer !== null) {
+        clearTimeout(phaseTimer);
+        phaseTimer = null;
+    }
+    if (countTimer !== null) {
+        clearInterval(countTimer);
+        countTimer = null;
+    }
+    if (particleTimer !== null) {
+        clearTimeout(particleTimer);
+        particleTimer = null;
+    }
+}
+
+function startSealCountUp() {
+    if (countTimer !== null) {
+        clearInterval(countTimer);
+        countTimer = null;
+    }
+    const target = streakCount.value;
+    if (target <= 0) {
+        displayStreak.value = 0;
+        return;
+    }
+    if (reduceMotion) {
+        displayStreak.value = target;
+        return;
+    }
+    const start = Date.now();
+    countTimer = setInterval(() => {
+        const t = Math.min((Date.now() - start) / SEAL_COUNT_DURATION_MS, 1);
+        const next = Math.round(target * easeOutCubic(t));
+        if (displayStreak.value !== next) displayStreak.value = next;
+        if (t >= 1) {
+            displayStreak.value = target;
+            if (countTimer !== null) {
+                clearInterval(countTimer);
+                countTimer = null;
+            }
+        }
+    }, 30);
+}
+
+function spawnSealParticles() {
+    if (reduceMotion) return;
+    const list: SealParticle[] = [];
+    for (let i = 0; i < 10; i += 1) {
+        const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.5;
+        const dist = 150 + Math.random() * 130;
+        const dx = Math.round(Math.cos(angle) * dist);
+        const dy = Math.round(Math.sin(angle) * dist - 40 - Math.random() * 50);
+        list.push({
+            id: ++sealParticleSeq,
+            i,
+            char: SEAL_PARTICLE_CHARS[i % SEAL_PARTICLE_CHARS.length],
+            dx,
+            dy,
+            ex: Math.round(dx * 1.18),
+            ey: Math.round(dy * 1.18 + 70),
+            rot: Math.round((Math.random() - 0.5) * 260),
+            size: 22 + Math.round(Math.random() * 14),
+            color: SEAL_PARTICLE_COLORS[i % SEAL_PARTICLE_COLORS.length],
+        });
+    }
+    sealParticles.value = list;
+    if (particleTimer !== null) clearTimeout(particleTimer);
+    particleTimer = setTimeout(() => {
+        particleTimer = null;
+        sealParticles.value = [];
+    }, SEAL_PARTICLE_MS);
+}
+
+function triggerStamp(source: "user" | "auto") {
+    if (sealPhase.value !== "idle") return;
+    if (autoSealTimer !== null) {
+        clearTimeout(autoSealTimer);
+        autoSealTimer = null;
+    }
+    sealPhase.value = "stamping";
+    if (source === "user") {
+        // 手动盖一下：一次轻震 + 印章「叮」（均在点击手势同步栈内）
+        try { uni.vibrateShort(); } catch {}
+        try { sfx.ding(); } catch {}
+    }
+    startSealCountUp();
+    spawnSealParticles();
+    if (phaseTimer !== null) clearTimeout(phaseTimer);
+    phaseTimer = setTimeout(() => {
+        phaseTimer = null;
+        if (sealPhase.value === "stamping") sealPhase.value = "stamped";
+    }, STAMP_PHASE_MS);
+}
+
+function onSealTap() {
+    if (sealPhase.value !== "idle") return;
+    triggerStamp("user");
+}
 
 // ===== 新手漫游引导（一次性） =====
 const COMPLETE_GUIDE_KEY = "neihao_guide_daily_complete_v1";
@@ -111,10 +316,22 @@ const completeGuideSteps = computed<GuideStep[]>(() => [
 ]);
 
 onMounted(() => {
+    // 自动兜底盖章：3s 内没点印章也自己盖好（不震不响）；引导盖在上面也照跑
+    if (!reduceMotion && sealPhase.value === "idle") {
+        autoSealTimer = setTimeout(() => {
+            autoSealTimer = null;
+            triggerStamp("auto");
+        }, AUTO_SEAL_MS);
+    }
     nextTick(() => {
         if (hasSeenGuide(COMPLETE_GUIDE_KEY)) return;
         completeGuideVisible.value = true;
     });
+});
+
+onBeforeUnmount(() => {
+    clearSealTimers();
+    sealParticles.value = [];
 });
 </script>
 
@@ -424,6 +641,152 @@ onMounted(() => {
     color: #24201f;
 }
 
+/* ── 亲手盖章：绝对定位覆盖层，不占文档流（层透传触摸，只有印章本体可点） ── */
+.seal-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+}
+.seal-stamp {
+    position: absolute;
+    right: 10rpx;
+    top: 24rpx;
+    width: 172rpx;
+    height: 172rpx;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 6rpx solid #FF6659;
+    background: rgba(255, 253, 247, 0.94);
+    box-shadow:
+        inset 0 0 0 4rpx #FFFDF7,
+        inset 0 0 0 6rpx rgba(255, 102, 89, 0.55),
+        4rpx 6rpx 0 rgba(36, 32, 31, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rpx;
+    transform-origin: center center;
+    pointer-events: auto;
+}
+.seal-stamp::after {
+    content: "";
+    position: absolute;
+    inset: -6rpx;
+    border-radius: 50%;
+    border: 4rpx solid #FF6659;
+    opacity: 0;
+    pointer-events: none;
+}
+.seal-stamp-main {
+    font-size: 34rpx;
+    font-weight: 900;
+    color: #FF6659;
+    letter-spacing: 2rpx;
+    line-height: 1.15;
+}
+.seal-stamp-sub {
+    font-size: 20rpx;
+    font-weight: 800;
+    color: #24201F;
+    letter-spacing: 1rpx;
+    line-height: 1.1;
+}
+.seal-stamp--idle {
+    transform: translateY(-14rpx) rotate(-8deg) scale(1.04);
+    opacity: 0.55;
+    animation: sealHover 2.2s ease-in-out infinite;
+}
+@keyframes sealHover {
+    0%,
+    100% {
+        opacity: 0.55;
+        transform: translateY(-14rpx) rotate(-8deg) scale(1.04);
+    }
+    50% {
+        opacity: 0.72;
+        transform: translateY(-20rpx) rotate(-8deg) scale(1.04);
+    }
+}
+.seal-stamp--stamping,
+.seal-stamp--stamped {
+    transform: rotate(-8deg) scale(1);
+    opacity: 1;
+}
+.seal-stamp--stamping {
+    animation: sealPress 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sealPress {
+    0% {
+        opacity: 0.55;
+        transform: translateY(-14rpx) rotate(-8deg) scale(1.04);
+    }
+    30% {
+        opacity: 1;
+        transform: translateY(4rpx) rotate(-8deg) scale(1.16);
+    }
+    45% {
+        opacity: 1;
+        transform: translateY(6rpx) rotate(-8deg) scale(0.86, 0.8);
+    }
+    70% {
+        opacity: 1;
+        transform: translateY(0) rotate(-8deg) scale(1.06, 1.04);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) rotate(-8deg) scale(1);
+    }
+}
+.seal-stamp--stamping::after,
+.seal-stamp--stamped::after {
+    animation: sealInkSpread 0.55s ease-out both;
+}
+@keyframes sealInkSpread {
+    0% {
+        opacity: 0.75;
+        transform: scale(0.92);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.38);
+    }
+}
+/* 盖章彩纸粒子：一次性，围绕印章散开（只动 transform/opacity） */
+.seal-particles {
+    position: absolute;
+    right: 10rpx;
+    top: 24rpx;
+    width: 172rpx;
+    height: 172rpx;
+    z-index: 5;
+    pointer-events: none;
+}
+.seal-p {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    line-height: 1;
+    font-weight: 900;
+    opacity: 0;
+    animation: sealBurst 1.05s cubic-bezier(0.16, 0.84, 0.44, 1) both;
+}
+@keyframes sealBurst {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg);
+    }
+    26% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.15) rotate(var(--rot));
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translate(var(--ex), var(--ey)) scale(0.65) rotate(var(--rot));
+    }
+}
+
 /* 右下角像素机器人 + !! */
 .done-robot {
     position: absolute;
@@ -455,6 +818,19 @@ onMounted(() => {
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .seal-stamp--idle,
+    .seal-stamp--stamping,
+    .seal-stamp--stamping::after,
+    .seal-stamp--stamped::after,
+    .seal-p {
+        animation: none !important;
+    }
+    .seal-particles {
+        display: none;
     }
 }
 </style>

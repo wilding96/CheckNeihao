@@ -99,6 +99,7 @@
             <DailyCompleteScreen
                 v-else
                 :unlocks="newUnlockItems"
+                :streak="streak"
                 @retry="onRetry"
                 @home="backToHome"
             />
