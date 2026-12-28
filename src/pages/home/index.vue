@@ -128,55 +128,6 @@
             <view class="robot-banner-checker" aria-hidden="true"></view>
         </view>
 
-        <!-- ========== 情绪天气 · 今日值班（老功能后置） ========== -->
-        <view class="mood-zone">
-            <view class="mood-zone-head">
-                <text class="mood-zone-title">情绪天气 · 今日值班</text>
-                <view class="hero-next" hover-class="hero-next--pressed" :hover-stay-time="60" @click.stop="onNextDutyTap">
-                    <text class="hero-next-label">明日值班</text>
-                    <view class="hero-next-pet">
-                        <PetMascot
-                            :visual="nextPet.visual"
-                            variant="badge"
-                            :size="40"
-                            :animated="false"
-                        />
-                    </view>
-                    <text class="hero-next-name">{{ nextName }}</text>
-                </view>
-            </view>
-
-            <view v-if="dockVisible" class="dock">
-                <view
-                    v-for="m in moods"
-                    :key="m.key"
-                    class="mood-option"
-                    :class="{
-                        'mood-option--sel': selectedMoodKey === m.key,
-                        'mood-option--dark': selectedMoodKey === m.key && m.dark,
-                    }"
-                    :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
-                    hover-class="mood-option--pressed"
-                    :hover-stay-time="60"
-                    @click="selectMood(m.key)"
-                >
-                    <image class="mood-option-ico mood-option-ico--img" :src="m.icon" mode="aspectFit" />
-                    <text class="mood-option-label">{{ m.label }}</text>
-                </view>
-            </view>
-            <view class="mood-meta">
-                <template v-if="!dockVisible && selectedMood">
-                    <view class="mood-chip mood-chip--accent">今天 · {{ selectedMood.label }}</view>
-                    <view class="mood-chip">连续 {{ streak }} 天</view>
-                    <view class="mood-reselect" hover-class="mood-reselect--pressed" :hover-stay-time="60" @click="startReselect">
-                        <text class="mood-reselect-ico">↺</text>
-                        <text>重新选择</text>
-                    </view>
-                </template>
-                <text v-else class="mood-meta-hint">点一下，不用答题</text>
-            </view>
-        </view>
-
         <!-- ===== 好友挑战（分享落地） ===== -->
         <view v-if="pkInvite" class="pk-card">
             <view class="pk-head">
@@ -243,6 +194,87 @@
             <text>仅供截图发朋友圈装酷 · 不构成任何心理诊断</text>
         </view>
 
+        <!-- ========== 情绪天气 · 今日值班（右下角悬浮按钮 + 浮层面板） ========== -->
+        <view class="mood-backdrop" v-if="moodPanelOpen" @click="closeMoodPanel" @touchmove.stop.prevent></view>
+
+        <view
+            v-if="moodPanelOpen"
+            class="mood-panel"
+            :class="{ 'mood-panel--out': moodPanelPhase === 'out' }"
+        >
+            <view class="mood-panel-tail" aria-hidden="true"></view>
+            <view class="mood-zone-head">
+                <text class="mood-zone-title">情绪天气 · 今日值班</text>
+                <view class="hero-next" hover-class="hero-next--pressed" :hover-stay-time="60" @click.stop="onNextDutyTap">
+                    <text class="hero-next-label">明日值班</text>
+                    <view class="hero-next-pet">
+                        <PetMascot
+                            :visual="nextPet.visual"
+                            variant="badge"
+                            :size="40"
+                            :animated="false"
+                        />
+                    </view>
+                    <text class="hero-next-name">{{ nextName }}</text>
+                </view>
+            </view>
+
+            <view v-if="dockVisible" class="dock">
+                <view
+                    v-for="m in moods"
+                    :key="m.key"
+                    class="mood-option"
+                    :class="{
+                        'mood-option--sel': selectedMoodKey === m.key,
+                        'mood-option--dark': selectedMoodKey === m.key && m.dark,
+                    }"
+                    :style="selectedMoodKey === m.key ? { backgroundColor: m.color } : null"
+                    hover-class="mood-option--pressed"
+                    :hover-stay-time="60"
+                    @click="selectMood(m.key)"
+                >
+                    <image class="mood-option-ico mood-option-ico--img" :src="m.icon" mode="aspectFit" />
+                    <text class="mood-option-label">{{ m.label }}</text>
+                </view>
+            </view>
+            <view class="mood-meta">
+                <template v-if="!dockVisible && selectedMood">
+                    <view class="mood-chip mood-chip--accent">今天 · {{ selectedMood.label }}</view>
+                    <view class="mood-chip">连续 {{ streak }} 天</view>
+                    <view class="mood-reselect" hover-class="mood-reselect--pressed" :hover-stay-time="60" @click="startReselect">
+                        <text class="mood-reselect-ico">↺</text>
+                        <text>重新选择</text>
+                    </view>
+                </template>
+                <text v-else class="mood-meta-hint">点一下，不用答题</text>
+            </view>
+        </view>
+
+        <view
+            class="mood-zone mood-fab"
+            :class="{
+                'mood-fab--idle': fabIdle,
+                'mood-fab--open': moodPanelOpen,
+                'mood-fab--pop-a': fabPopRound > 0 && fabPopRound % 2 === 1,
+                'mood-fab--pop-b': fabPopRound > 0 && fabPopRound % 2 === 0,
+            }"
+            hover-class="mood-fab--pressed"
+            :hover-stay-time="60"
+            @click.stop="toggleMoodPanel"
+        >
+            <image class="mood-fab-ico" :src="fabWeatherIcon" mode="aspectFit" />
+            <view
+                class="mood-fab-tag"
+                :class="{ 'mood-fab-tag--dark': fabTagDark }"
+                :style="fabTagStyle"
+            >
+                <text>{{ fabTagText }}</text>
+            </view>
+            <view v-if="!selectedMood" class="mood-fab-dot" aria-hidden="true">
+                <text>记</text>
+            </view>
+        </view>
+
         <!-- 新手漫游引导（一次性） -->
         <GuideTour
             v-model:visible="homeGuideVisible"
@@ -295,6 +327,7 @@ import PetMascot from "@/components/pet-mascot.vue";
 import HomeMascot from "@/components/home-mascot.vue";
 import GuideTour from "@/components/guide-tour.vue";
 import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
+import { sfx } from "@/utils/sfx";
 
 const { trackPageView, trackSceneSelect, trackShare, trackHomeEntry } = useAnalytics();
 const { has: hasUnlock } = useUnlocks();
@@ -357,11 +390,97 @@ const mascotPose = computed<MascotPose>(() => {
 // 未选 / 重新选择时展开 dock，选完后收起
 const dockVisible = computed(() => !selectedMoodKey.value || reselecting.value);
 
+// ===== 情绪天气浮层面板（FAB 点开，选完自动收起） =====
+// 状态机：closed → in（展开）→ out（收起动画）→ closed；out 期间再点 FAB 回到 in
+type MoodPanelPhase = "closed" | "in" | "out";
+const MOOD_PANEL_OUT_MS = 160;
+const MOOD_COLLAPSE_DELAY_MS = 650;
+const moodPanelPhase = ref<MoodPanelPhase>("closed");
+const moodPanelOpen = computed(() => moodPanelPhase.value !== "closed");
+// FAB 选中弹跳用奇偶两套「同名不同 keyframes」的类，连续重选也能重播
+const fabPopRound = ref(0);
+let moodCollapseTimer: ReturnType<typeof setTimeout> | null = null;
+let moodOutTimer: ReturnType<typeof setTimeout> | null = null;
+
+// FAB 展示：未选用晴天图标 + 「情绪天气」黄标；已选显示所选天气图标 + 天气色标签
+const fabWeatherIcon = computed(() => selectedMood.value?.icon ?? WEATHER_ICON.sunny);
+const fabTagText = computed(() => selectedMood.value?.label ?? "情绪天气");
+const fabTagStyle = computed(() =>
+    selectedMood.value ? { backgroundColor: selectedMood.value.color } : null,
+);
+const fabTagDark = computed(() => !!selectedMood.value?.dark);
+const fabIdle = computed(() => !selectedMood.value && !moodPanelOpen.value);
+
+function clearMoodPanelTimers() {
+    if (moodCollapseTimer !== null) {
+        clearTimeout(moodCollapseTimer);
+        moodCollapseTimer = null;
+    }
+    if (moodOutTimer !== null) {
+        clearTimeout(moodOutTimer);
+        moodOutTimer = null;
+    }
+}
+
+function resetMoodPanel() {
+    clearMoodPanelTimers();
+    moodPanelPhase.value = "closed";
+    reselecting.value = false;
+}
+
+function startMoodPanelOut() {
+    if (moodPanelPhase.value !== "in") return;
+    if (moodOutTimer !== null) {
+        clearTimeout(moodOutTimer);
+        moodOutTimer = null;
+    }
+    // reduced-motion 直接显隐，不等收起动画
+    if (prefersReducedMotion()) {
+        moodPanelPhase.value = "closed";
+        reselecting.value = false;
+        return;
+    }
+    moodPanelPhase.value = "out";
+    moodOutTimer = setTimeout(() => {
+        moodOutTimer = null;
+        moodPanelPhase.value = "closed";
+        reselecting.value = false;
+    }, MOOD_PANEL_OUT_MS);
+}
+
+function closeMoodPanel() {
+    if (moodCollapseTimer !== null) {
+        clearTimeout(moodCollapseTimer);
+        moodCollapseTimer = null;
+    }
+    startMoodPanelOut();
+}
+
+function toggleMoodPanel() {
+    if (moodPanelPhase.value === "in") {
+        closeMoodPanel();
+        return;
+    }
+    if (moodOutTimer !== null) {
+        clearTimeout(moodOutTimer);
+        moodOutTimer = null;
+    }
+    const reopening = moodPanelPhase.value === "out";
+    moodPanelPhase.value = "in";
+    if (!reopening) {
+        try {
+            sfx.pop();
+        } catch {
+            // 音效失败静默
+        }
+    }
+}
+
 function restoreTodayMood() {
     const key = getTodayMoodKey();
     const valid = key !== null && moods.some((m) => m.key === key);
     selectedMoodKey.value = valid ? key : null;
-    reselecting.value = false;
+    resetMoodPanel();
     pokeLine.value = "";
 }
 
@@ -371,11 +490,44 @@ function selectMood(key: string) {
     reselecting.value = false;
     setTodayMoodKey(key);
     pokeLine.value = "";
+    // FAB 弹跳反馈；面板停留展示「今天 · X / 连续 N 天」后自动收起
+    fabPopRound.value += 1;
+    try {
+        sfx.ding();
+    } catch {
+        // 音效失败静默
+    }
+    if (moodCollapseTimer !== null) {
+        clearTimeout(moodCollapseTimer);
+        moodCollapseTimer = null;
+    }
+    if (moodOutTimer !== null) {
+        clearTimeout(moodOutTimer);
+        moodOutTimer = null;
+    }
+    if (moodPanelPhase.value === "out") moodPanelPhase.value = "in";
+    if (moodPanelPhase.value === "in") {
+        moodCollapseTimer = setTimeout(() => {
+            moodCollapseTimer = null;
+            startMoodPanelOut();
+        }, MOOD_COLLAPSE_DELAY_MS);
+    }
 }
 
 function startReselect() {
     trackHomeEntry("mood_reselect");
     reselecting.value = true;
+    if (moodCollapseTimer !== null) {
+        clearTimeout(moodCollapseTimer);
+        moodCollapseTimer = null;
+    }
+    if (moodPanelPhase.value === "out") {
+        if (moodOutTimer !== null) {
+            clearTimeout(moodOutTimer);
+            moodOutTimer = null;
+        }
+        moodPanelPhase.value = "in";
+    }
 }
 
 // 同步初始化：避免首屏先显示未选态再闪回已选态
@@ -541,6 +693,7 @@ function clearHomeFxTimers() {
         pokeLineTimer = null;
     }
     resetSwapIdle();
+    resetMoodPanel();
 }
 
 onHide(() => {
@@ -1662,15 +1815,188 @@ page {
     pointer-events: none;
 }
 
-/* ===== 情绪天气 · 今日值班（老功能后置区块） ===== */
-.mood-zone {
-    margin: 22rpx 20rpx 0;
-    border-radius: 28rpx;
+/* ===== 情绪天气 · 今日值班（右下角悬浮按钮 + 浮层面板） ===== */
+/* 透明遮罩：点面板外任意处收起；盖在页面内容之上、面板之下 */
+.mood-backdrop {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 58;
+    background: transparent;
+}
+
+/* FAB：贴纸硬阴影圆形按钮，原生 tabBar（webview 外）之上 36rpx；H5 叠 --window-bottom 避开 DOM tabBar */
+.mood-fab {
+    position: fixed;
+    right: 24rpx;
+    bottom: 36rpx;
+    bottom: calc(36rpx + env(safe-area-inset-bottom, 0px) + var(--window-bottom, 0px));
+    z-index: 62;
+    width: 112rpx;
+    height: 112rpx;
+    border-radius: 999rpx;
     background: #fffdf8;
-    padding: 20rpx 18rpx;
-    box-shadow: 0 10rpx 22rpx rgba(150, 110, 50, 0.12);
+    border: 3rpx solid #24201F;
+    box-shadow: 5rpx 5rpx 0 #24201F;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rpx;
     box-sizing: border-box;
 }
+.mood-fab:active,
+.mood-fab--pressed {
+    transform: translate(2rpx, 2rpx);
+    box-shadow: 2rpx 2rpx 0 #24201F;
+}
+.mood-fab-ico {
+    width: 48rpx;
+    height: 48rpx;
+    display: block;
+    transition: transform 0.2s ease;
+}
+.mood-fab--open .mood-fab-ico {
+    transform: rotate(-8deg);
+}
+.mood-fab-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rpx 12rpx;
+    border: 2rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #ffd23b;
+    color: #24201F;
+    font-size: 18rpx;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+.mood-fab-tag--dark {
+    color: #ffffff;
+}
+/* 未记录提示徽标：右上角「记」 */
+.mood-fab-dot {
+    position: absolute;
+    top: -4rpx;
+    right: -4rpx;
+    min-width: 30rpx;
+    height: 30rpx;
+    padding: 0 6rpx;
+    border: 2rpx solid #24201F;
+    border-radius: 999rpx;
+    background: #ffd23b;
+    color: #24201F;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18rpx;
+    font-weight: 900;
+    line-height: 1;
+    box-sizing: border-box;
+    z-index: 1;
+}
+/* 选中弹跳：a/b 两套同名不同 keyframes，连续重选也能重播 */
+@keyframes moodFabPopA {
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.12);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+@keyframes moodFabPopB {
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.12);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+.mood-fab--pop-a {
+    animation: moodFabPopA 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.mood-fab--pop-b {
+    animation: moodFabPopB 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+/* 未记录且面板未开时的轻微漂浮（≤8rpx，只动 transform） */
+@keyframes moodFabFloat {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-8rpx);
+    }
+}
+.mood-fab--idle {
+    animation: moodFabFloat 2.8s ease-in-out infinite;
+}
+
+/* 浮层面板：FAB 上方弹出，小尾巴指向 FAB；不设 overflow: hidden 以露出尾巴 */
+.mood-panel {
+    position: fixed;
+    left: 24rpx;
+    right: 24rpx;
+    bottom: 36rpx;
+    bottom: calc(36rpx + 112rpx + 22rpx + env(safe-area-inset-bottom, 0px) + var(--window-bottom, 0px));
+    z-index: 61;
+    background: #fffdf8;
+    border: 3rpx solid #24201F;
+    border-radius: 32rpx;
+    box-shadow: 6rpx 6rpx 0 #24201F;
+    padding: 20rpx 18rpx 18rpx;
+    box-sizing: border-box;
+    transform-origin: right bottom;
+    animation: moodPanelIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mood-panel--out {
+    animation: moodPanelOut 0.16s ease-in both;
+}
+@keyframes moodPanelIn {
+    from {
+        opacity: 0;
+        transform: translateY(18rpx) scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+@keyframes moodPanelOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(12rpx) scale(0.96);
+    }
+}
+.mood-panel-tail {
+    position: absolute;
+    right: 44rpx;
+    bottom: -15rpx;
+    width: 26rpx;
+    height: 26rpx;
+    background: #fffdf8;
+    border-right: 3rpx solid #24201F;
+    border-bottom: 3rpx solid #24201F;
+    transform: rotate(45deg);
+    box-sizing: border-box;
+}
+
 .mood-zone-head {
     display: flex;
     align-items: center;
@@ -1740,12 +2066,12 @@ page {
     align-items: center;
     gap: 4rpx;
     border: 2rpx solid transparent;
-    border-radius: 16rpx;
+    border-radius: 18rpx;
     background: transparent;
     color: #24201F;
     padding: 10rpx 2rpx 8rpx;
     box-sizing: border-box;
-    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    transition: background-color 0.2s ease, transform 0.2s ease;
 }
 .mood-option:active {
     transform: translate(1rpx, 1rpx);
@@ -1758,6 +2084,18 @@ page {
     border-color: #24201F;
     box-shadow: 2rpx 2rpx 0 #24201F;
     transform: translate(-2rpx, -2rpx);
+    animation: moodOptionPop 0.28s ease;
+}
+@keyframes moodOptionPop {
+    0% {
+        transform: translate(-2rpx, -2rpx) scale(0.96);
+    }
+    50% {
+        transform: translate(-2rpx, -2rpx) scale(1.04);
+    }
+    100% {
+        transform: translate(-2rpx, -2rpx) scale(1);
+    }
 }
 .mood-option--dark {
     color: #ffffff;
@@ -1767,8 +2105,8 @@ page {
     line-height: 1;
 }
 .mood-option-ico--img {
-    width: 44rpx;
-    height: 44rpx;
+    width: 48rpx;
+    height: 48rpx;
     display: block;
 }
 .mood-option-label {
@@ -2075,6 +2413,13 @@ page {
     .hero-bubble,
     .mood-chip,
     .mood-reselect,
+    .mood-fab,
+    .mood-fab--idle,
+    .mood-fab--pop-a,
+    .mood-fab--pop-b,
+    .mood-panel,
+    .mood-panel--out,
+    .mood-option--sel,
     .hero-start-img--done,
     .today-options--swap-a .today-options-row--out .today-option,
     .today-options--swap-b .today-options-row--out .today-option,
@@ -2084,6 +2429,9 @@ page {
     .today-options--swap-b .today-options-swap-ico,
     .hero-burst-p {
         animation: none !important;
+    }
+    .mood-fab-ico {
+        transition: none !important;
     }
     .hero-burst-layer {
         display: none;
