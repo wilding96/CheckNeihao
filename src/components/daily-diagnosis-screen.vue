@@ -18,10 +18,13 @@
                     </view>
                 </view>
             </view>
-            <text class="diag-quote" :class="{ 'diag-scratch-text--hidden': scratchTextHidden }">「{{ insight }}」</text>
-            <text v-if="roast && roast !== insight" class="diag-roast" :class="{ 'diag-scratch-text--hidden': scratchTextHidden }">{{ roast }}</text>
+            <!-- 浅色纸面：刮开/揭晓/回看后看到的是纸底深字，不再是一片黑底 -->
+            <view class="diag-scratch-paper">
+                <text class="diag-quote" :class="{ 'diag-scratch-text--hidden': scratchTextHidden }">「{{ insight }}」</text>
+                <text v-if="roast && roast !== insight" class="diag-roast" :class="{ 'diag-scratch-text--hidden': scratchTextHidden }">{{ roast }}</text>
+            </view>
             <text class="diag-sign">— 来自内耗实验室</text>
-            <!-- 刮刮乐盖布：只盖住诊断正文（quote/roast 并集 bbox），不挡顶部工具条与落款 -->
+            <!-- 刮刮乐盖布：只盖住浅色纸面（quote/roast 所在容器），不挡顶部工具条与落款 -->
             <canvas
                 v-if="scratchCanvasVisible"
                 id="diagScratchCanvas"
@@ -340,7 +343,7 @@ function skipScratch(): void {
     releaseScratchCanvas();
 }
 
-/** 量 .diag-dark / 顶栏 / 正文 / 落款，用相对差抵消淡入位移 */
+/** 量 .diag-dark / 顶栏 / 浅色纸面 / 落款，用相对差抵消淡入位移 */
 function measureDiagnosisRects(cb: (res: any[]) => void): void {
     let settled = false;
     const finish = (res: any[]) => {
@@ -359,8 +362,7 @@ function measureDiagnosisRects(cb: (res: any[]) => void): void {
         if (guideScope) q.in(guideScope as any);
         q.select(".diag-dark").boundingClientRect();
         q.select(".diag-dark-top").boundingClientRect();
-        q.select(".diag-quote").boundingClientRect();
-        q.select(".diag-roast").boundingClientRect();
+        q.select(".diag-scratch-paper").boundingClientRect();
         q.select(".diag-sign").boundingClientRect();
         q.exec((res: any) => finish(res));
         if (!settled) measureTimer = setTimeout(() => finish([]), 600);
@@ -378,22 +380,21 @@ function tryArmScratch(): void {
         if (scratchUnmounted || scratchPhase.value !== "idle") return;
         const dark = toBoxRect(res[0]);
         const topBar = toBoxRect(res[1]);
-        const quote = toBoxRect(res[2]);
-        const roast = toBoxRect(res[3]);
-        const sign = toBoxRect(res[4]);
-        if (!dark || !topBar || !quote || !sign) {
+        const paper = toBoxRect(res[2]);
+        const sign = toBoxRect(res[3]);
+        if (!dark || !topBar || !paper || !sign) {
             skipScratch();
             return;
         }
         const pad = 6;
-        let left = Math.min(quote.left, roast ? roast.left : quote.left);
-        let top = Math.min(quote.top, roast ? roast.top : quote.top);
-        let right = Math.max(quote.right, roast ? roast.right : quote.right);
-        let bottom = Math.max(quote.bottom, roast ? roast.bottom : quote.bottom);
-        left = Math.max(left - pad, dark.left + 4);
-        top = Math.max(top - pad, topBar.bottom + 2);
-        right = Math.min(right + pad, dark.right - 4);
-        bottom = Math.min(bottom + pad, sign.top - 2);
+        let left = paper.left - pad;
+        let top = paper.top - pad;
+        let right = paper.right + pad;
+        let bottom = paper.bottom + pad;
+        left = Math.max(left, dark.left + 4);
+        top = Math.max(top, topBar.bottom + 2);
+        right = Math.min(right, dark.right - 4);
+        bottom = Math.min(bottom, sign.top - 2);
         const width = Math.round(right - left);
         const height = Math.round(bottom - top);
         if (!(width >= 60 && height >= 24)) {
@@ -890,14 +891,25 @@ onBeforeUnmount(() => {
 .diag-tool--pressed {
     opacity: 0.6;
 }
+/* 浅色纸面：承载诊断正文，刮开/揭晓/回看都是浅底深字（深色其余部分保持原样） */
+.diag-scratch-paper {
+    position: relative;
+    z-index: 1;
+    margin-top: 22rpx;
+    padding: 26rpx 24rpx;
+    background: #fff6ea;
+    border-radius: 24rpx;
+    box-sizing: border-box;
+    box-shadow: inset 0 0 0 2rpx rgba(36, 32, 31, 0.06);
+}
 .diag-quote {
     display: block;
-    margin-top: 24rpx;
+    margin-top: 0;
     font-size: 40rpx;
     font-weight: 900;
     line-height: 1.5;
     letter-spacing: 1rpx;
-    color: #fffaf2;
+    color: #24201f;
     transition: opacity 0.22s ease;
 }
 .diag-roast {
@@ -906,7 +918,7 @@ onBeforeUnmount(() => {
     font-size: 24rpx;
     font-weight: 500;
     line-height: 1.65;
-    color: rgba(255, 246, 234, 0.72);
+    color: rgba(36, 32, 31, 0.68);
     transition: opacity 0.22s ease;
 }
 .diag-scratch-text--hidden {
@@ -924,12 +936,12 @@ onBeforeUnmount(() => {
     letter-spacing: 1rpx;
 }
 
-/* 刮刮乐盖布 canvas：绝对定位盖住诊断正文（位置/尺寸运行时量取） */
+/* 刮刮乐盖布 canvas：绝对定位盖住浅色纸面（位置/尺寸运行时量取，圆角同纸面） */
 .diag-scratch-canvas {
     position: absolute;
     z-index: 2;
     display: block;
-    border-radius: 14rpx;
+    border-radius: 24rpx;
     touch-action: none;
     opacity: 1;
     transition: opacity 0.3s ease;
