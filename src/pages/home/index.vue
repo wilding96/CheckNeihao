@@ -1,28 +1,110 @@
 <template>
     <view class="nh-page">
-        <!-- ========== Hero：浅奶油暖黄渐变顶 + 词标 + 倾斜黄卡（全站奶油风） ========== -->
+        <!-- ============================================================
+             首屏：3D 奶油风主视觉（设计稿 750×1616rpx 坐标系）
+             伪 3D：.hero-stage（perspective: 1200rpx）→ .hero-world（preserve-3d）
+             → 4 个绝对定位图层：底框 / 粉仓鼠 / 气泡 / 主按钮
+             ⚠ stage/world 禁止任何 grouping 属性（overflow / opacity<1 / filter / isolation 等）
+             ============================================================ -->
         <view class="hero" :style="heroPadding">
-            <view class="hero-wordmark">
-                <image class="hero-wordmark-img" :src="WORDMARK_SRC" mode="widthFix" />
-            </view>
-
-            <view class="hero-card">
-                <view class="hero-card-bg" aria-hidden="true">
-                    <view class="hero-card-stripes"></view>
-                    <view class="hero-card-checker"></view>
+            <view class="hero-coords">
+                <!-- 背景装饰：等距网格地面 + 爆闪 / 四角星 / 彩纸 / 白球（2D，aria-hidden） -->
+                <view class="hero-bg" aria-hidden="true">
+                    <view class="hero-floor"></view>
+                    <view class="deco-burst deco-burst--l">
+                        <view class="deco-ray deco-ray--l1"></view>
+                        <view class="deco-ray deco-ray--l2"></view>
+                        <view class="deco-ray deco-ray--l3"></view>
+                    </view>
+                    <view class="deco-burst deco-burst--r">
+                        <view class="deco-ray deco-ray--r1"></view>
+                        <view class="deco-ray deco-ray--r2"></view>
+                        <view class="deco-ray deco-ray--r3"></view>
+                    </view>
+                    <view class="deco-star deco-star--pink-r"></view>
+                    <view class="deco-star deco-star--gold-l"></view>
+                    <view class="deco-confetti deco-confetti--pink-top"></view>
+                    <view class="deco-confetti deco-confetti--yellow-l"></view>
+                    <view class="deco-confetti deco-confetti--orange-r"></view>
+                    <view class="deco-confetti deco-confetti--yellow-r"></view>
+                    <view class="deco-confetti deco-confetti--pink-r"></view>
+                    <view class="deco-ball deco-ball--r"></view>
+                    <view class="deco-ball deco-ball--l"></view>
                 </view>
 
-                <!-- 白气泡 -->
-                <view class="hero-bubble" :key="speechText">
-                    <text class="hero-bubble-text">{{ speechText }}</text>
+                <!-- 伪 3D 舞台（perspective 容器：自身无 transform、无 grouping 属性） -->
+                <view class="hero-stage">
+                    <view class="hero-world">
+                        <!-- 层 1：黄色底框（最远，translateZ 负值） -->
+                        <view class="hero-layer hero-layer--base">
+                            <view class="hero-base-anim">
+                                <image class="hero-base-img" :src="HOME3D_ART.tray" mode="scaleToFill" />
+                            </view>
+                        </view>
+
+                        <!-- 层 2：粉仓鼠（被托盘开口下沿裁切；点本体戳一戳） -->
+                        <view class="hero-layer hero-layer--mascot">
+                            <view
+                                class="hero-mascot-anim"
+                                :class="pokeNonce > 0 ? (pokeNonce % 2 === 1 ? 'hero-mascot-anim--poke-a' : 'hero-mascot-anim--poke-b') : ''"
+                                hover-class="hero-mascot--pressed"
+                                :hover-stay-time="60"
+                                @click.stop="pokeLead"
+                            >
+                                <view class="hero-mascot-clip">
+                                    <image class="hero-mascot-img" :src="HOME3D_ART.hamster" mode="scaleToFill" />
+                                </view>
+                            </view>
+                        </view>
+
+                        <!-- 层 3：米色气泡（叠加在框右上；不拦截点击，尾巴指向仓鼠） -->
+                        <view class="hero-layer hero-layer--bubble" aria-hidden="true">
+                            <view class="hero-bubble-anim" :key="speechText">
+                                <view class="hero-bubble">
+                                    <text class="hero-bubble-text">{{ speechText }}</text>
+                                    <view class="hero-bubble-tail"></view>
+                                </view>
+                            </view>
+                        </view>
+
+                        <!-- 层 4：主按钮（最前，压在底框前脸上；GuideTour 目标 .hero-start） -->
+                        <view class="hero-layer hero-layer--cta">
+                            <view class="hero-start-anim">
+                                <view
+                                    class="hero-start"
+                                    hover-class="hero-start--pressed"
+                                    :hover-stay-time="60"
+                                    @click="onHeroStart"
+                                >
+                                    <image
+                                        v-if="!hasAnswered"
+                                        class="hero-start-img"
+                                        :src="HOME3D_ART.startButton"
+                                        mode="scaleToFill"
+                                    />
+                                    <view v-else class="hero-start-done">
+                                        <text class="hero-start-done-text">看今日诊断</text>
+                                        <text class="hero-start-done-chev">›</text>
+                                    </view>
+                                </view>
+                            </view>
+                        </view>
+                    </view>
                 </view>
 
-                <!-- 右上角粉仓鼠（点本体戳一戳） -->
-                <view class="hero-mascot" hover-class="hero-mascot--pressed" :hover-stay-time="60" @click.stop="pokeLead">
-                    <HomeMascot :size="380" :poke-nonce="pokeNonce" :pose="mascotPose" />
+                <!-- 词标（2D 层压底框顶边，z 高于舞台） -->
+                <view class="hero-wordmark" aria-hidden="true">
+                    <image class="hero-wordmark-img" :src="HOME3D_ART.wordmark" mode="scaleToFill" />
                 </view>
 
-                <!-- 12 连击「囤粮爆仓」彩蛋：一次性粒子层（独立于带 drop-shadow 的 .hero-mascot） -->
+                <!-- 仓鼠周围小星点（2D，压舞台之上，不挡点击） -->
+                <view class="hero-sparkles" aria-hidden="true">
+                    <view class="deco-star deco-star--cream-c"></view>
+                    <view class="deco-star deco-star--gold-c"></view>
+                    <view class="deco-star deco-star--pink-s"></view>
+                </view>
+
+                <!-- 12 连击「囤粮爆仓」粒子层（独立于带 drop-shadow 的仓鼠层） -->
                 <view v-if="burstParticles.length" class="hero-burst-layer" aria-hidden="true">
                     <text
                         v-for="p in burstParticles"
@@ -43,158 +125,176 @@
                     >{{ p.char }}</text>
                 </view>
 
-                <!-- 黄卡右上角两个黄色「!!」（仓鼠头顶上方） -->
-                <image class="hero-marks" :src="HERO_MARKS_SRC" mode="aspectFit" aria-hidden="true" />
-
-                <!-- 居中开始实验按钮（未答态原图 / 已答态切图「看今日诊断」，同尺寸同盒子） -->
-                <view
-                    class="hero-start"
-                    hover-class="hero-start--pressed"
-                    :hover-stay-time="60"
-                    @click="onHeroStart"
-                >
-                    <image v-if="!hasAnswered" class="hero-start-img" :src="START_BUTTON_SRC" mode="widthFix" />
-                    <!-- 已答态切图自带「看今日诊断」文字 -->
-                    <image v-else class="hero-start-img hero-start-img--done" :src="START_BUTTON_DONE_SRC" mode="widthFix" />
-                </view>
-            </view>
-        </view>
-
-        <!-- ========== 今日选项（5 格整块容器 + 竖分隔线） ========== -->
-        <view class="section">
-            <view class="today-options" :class="swapRootClass">
-                <view class="today-options-pill"><text>今日选项</text></view>
-                <view class="today-options-swap" hover-class="today-options-swap--pressed" :hover-stay-time="60" @click="onSwapEntries">
-                    <text>换一批</text>
-                    <text class="today-options-swap-ico">↻</text>
-                </view>
-                <view class="today-options-row" :class="swapPhaseClass">
-                    <template v-for="(entry, i) in displayEntries" :key="entry.key">
-                        <view v-if="i > 0" class="today-options-divider" aria-hidden="true"></view>
+                <!-- 机器人 + 状态行（三热区：机器人 / 今日已答 / 内耗值） -->
+                <view class="hero-status">
+                    <view
+                        class="hero-robot"
+                        hover-class="hero-robot--pressed"
+                        :hover-stay-time="60"
+                        @click.stop="onRobotBannerTap"
+                    >
+                        <image class="hero-robot-img" :src="HOME3D_ART.robot" mode="scaleToFill" />
+                    </view>
+                    <view class="hero-status-pill">
                         <view
-                            class="today-option"
-                            :class="'today-option--slot-' + i"
-                            hover-class="today-option--pressed"
+                            class="hero-status-hit hero-status-hit--answered"
+                            hover-class="hero-status-hit--pressed"
                             :hover-stay-time="60"
-                            @click="onEntryTap(entry.key)"
-                        >
-                            <view class="today-option-icon-wrap">
-                                <image class="today-option-icon" :src="entry.icon" mode="aspectFit" />
-                                <view v-if="entry.key === 'daily' && hasAnswered" class="entry-done"><text>✓</text></view>
-                                <view v-if="entry.key === 'locker' && dueCount > 0" class="entry-due"><text>{{ dueCount }}</text></view>
-                            </view>
-                            <text class="today-option-label">{{ entry.label }}</text>
-                        </view>
-                    </template>
-                </view>
-            </view>
-        </view>
-
-        <!-- ========== 两张数据卡 ========== -->
-        <view class="cards-row">
-            <view class="stat-card" hover-class="stat-card--pressed" :hover-stay-time="60" @click="onStatAnsweredTap">
-                <image class="stat-card-icon" :src="HOME_ICON.calendar" mode="aspectFit" />
-                <view class="stat-card-body">
-                    <text class="stat-card-title">今日已答 {{ todayAnswerCount }} 题</text>
-                    <text class="stat-card-sub">{{ hasAnswered ? "今日已打卡，明天再来" : "再答一题，击败内耗吧！" }}</text>
-                </view>
-                <text class="stat-card-chevron">›</text>
-            </view>
-            <view class="stat-card" hover-class="stat-card--pressed" :hover-stay-time="60" @click="onStatNeihaoTap">
-                <image class="stat-card-icon" :src="HOME_ICON.flame" mode="aspectFit" />
-                <view class="stat-card-body">
-                    <text class="stat-card-title">
-                        {{ latestNeihao === null ? "内耗值 未测" : `内耗值 ${latestNeihao}%` }}
-                    </text>
-                    <view class="stat-card-bar">
+                            @click.stop="onStatAnsweredTap"
+                        ><text>今日已答 {{ todayAnswerCount }} 题</text></view>
+                        <text class="hero-status-sep">·</text>
                         <view
-                            class="stat-card-bar-fill"
-                            :style="{ width: (latestNeihao ?? 0) + '%' }"
-                        ></view>
+                            class="hero-status-hit hero-status-hit--neihao"
+                            hover-class="hero-status-hit--pressed"
+                            :hover-stay-time="60"
+                            @click.stop="onStatNeihaoTap"
+                        ><text>内耗值 {{ latestNeihao === null ? "未测" : latestNeihao + "%" }}</text></view>
                     </view>
                 </view>
-                <text class="stat-card-chevron">›</text>
+
+                <!-- 三件 3D 入口：云朵（情绪天气，GuideTour 目标 .mood-zone）/ 掌机（解压释放）/ 玻璃瓶（情绪寄存） -->
+                <view
+                    class="hero-entry hero-entry--cloud mood-zone"
+                    :class="moodPopClass"
+                    hover-class="hero-entry--pressed"
+                    :hover-stay-time="60"
+                    @click.stop="toggleMoodPanel"
+                >
+                    <image class="hero-entry-art hero-entry-art--cloud" :src="HOME3D_ART.cloud" mode="scaleToFill" />
+                    <view class="hero-entry-tag">
+                        <text>{{ moodTagText }}</text>
+                    </view>
+                </view>
+
+                <view
+                    class="hero-entry hero-entry--console"
+                    hover-class="hero-entry--pressed"
+                    :hover-stay-time="60"
+                    @click="onConsoleEntryTap"
+                >
+                    <image class="hero-entry-art hero-entry-art--console" :src="HOME3D_ART.console" mode="scaleToFill" />
+                    <view class="hero-entry-label hero-entry-label--console">
+                        <text>解压释放</text>
+                    </view>
+                </view>
+
+                <view
+                    class="hero-entry hero-entry--bottle"
+                    hover-class="hero-entry--pressed"
+                    :hover-stay-time="60"
+                    @click="onBottleEntryTap"
+                >
+                    <image class="hero-entry-art hero-entry-art--bottle" :src="HOME3D_ART.bottle" mode="scaleToFill" />
+                    <view v-if="dueCount > 0" class="hero-entry-due"><text>{{ dueCount }}</text></view>
+                    <view class="hero-entry-label hero-entry-label--bottle">
+                        <text>情绪寄存</text>
+                    </view>
+                </view>
+
+                <!-- 脚注（沿用现有日期 / VOL 计算，不动 VOL 偏移逻辑） -->
+                <view class="hero-footnote">
+                    <text class="hero-footnote-meta">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
+                    <text class="hero-footnote-note">「仅供截图发朋友圈装酷 · 不构成任何心理诊断」</text>
+                </view>
             </view>
         </view>
 
-        <!-- ========== 像素机器人横幅（未答进每日一题 / 已答去心情卡） ========== -->
-        <view class="robot-banner" hover-class="robot-banner--pressed" :hover-stay-time="60" @click="onRobotBannerTap">
-            <image class="robot-banner-img" :src="ROBOT_SRC" mode="aspectFit" />
-            <view class="robot-banner-body">
-                <text class="robot-banner-title">{{ hasAnswered ? "今日已打卡，去心情卡抽一张" : "不想内耗，先来一题！" }}</text>
-                <text class="robot-banner-sub">{{ hasAnswered ? "每天一张，收进你的展柜" : "轻松一下，生活更有趣" }}</text>
+        <!-- ============================================================
+             首屏之下：老功能保留区（不撑高 / 不挤占首屏 375×812 框架）
+             ============================================================ -->
+        <view class="lower">
+            <!-- ========== 今日选项（5 格整块容器 + 竖分隔线） ========== -->
+            <view class="section">
+                <view class="today-options" :class="swapRootClass">
+                    <view class="today-options-pill"><text>今日选项</text></view>
+                    <view class="today-options-swap" hover-class="today-options-swap--pressed" :hover-stay-time="60" @click="onSwapEntries">
+                        <text>换一批</text>
+                        <text class="today-options-swap-ico">↻</text>
+                    </view>
+                    <view class="today-options-row" :class="swapPhaseClass">
+                        <template v-for="(entry, i) in displayEntries" :key="entry.key">
+                            <view v-if="i > 0" class="today-options-divider" aria-hidden="true"></view>
+                            <view
+                                class="today-option"
+                                :class="'today-option--slot-' + i"
+                                hover-class="today-option--pressed"
+                                :hover-stay-time="60"
+                                @click="onEntryTap(entry.key)"
+                            >
+                                <view class="today-option-icon-wrap">
+                                    <image class="today-option-icon" :src="entry.icon" mode="aspectFit" />
+                                    <view v-if="entry.key === 'daily' && hasAnswered" class="entry-done"><text>✓</text></view>
+                                    <view v-if="entry.key === 'locker' && dueCount > 0" class="entry-due"><text>{{ dueCount }}</text></view>
+                                </view>
+                                <text class="today-option-label">{{ entry.label }}</text>
+                            </view>
+                        </template>
+                    </view>
+                </view>
             </view>
-            <text class="robot-banner-arrow">›</text>
-            <view class="robot-banner-checker" aria-hidden="true"></view>
+
+            <!-- ===== 好友挑战（分享落地） ===== -->
+            <view v-if="pkInvite" class="pk-card">
+                <view class="pk-head">
+                    <text class="pk-eyebrow">⚡ 好友战书</text>
+                    <text class="pk-close" hover-class="pk-close--pressed" :hover-stay-time="60" @click="pkInvite = null">✕</text>
+                </view>
+                <text class="pk-line">TA 的「{{ pkInvite.sceneName }}」内耗值 {{ pkInvite.score }}%</text>
+                <text class="pk-sub">不服？来测测你的内耗值</text>
+                <view class="pk-btn" hover-class="pk-btn--pressed" :hover-stay-time="60" @click="acceptPk">
+                    <text>接受挑战</text>
+                    <text class="pk-btn-arrow">→</text>
+                </view>
+            </view>
+
+            <!-- ========== 六场景宫格 ========== -->
+            <view class="scene-grid">
+                <view
+                    v-for="cell in sceneCells"
+                    :key="cell ? cell.id : 'mix'"
+                    class="scene-card"
+                    :class="
+                        cell
+                            ? 'scene-card-' + cell.id
+                            : isMixUnlocked
+                                ? 'scene-card-mix'
+                                : 'scene-card-mix scene-card-mix-locked'
+                    "
+                    hover-class="scene-card--pressed"
+                    :hover-stay-time="60"
+                    @click="cell ? onSceneCardTap(cell.id) : onMixClick()"
+                >
+                    <text class="scene-card-name">{{ cell ? cell.short : "混题" }}</text>
+                    <image v-if="!cell && !isMixUnlocked" class="scene-card-lock scene-card-lock--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
+                </view>
+            </view>
+
+            <!-- ========== 日历 / 周报入口 ========== -->
+            <view class="tools-row">
+                <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolCalendarTap">
+                    <image
+                        class="tool-ico tool-ico--img"
+                        src="/static/home-art/icon_calendar.png"
+                        mode="aspectFit"
+                    />
+                    <text class="tool-label">日历</text>
+                </view>
+                <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolWeeklyTap">
+                    <image
+                        v-if="weeklyUnlocked"
+                        class="tool-ico tool-ico--img"
+                        src="/static/home-art/icon_chart.png"
+                        mode="aspectFit"
+                    />
+                    <image v-else class="tool-ico tool-ico--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
+                    <text class="tool-label">
+                        周报<text v-if="!weeklyUnlocked" class="tool-badge">{{ totalChecked }}/7</text>
+                    </text>
+                </view>
+            </view>
         </view>
 
-        <!-- ===== 好友挑战（分享落地） ===== -->
-        <view v-if="pkInvite" class="pk-card">
-            <view class="pk-head">
-                <text class="pk-eyebrow">⚡ 好友战书</text>
-                <text class="pk-close" hover-class="pk-close--pressed" :hover-stay-time="60" @click="pkInvite = null">✕</text>
-            </view>
-            <text class="pk-line">TA 的「{{ pkInvite.sceneName }}」内耗值 {{ pkInvite.score }}%</text>
-            <text class="pk-sub">不服？来测测你的内耗值</text>
-            <view class="pk-btn" hover-class="pk-btn--pressed" :hover-stay-time="60" @click="acceptPk">
-                <text>接受挑战</text>
-                <text class="pk-btn-arrow">→</text>
-            </view>
-        </view>
-
-        <!-- ========== 六场景宫格 ========== -->
-        <view class="scene-grid">
-            <view
-                v-for="cell in sceneCells"
-                :key="cell ? cell.id : 'mix'"
-                class="scene-card"
-                :class="
-                    cell
-                        ? 'scene-card-' + cell.id
-                        : isMixUnlocked
-                            ? 'scene-card-mix'
-                            : 'scene-card-mix scene-card-mix-locked'
-                "
-                hover-class="scene-card--pressed"
-                :hover-stay-time="60"
-                @click="cell ? onSceneCardTap(cell.id) : onMixClick()"
-            >
-                <text class="scene-card-name">{{ cell ? cell.short : "混题" }}</text>
-                <image v-if="!cell && !isMixUnlocked" class="scene-card-lock scene-card-lock--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
-            </view>
-        </view>
-
-        <!-- ========== 日历 / 周报入口 ========== -->
-        <view class="tools-row">
-            <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolCalendarTap">
-                <image
-                    class="tool-ico tool-ico--img"
-                    src="/static/home-art/icon_calendar.png"
-                    mode="aspectFit"
-                />
-                <text class="tool-label">日历</text>
-            </view>
-            <view class="tool" hover-class="tool--pressed" :hover-stay-time="60" @click="onToolWeeklyTap">
-                <image
-                    v-if="weeklyUnlocked"
-                    class="tool-ico tool-ico--img"
-                    src="/static/home-art/icon_chart.png"
-                    mode="aspectFit"
-                />
-                <image v-else class="tool-ico tool-ico--img" src="/static/home-art/icon_lock.png" mode="aspectFit" />
-                <text class="tool-label">
-                    周报<text v-if="!weeklyUnlocked" class="tool-badge">{{ totalChecked }}/7</text>
-                </text>
-            </view>
-        </view>
-
-        <!-- ========== 脚注 ========== -->
-        <view class="home-footnote">
-            <text class="home-footnote-meta">{{ shortDateLabel }} · VOL.{{ issueNo }}</text>
-            <text>仅供截图发朋友圈装酷 · 不构成任何心理诊断</text>
-        </view>
-
-        <!-- ========== 情绪天气 · 今日值班（右下角悬浮按钮 + 浮层面板） ========== -->
+        <!-- ========== 情绪天气浮层（fixed 弹层：必须在 .hero-stage / perspective 容器之外，挂 .nh-page 直属） ========== -->
         <view class="mood-backdrop" v-if="moodPanelOpen" @click="closeMoodPanel" @touchmove.stop.prevent></view>
 
         <view
@@ -202,7 +302,6 @@
             class="mood-panel"
             :class="{ 'mood-panel--out': moodPanelPhase === 'out' }"
         >
-            <view class="mood-panel-tail" aria-hidden="true"></view>
             <view class="mood-zone-head">
                 <text class="mood-zone-title">情绪天气 · 今日值班</text>
                 <view class="hero-next" hover-class="hero-next--pressed" :hover-stay-time="60" @click.stop="onNextDutyTap">
@@ -250,31 +349,6 @@
             </view>
         </view>
 
-        <view
-            class="mood-zone mood-fab"
-            :class="{
-                'mood-fab--idle': fabIdle,
-                'mood-fab--open': moodPanelOpen,
-                'mood-fab--pop-a': fabPopRound > 0 && fabPopRound % 2 === 1,
-                'mood-fab--pop-b': fabPopRound > 0 && fabPopRound % 2 === 0,
-            }"
-            hover-class="mood-fab--pressed"
-            :hover-stay-time="60"
-            @click.stop="toggleMoodPanel"
-        >
-            <image class="mood-fab-ico" :src="fabWeatherIcon" mode="aspectFit" />
-            <view
-                class="mood-fab-tag"
-                :class="{ 'mood-fab-tag--dark': fabTagDark }"
-                :style="fabTagStyle"
-            >
-                <text>{{ fabTagText }}</text>
-            </view>
-            <view v-if="!selectedMood" class="mood-fab-dot" aria-hidden="true">
-                <text>记</text>
-            </view>
-        </view>
-
         <!-- 新手漫游引导（一次性） -->
         <GuideTour
             v-model:visible="homeGuideVisible"
@@ -313,18 +387,12 @@ import {
 } from "@/composables/use-home-entries";
 import { getPetCoatName, type PetAction } from "@/data/desktop-pets";
 import {
-    WORDMARK_SRC,
-    START_BUTTON_SRC,
-    START_BUTTON_DONE_SRC,
     WEATHER_ICON,
-    HERO_MARKS_SRC,
-    ROBOT_SRC,
     ICON_RAINBOW_SQUARE_SRC,
     HOME_ICON,
-    type MascotPose,
 } from "@/data/home-art";
+import { HOME3D_ART } from "@/data/home-3d-art";
 import PetMascot from "@/components/pet-mascot.vue";
-import HomeMascot from "@/components/home-mascot.vue";
 import GuideTour from "@/components/guide-tour.vue";
 import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
 import { sfx } from "@/utils/sfx";
@@ -372,44 +440,24 @@ const speechText = computed(
     () => pokeLine.value || selectedMood.value?.reply || "今天状态不错，给自己点个赞吧。",
 );
 
-// 天气 → 吉祥物姿态（素材包 4 姿态）
-const MOOD_POSE: Record<string, MascotPose> = {
-    sunny: "star", // 晴朗：抱星星
-    cloudy: "peek", // 阴天：探头
-    rain: "main", // 小雨：正面陪你
-    storm: "main", // 暴雨：正面
-    breeze: "main", // 微风：正面
-};
-const mascotPose = computed<MascotPose>(() => {
-    if (tapCount.value >= 12) return "star"; // 12 连击彩蛋：抱星星（复用 mascot_star）
-    if (isCombo.value) return "back"; // 连击：转身不理你
-    if (pokeLine.value) return "peek"; // 单次戳：探出头
-    return MOOD_POSE[selectedMoodKey.value ?? ""] ?? "main";
-});
-
 // 未选 / 重新选择时展开 dock，选完后收起
 const dockVisible = computed(() => !selectedMoodKey.value || reselecting.value);
 
-// ===== 情绪天气浮层面板（FAB 点开，选完自动收起） =====
-// 状态机：closed → in（展开）→ out（收起动画）→ closed；out 期间再点 FAB 回到 in
+// ===== 情绪天气浮层面板（云朵入口点开，选完自动收起） =====
+// 状态机：closed → in（展开）→ out（收起动画）→ closed；out 期间再点云朵回到 in
 type MoodPanelPhase = "closed" | "in" | "out";
 const MOOD_PANEL_OUT_MS = 160;
 const MOOD_COLLAPSE_DELAY_MS = 650;
 const moodPanelPhase = ref<MoodPanelPhase>("closed");
 const moodPanelOpen = computed(() => moodPanelPhase.value !== "closed");
-// FAB 选中弹跳用奇偶两套「同名不同 keyframes」的类，连续重选也能重播
-const fabPopRound = ref(0);
+// 云朵入口选中弹跳用奇偶两套「同名不同 keyframes」的类，连续重选也能重播
+const moodPopRound = ref(0);
+const moodPopClass = computed(() => {
+    if (moodPopRound.value === 0) return "";
+    return moodPopRound.value % 2 === 1 ? "hero-entry--pop-a" : "hero-entry--pop-b";
+});
 let moodCollapseTimer: ReturnType<typeof setTimeout> | null = null;
 let moodOutTimer: ReturnType<typeof setTimeout> | null = null;
-
-// FAB 展示：未选用晴天图标 + 「情绪天气」黄标；已选显示所选天气图标 + 天气色标签
-const fabWeatherIcon = computed(() => selectedMood.value?.icon ?? WEATHER_ICON.sunny);
-const fabTagText = computed(() => selectedMood.value?.label ?? "情绪天气");
-const fabTagStyle = computed(() =>
-    selectedMood.value ? { backgroundColor: selectedMood.value.color } : null,
-);
-const fabTagDark = computed(() => !!selectedMood.value?.dark);
-const fabIdle = computed(() => !selectedMood.value && !moodPanelOpen.value);
 
 function clearMoodPanelTimers() {
     if (moodCollapseTimer !== null) {
@@ -490,8 +538,8 @@ function selectMood(key: string) {
     reselecting.value = false;
     setTodayMoodKey(key);
     pokeLine.value = "";
-    // FAB 弹跳反馈；面板停留展示「今天 · X / 连续 N 天」后自动收起
-    fabPopRound.value += 1;
+    // 云朵入口弹跳反馈；面板停留展示「今天 · X / 连续 N 天」后自动收起
+    moodPopRound.value += 1;
     try {
         sfx.ding();
     } catch {
@@ -873,6 +921,25 @@ function onEntryTap(key: HomeEntryKey) {
     else goMoodCard();
 }
 
+// 3D 入口：掌机 → 解压释放（relax），玻璃瓶 → 情绪寄存（locker），复用现有入口埋点
+function onConsoleEntryTap() {
+    try {
+        sfx.pop();
+    } catch {
+        // 音效失败静默
+    }
+    onEntryTap("relax");
+}
+
+function onBottleEntryTap() {
+    try {
+        sfx.pop();
+    } catch {
+        // 音效失败静默
+    }
+    onEntryTap("locker");
+}
+
 onLoad((query) => {
     trackPageView("home");
     handleShareInvite(query);
@@ -958,6 +1025,12 @@ const onMixClick = () => {
 // ===== 每日一题 =====
 const streak = ref(0);
 const hasAnswered = ref(false);
+
+// 云朵入口黄色贴纸文案：今天 · {天气}｜连续 {streak} 天（未记录时显示「未记录」）
+const moodTagText = computed(() => {
+    const weather = selectedMood.value?.label ?? "未记录";
+    return `今天 · ${weather}｜连续 ${streak.value} 天`;
+});
 
 // ===== 新手漫游引导（一次性） =====
 const HOME_GUIDE_KEY = "neihao_guide_home_v1";
@@ -1103,18 +1176,22 @@ const startQuiz = () => {
 
 <style>
 page {
-    background-color: #fbe6cd;
+    background-color: #f4e1c7;
 }
 </style>
 
 <style scoped>
 /* ========================================
-   首页：100% 对齐设计稿布局
-   浅奶油暖黄渐变顶 → 倾斜黄卡 → 今日选项 5 格 → 数据卡 2 张 → 机器人横幅 → 底栏
+   首页：3D 奶油风重做
+   首屏 750×1616rpx 设计稿坐标系（.hero-coords 从屏幕顶 y=0 起算）
+   伪 3D 舞台 .hero-stage（perspective: 1200rpx）→ .hero-world（preserve-3d）
+   → 4 个绝对定位图层（底框 / 粉仓鼠 / 气泡 / 主按钮），各层 translateZ / rotateX / rotateY / 阴影错开
+   首屏之下：今日选项 5 格 → 好友战书 → 六场景宫格 → 日历 / 周报
    ======================================== */
 .nh-page {
+    position: relative;
     padding: 0 0 64rpx;
-    background-color: #fbe6cd;
+    background: linear-gradient(180deg, #f2d9ba 0rpx, #f4e2c8 1460rpx, #f7ead6 100%);
     min-height: 100vh;
     color: #24201F;
     font-family:
@@ -1123,165 +1200,517 @@ page {
     box-sizing: border-box;
 }
 
-/* ===== Hero：浅奶油 → 暖黄渐变顶 + 词标 + 倾斜黄卡 ===== */
+/* ===== Hero 容器：仅负责顶部状态栏留白 + 渐变底；不设 overflow / filter / opacity，避免干扰 3D 舞台 ===== */
 .hero {
     position: relative;
-    padding-left: 24rpx;
-    padding-right: 24rpx;
-    padding-bottom: 18rpx;
-    background: linear-gradient(
+    background:
+        radial-gradient(
+            52% 22% at 50% 86%,
+            rgba(208, 166, 110, 0.32) 0%,
+            rgba(208, 166, 110, 0) 100%
+        ),
+        linear-gradient(
         180deg,
-        #fff9f0 0%,
-        #fff4dc 44%,
-        #fbe6cd 76%
+        #fae4c9 0%,
+        #fbead1 18%,
+        #fcefd8 42%,
+        #f6e3c5 62%,
+        #f0d9b8 72%,
+        #f6e3c6 88%,
+        #f8e7cf 100%
     );
     box-sizing: border-box;
 }
-
-/* 品牌词标（素材包原图，略叠黄卡） */
-.hero-wordmark {
+/* 设计稿坐标系：以 44pt(88rpx) 状态栏为基准，-88rpx 抵消 .hero 的 statusBar paddingTop */
+.hero-coords {
     position: relative;
-    z-index: 4;
-    display: flex;
-    justify-content: flex-start;
-    padding: 18rpx 0 0 6rpx;
-    margin-bottom: -38rpx;
-}
-.hero-wordmark-img {
-    width: 384rpx;
-    height: 153rpx;
-    display: block;
-    transform: rotate(-3deg);
-    transform-origin: left center;
+    height: 1466rpx;
+    margin-top: -88rpx;
 }
 
-/* 黄卡（约 700×322rpx，右高左低的倾斜，贴纸软阴影） */
-.hero-card {
-    position: relative;
-    width: 702rpx;
-    height: 322rpx;
-    margin: 0 auto;
-    border-radius: 34rpx;
-    border: 3rpx solid #24201F;
-    background: linear-gradient(180deg, #ffe27a 0%, #ffd14d 100%);
-    box-shadow:
-        0 0 0 5rpx #fffdf8,
-        0 18rpx 30rpx rgba(150, 100, 30, 0.28);
-    transform: rotate(-3deg);
-    box-sizing: border-box;
-    overflow: visible;
-}
-
-/* 卡面装饰层（负责裁剪棋盘格 / 斜条纹） */
-.hero-card-bg {
+/* ---------- 背景装饰层（2D，z=0） ---------- */
+.hero-bg {
     position: absolute;
-    inset: 0;
-    border-radius: 32rpx;
-    overflow: hidden;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 1466rpx;
+    z-index: 0;
     pointer-events: none;
 }
-/* 右上斜条纹 */
-.hero-card-stripes {
+/* 等距网格地面：y≈980rpx 起向下淡入 */
+.hero-floor {
     position: absolute;
-    right: -30rpx;
-    top: -30rpx;
-    width: 240rpx;
-    height: 240rpx;
-    opacity: 0.28;
-    background-image: repeating-linear-gradient(
-        -45deg,
-        #fff6c9 0,
-        #fff6c9 10rpx,
-        transparent 10rpx,
-        transparent 26rpx
-    );
-}
-/* 左下棋盘格 */
-.hero-card-checker {
-    position: absolute;
-    left: 26rpx;
-    bottom: 14rpx;
-    width: 150rpx;
-    height: 100rpx;
-    opacity: 0.6;
+    left: -80rpx;
+    right: -80rpx;
+    top: 900rpx;
+    height: 566rpx;
     background-image:
-        linear-gradient(45deg, #f5b321 25%, transparent 25%, transparent 75%, #f5b321 75%),
-        linear-gradient(45deg, #f5b321 25%, transparent 25%, transparent 75%, #f5b321 75%);
-    background-size: 34rpx 34rpx;
-    background-position: 0 0, 17rpx 17rpx;
+        repeating-linear-gradient(
+            62deg,
+            rgba(190, 146, 94, 0.38) 0,
+            rgba(190, 146, 94, 0.38) 2rpx,
+            transparent 2rpx,
+            transparent 128rpx
+        ),
+        repeating-linear-gradient(
+            -62deg,
+            rgba(190, 146, 94, 0.38) 0,
+            rgba(190, 146, 94, 0.38) 2rpx,
+            transparent 2rpx,
+            transparent 128rpx
+        );
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+}
+/* 四角星 */
+.deco-star {
+    position: absolute;
+    background: #f8c65b;
+    clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+}
+.deco-star--pink-r {
+    left: 640rpx;
+    top: 246rpx;
+    width: 50rpx;
+    height: 58rpx;
+    background: #f7b6a6;
+    transform: rotate(12deg);
+}
+.deco-star--gold-l {
+    left: 50rpx;
+    top: 814rpx;
+    width: 44rpx;
+    height: 50rpx;
+    background: #f7c557;
+    transform: rotate(-12deg);
+}
+/* 爆闪射线（词标左右） */
+.deco-burst {
+    position: absolute;
+    width: 100rpx;
+    height: 100rpx;
+}
+.deco-burst--l {
+    left: 44rpx;
+    top: 190rpx;
+}
+.deco-burst--r {
+    left: 536rpx;
+    top: 146rpx;
+}
+.deco-ray {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 14rpx;
+    height: 48rpx;
+    margin: -24rpx 0 0 -7rpx;
+    border-radius: 7rpx;
+    background: linear-gradient(180deg, #ffe27a 0%, #f6b934 100%);
+    box-shadow: 0 3rpx 0 rgba(180, 120, 20, 0.25);
+}
+.deco-ray--l1 {
+    transform: translate(-42rpx, -4rpx) rotate(-54deg);
+}
+.deco-ray--l2 {
+    transform: translate(-24rpx, 32rpx) rotate(-20deg);
+}
+.deco-ray--l3 {
+    transform: translate(12rpx, -40rpx) rotate(-84deg);
+}
+.deco-ray--r1 {
+    transform: translate(18rpx, -44rpx) rotate(34deg);
+}
+.deco-ray--r2 {
+    transform: translate(42rpx, 0rpx) rotate(70deg);
+}
+.deco-ray--r3 {
+    transform: translate(34rpx, 34rpx) rotate(104deg);
+}
+/* 彩纸碎片 */
+.deco-confetti {
+    position: absolute;
+    border-radius: 4rpx;
+}
+.deco-confetti--pink-top {
+    left: 194rpx;
+    top: 170rpx;
+    width: 16rpx;
+    height: 34rpx;
+    background: #f7aca6;
+    transform: rotate(30deg);
+}
+.deco-confetti--yellow-l {
+    left: 84rpx;
+    top: 842rpx;
+    width: 12rpx;
+    height: 30rpx;
+    background: #f6c558;
+    transform: rotate(-32deg);
+}
+.deco-confetti--orange-r {
+    left: 620rpx;
+    top: 896rpx;
+    width: 24rpx;
+    height: 14rpx;
+    background: #f5a45a;
+    transform: rotate(-22deg);
+    border-radius: 10rpx 4rpx 10rpx 4rpx;
+}
+.deco-confetti--yellow-r {
+    left: 616rpx;
+    top: 300rpx;
+    width: 18rpx;
+    height: 12rpx;
+    background: #f6c558;
+    transform: rotate(28deg);
+}
+.deco-confetti--pink-r {
+    left: 652rpx;
+    top: 516rpx;
+    width: 16rpx;
+    height: 12rpx;
+    background: #f6b3ab;
+    transform: rotate(-24deg);
+}
+/* 白球 */
+.deco-ball {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f5efe6 55%, #dcc9b2 100%);
+    box-shadow: 0 4rpx 6rpx rgba(160, 120, 70, 0.25);
+}
+.deco-ball--r {
+    left: 652rpx;
+    top: 594rpx;
+    width: 30rpx;
+    height: 30rpx;
+}
+.deco-ball--l {
+    left: 52rpx;
+    top: 724rpx;
+    width: 16rpx;
+    height: 16rpx;
 }
 
-/* 白气泡（左上） */
-.hero-bubble {
+/* ---------- 伪 3D 舞台（perspective 容器：自身无 transform、无 grouping 属性） ---------- */
+.hero-stage {
     position: absolute;
-    left: 20rpx;
-    top: 50rpx;
+    left: 0;
+    top: 180rpx;
+    width: 750rpx;
+    height: 820rpx;
     z-index: 2;
-    width: 306rpx;
-    box-sizing: border-box;
-    background: #ffffff;
-    border: 3rpx solid #24201F;
-    border-radius: 26rpx;
-    padding: 18rpx 20rpx;
-    box-shadow: 4rpx 5rpx 0 rgba(120, 80, 20, 0.22);
+    perspective: 1200rpx;
+    perspective-origin: 50% 48%;
+}
+.hero-world {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 820rpx;
+    transform-style: preserve-3d;
+}
+.hero-layer {
+    position: absolute;
+}
+
+/* 层 1：黄色底框（最远：translateZ 负值，微小俯仰 + 左偏） */
+.hero-layer--base {
+    left: 24rpx;
+    top: 82rpx;
+    width: 664rpx;
+    height: 743rpx;
+    transform: rotate(-1deg) translateY(2rpx);
+    transform: translate3d(0, 0, -24rpx) rotateX(3deg) rotateY(-2deg);
+}
+.hero-base-anim {
+    width: 100%;
+    height: 100%;
+}
+.hero-base-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(4rpx 10rpx 10rpx rgba(120, 72, 24, 0.26));
+}
+
+/* 层 2：粉仓鼠（translateZ 正值浮出；下沿按托盘开口斜线裁切；点本体戳一戳） */
+.hero-layer--mascot {
+    left: 159rpx;
+    top: 282rpx;
+    width: 392rpx;
+    height: 387rpx;
+    transform: translateY(2rpx) scale(0.99);
+    transform: translate3d(0, 0, 24rpx) rotateX(2deg) rotateY(3deg);
+}
+.hero-mascot-anim {
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 82%;
+    animation: mascotIdle 3.2s ease-in-out infinite;
+    transition: transform 0.14s ease;
+}
+.hero-mascot-clip {
+    width: 100%;
+    height: 100%;
+    clip-path: polygon(0 0, 100% 0, 100% 77.5%, 0 87.8%);}
+.hero-mascot-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(2rpx 8rpx 8rpx rgba(110, 55, 35, 0.22));
+}
+/* 按下反馈（hover-class 加在 .hero-mascot-anim 上） */
+.hero-mascot--pressed {
+    animation: none !important;
+    transform: scale(0.955) translateY(6rpx);
+}
+/* 戳一戳回弹：a/b 两套同名不同 keyframes，连续点击也能重播；结束后接回 idle 漂浮 */
+.hero-mascot-anim--poke-a {
+    animation:
+        mascotPokeA 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+        mascotIdle 3.2s ease-in-out 0.5s infinite;
+}
+.hero-mascot-anim--poke-b {
+    animation:
+        mascotPokeB 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+        mascotIdle 3.2s ease-in-out 0.5s infinite;
+}
+@keyframes mascotIdle {
+    0%,
+    100% {
+        transform: translateY(0) scale(1);
+    }
+    50% {
+        transform: translateY(-6rpx) scale(1.008);
+    }
+}
+@keyframes mascotPokeA {
+    0% {
+        transform: scale(1) translateY(0);
+    }
+    35% {
+        transform: scale(1.05) translateY(-8rpx);
+    }
+    65% {
+        transform: scale(0.96) translateY(4rpx);
+    }
+    100% {
+        transform: scale(1) translateY(0);
+    }
+}
+@keyframes mascotPokeB {
+    0% {
+        transform: scale(1) translateY(0);
+    }
+    35% {
+        transform: scale(1.05) translateY(-8rpx);
+    }
+    65% {
+        transform: scale(0.96) translateY(4rpx);
+    }
+    100% {
+        transform: scale(1) translateY(0);
+    }
+}
+
+/* 层 3：米色气泡（translateZ 更高，负 rotateX 前倾；不拦截点击） */
+.hero-layer--bubble {
+    left: 440rpx;
+    top: 176rpx;
+    width: 256rpx;
+    height: 122rpx;
+    pointer-events: none;
+    transform: rotate(-3deg) translateY(0);
+    transform: translate3d(0, 0, 46rpx) rotateX(-5deg) rotateY(2deg) rotateZ(-3deg);
+}
+.hero-bubble-anim {
+    width: 100%;
+    height: 100%;
     animation: bubblePop 0.25s ease;
+}
+.hero-bubble {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    background: linear-gradient(180deg, #fbf1de 0%, #f3e6d1 100%);
+    border: 3rpx solid #e3cfa8;
+    border-radius: 28rpx;
+    padding: 10rpx 10rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow:
+        7rpx 11rpx 0 rgba(150, 100, 50, 0.16),
+        0 14rpx 20rpx rgba(150, 100, 50, 0.18);
+}
+.hero-bubble-text {
+    font-size: 28rpx;
+    font-weight: 700;
+    line-height: 1.36;
+    color: #4e3019;
+    letter-spacing: 0;
+}
+.hero-bubble-tail {
+    position: absolute;
+    left: 52rpx;
+    bottom: -12rpx;
+    width: 24rpx;
+    height: 24rpx;
+    background: #f5e8d3;
+    border-left: 3rpx solid #e3cfa8;
+    border-bottom: 3rpx solid #e3cfa8;
+    border-bottom-left-radius: 6rpx;
+    transform: rotate(45deg);
+    box-sizing: border-box;
 }
 @keyframes bubblePop {
     from {
         opacity: 0;
-        transform: scale(0.92) translateY(6rpx);
+        transform: scale(0.9) translateY(8rpx);
     }
     to {
         opacity: 1;
         transform: scale(1) translateY(0);
     }
 }
-.hero-bubble::after {
-    content: "";
-    position: absolute;
-    right: 54rpx;
-    bottom: -13rpx;
-    width: 22rpx;
-    height: 22rpx;
-    background: #ffffff;
-    border-right: 3rpx solid #24201F;
-    border-bottom: 3rpx solid #24201F;
-    transform: rotate(45deg);
-}
-.hero-bubble-text {
-    font-size: 32rpx;
-    font-weight: 900;
-    line-height: 1.32;
-    color: #24201F;
-    letter-spacing: 1rpx;
-}
 
-/* 右上角粉仓鼠（头顶超出卡上边） */
-.hero-mascot {
-    position: absolute;
-    right: -4rpx;
-    top: -66rpx;
-    z-index: 3;
+/* 层 4：主按钮（最近：translateZ 最大，正 rotateX 后仰；压在框前脸上） */
+.hero-layer--cta {
+    left: 236rpx;
+    top: 602rpx;
     width: 380rpx;
-    height: 380rpx;
-    transform: rotate(2deg);
-    filter: drop-shadow(0 8rpx 10rpx rgba(120, 80, 30, 0.22));
+    height: 152rpx;
+    transform: translateY(-15rpx);
+    transform: translate3d(-4rpx, -16rpx, 68rpx) rotateX(6deg) rotateY(-1deg);
 }
-.hero-mascot:active {
-    opacity: 0.92;
+.hero-start-anim {
+    width: 100%;
+    height: 100%;
 }
-.hero-mascot--pressed {
-    opacity: 0.9;
+.hero-start {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.12s ease;
+}
+.hero-start-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(4rpx 16rpx 10rpx rgba(70, 40, 10, 0.38));
+}
+.hero-start--pressed {
+    transform: translateY(4rpx) scale(0.985);
+    opacity: 0.94;
+}
+/* 已答态：同位置同尺寸同款深棕胶囊 + 金边，文案「看今日诊断」 */
+.hero-start-done {
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10rpx;
+    border-radius: 999rpx;
+    background: linear-gradient(180deg, #56483f 0%, #43372f 52%, #382e28 100%);
+    border: 6rpx solid #f4c04e;
+    box-shadow:
+        inset 0 4rpx 0 rgba(255, 255, 255, 0.14),
+        inset 0 -8rpx 0 rgba(0, 0, 0, 0.18),
+        0 0 0 2rpx #b97f1e;
+    animation: heroStartDoneIn 0.26s ease;
+}
+.hero-start-done-text {
+    font-size: 40rpx;
+    font-weight: 900;
+    color: #f7ecd6;
+    letter-spacing: 4rpx;
+    line-height: 1;
+    text-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
+}
+.hero-start-done-chev {
+    font-size: 44rpx;
+    font-weight: 900;
+    color: #f6c453;
+    line-height: 1;
+    margin-top: -4rpx;
+}
+@keyframes heroStartDoneIn {
+    from {
+        opacity: 0;
+        transform: scale(0.92) translateY(4rpx);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
 }
 
-/* 12 连击「囤粮爆仓」粒子层：位置盒对齐 .hero-mascot，绝不放进带 drop-shadow 的仓鼠容器 */
+/* ---------- 词标（2D 层，z 高于舞台；-5° 倾斜） ---------- */
+.hero-wordmark {
+    position: absolute;
+    left: 114rpx;
+    top: 194rpx;
+    width: 470rpx;
+    height: 160rpx;
+    z-index: 5;
+    pointer-events: none;
+    transform: rotate(-6deg);
+    transform-origin: 50% 60%;
+}
+.hero-wordmark-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* ---------- 仓鼠周围小星点（2D，z=3 压舞台之上，不挡点击） ---------- */
+.hero-sparkles {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 1000rpx;
+    z-index: 3;
+    pointer-events: none;
+}
+.deco-star--cream-c {
+    left: 380rpx;
+    top: 552rpx;
+    width: 20rpx;
+    height: 22rpx;
+    background: #fff3dc;
+}
+.deco-star--gold-c {
+    left: 548rpx;
+    top: 570rpx;
+    width: 32rpx;
+    height: 36rpx;
+    background: #f8cc62;
+    transform: rotate(10deg);
+}
+.deco-star--pink-s {
+    left: 176rpx;
+    top: 556rpx;
+    width: 26rpx;
+    height: 28rpx;
+    background: #f9c9bb;
+    transform: rotate(-8deg);
+}
+
+/* ---------- 12 连击「囤粮爆仓」粒子层：独立于带 drop-shadow 的仓鼠层，位置对齐仓鼠中心 ---------- */
 .hero-burst-layer {
     position: absolute;
-    right: -4rpx;
-    top: -66rpx;
+    left: 164rpx;
+    top: 450rpx;
     width: 380rpx;
     height: 380rpx;
-    z-index: 2;
+    z-index: 6;
     pointer-events: none;
 }
 .hero-burst-p {
@@ -1344,54 +1773,281 @@ page {
     }
 }
 
-/* 黄卡右上角两个黄色「!!」贴纸（悬在仓鼠头顶上方，随卡一起倾斜） */
-.hero-marks {
+/* ---------- 状态行：小机器人 + 奶油胶囊（三热区） ---------- */
+.hero-robot {
     position: absolute;
-    left: 537rpx;
-    top: -98rpx;
-    z-index: 3;
-    width: 78rpx;
-    height: 84rpx;
-    /* 浅奶油底上补一点暖棕投影，让黄色「!!」贴纸边缘不发虚 */
-    filter: drop-shadow(0 4rpx 2rpx rgba(120, 80, 30, 0.36));
+    left: 382rpx;
+    top: 1004rpx;
+    width: 56rpx;
+    height: 78rpx;
+    z-index: 4;
+    transition: transform 0.14s ease;
+}
+.hero-robot-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 6rpx 6rpx rgba(120, 80, 40, 0.22));
+}
+.hero-robot--pressed {
+    transform: translateY(4rpx) scale(0.94);
+}
+.hero-status-pill {
+    position: absolute;
+    left: 422rpx;
+    top: 978rpx;
+    width: 290rpx;
+    height: 58rpx;
+    z-index: 4;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    background: #fdf3e6;
+    border-radius: 999rpx;
+    box-shadow:
+        0 8rpx 16rpx rgba(150, 105, 55, 0.18),
+        inset 0 0 0 2rpx rgba(255, 255, 255, 0.7);
+    transform: rotate(-6deg);
+    transform-origin: 50% 50%;
+}
+.hero-status-hit {
+    display: flex;
+    align-items: center;
+    height: 58rpx;
+    padding: 0 4rpx;
+    box-sizing: border-box;
+}
+.hero-status-hit text,
+.hero-status-sep {
+    font-size: 21rpx;
+    font-weight: 800;
+    color: #4e3019;
+    line-height: 1;
+    letter-spacing: 0;
+}
+.hero-status-sep {
+    color: #8a6a4a;
+    padding: 0 2rpx;
+}
+.hero-status-hit--pressed text {
+    color: #b0622f;
+}
+.hero-status-hit--pressed {
+    opacity: 0.7;
+}
+
+/* ---------- 三件 3D 入口：云朵 / 掌机 / 玻璃瓶 ---------- */
+.hero-entry {
+    position: absolute;
+    z-index: 4;
+}
+.hero-entry--cloud {
+    left: 42rpx;
+    top: 1036rpx;
+    width: 268rpx;
+    height: 256rpx;
+}
+.hero-entry--console {
+    left: 300rpx;
+    top: 1068rpx;
+    width: 224rpx;
+    height: 284rpx;
+}
+.hero-entry--bottle {
+    left: 540rpx;
+    top: 1062rpx;
+    width: 200rpx;
+    height: 232rpx;
+}
+.hero-entry-art {
+    position: absolute;
+    display: block;
+    transition: transform 0.14s ease, filter 0.14s ease;
+}
+.hero-entry-art--cloud {
+    left: 26rpx;
+    top: 20rpx;
+    width: 166rpx;
+    height: 162rpx;
+    filter: drop-shadow(0 12rpx 10rpx rgba(120, 95, 70, 0.2));
+}
+.hero-entry-art--console {
+    left: 37rpx;
+    top: 37rpx;
+    width: 165rpx;
+    height: 184rpx;
+    filter: drop-shadow(0 14rpx 10rpx rgba(120, 85, 45, 0.24));
+}
+.hero-entry-art--bottle {
+    left: 17rpx;
+    top: 10rpx;
+    width: 132rpx;
+    height: 157rpx;
+    filter: drop-shadow(0 12rpx 12rpx rgba(120, 95, 70, 0.22));
+}
+/* 按压反馈（hover-class 加在 .hero-entry 上，只动内部叶子，不碰容器定位） */
+.hero-entry--pressed .hero-entry-art {
+    transform: translateY(8rpx) scale(0.955);
+    filter: brightness(0.96) drop-shadow(0 4rpx 4rpx rgba(120, 85, 45, 0.2));
+}
+.hero-entry--pressed .hero-entry-tag,
+.hero-entry--pressed .hero-entry-label {
+    transform: rotate(-7deg) translateY(4rpx) scale(0.97);
+}
+/* 云朵贴纸标签「今天 · 天气｜连续 N 天」 */
+.hero-entry-tag {
+    position: absolute;
+    left: -6rpx;
+    top: 180rpx;
+    width: 270rpx;
+    height: 52rpx;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fbd898;
+    border-radius: 14rpx;
+    border: 2rpx solid #e8b55c;
+    box-shadow:
+        0 4rpx 0 rgba(190, 130, 50, 0.25),
+        0 8rpx 12rpx rgba(160, 110, 50, 0.18);
+    transform: rotate(-7deg);
+    transform-origin: 50% 50%;
+    white-space: nowrap;
+    transition: transform 0.14s ease;
+}
+.hero-entry-tag text {
+    font-size: 23rpx;
+    font-weight: 800;
+    color: #4e3019;
+    line-height: 1;
+    letter-spacing: 0;
+}
+/* 掌机 / 玻璃瓶下方深棕粗描边字 */
+.hero-entry-label {
+    position: absolute;
+    display: flex;
+    justify-content: center;
+    white-space: nowrap;
+    transform: rotate(-6deg);
+    transform-origin: 50% 50%;
+    transition: transform 0.14s ease;
+}
+.hero-entry-label text {
+    font-size: 30rpx;
+    font-weight: 900;
+    color: #3d2a1f;
+    line-height: 1.1;
+    letter-spacing: 1rpx;
+    text-shadow:
+        3rpx 0 0 #fbebd2,
+        -3rpx 0 0 #fbebd2,
+        0 3rpx 0 #fbebd2,
+        0 -3rpx 0 #fbebd2,
+        2rpx 2rpx 0 #fbebd2,
+        -2rpx -2rpx 0 #fbebd2,
+        2rpx -2rpx 0 #fbebd2,
+        -2rpx 2rpx 0 #fbebd2;
+}
+.hero-entry-label--console {
+    left: -23rpx;
+    top: 224rpx;
+    width: 224rpx;
+}
+.hero-entry-label--bottle {
+    left: -38rpx;
+    top: 176rpx;
+    width: 200rpx;
+}
+/* 瓶口待办角标 */
+.hero-entry-due {
+    position: absolute;
+    right: 14rpx;
+    top: 0;
+    min-width: 34rpx;
+    height: 34rpx;
+    padding: 0 8rpx;
+    box-sizing: border-box;
+    border-radius: 999rpx;
+    background: #ff6659;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 3rpx solid #fff6ea;
+    box-shadow: 0 4rpx 8rpx rgba(180, 60, 40, 0.3);
+    z-index: 2;
+}
+.hero-entry-due text {
+    font-size: 20rpx;
+    font-weight: 900;
+    line-height: 1;
+}
+/* 选中弹跳：a/b 两套同名不同 keyframes，连续重选也能重播 */
+@keyframes moodEntryPopA {
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.07) rotate(-2deg);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+@keyframes moodEntryPopB {
+    0% {
+        transform: scale(1);
+    }
+    45% {
+        transform: scale(1.07) rotate(-2deg);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+.hero-entry--pop-a {
+    animation: moodEntryPopA 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.hero-entry--pop-b {
+    animation: moodEntryPopB 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- 脚注 ---------- */
+.hero-footnote {
+    position: absolute;
+    left: 0;
+    top: 1394rpx;
+    width: 750rpx;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4rpx;
+    text-align: center;
     pointer-events: none;
 }
-
-/* 开始实验（约卡宽 44%，居中） */
-.hero-start {
-    position: absolute;
-    left: 50%;
-    bottom: 8rpx;
-    z-index: 4;
-    width: 310rpx;
-    transform: translateX(-50%);
+.hero-footnote-meta {
+    font-size: 19rpx;
+    font-weight: 600;
+    color: #8b7253;
+    letter-spacing: 1rpx;
+    line-height: 1.2;
 }
-.hero-start-img {
-    width: 310rpx;
-    height: 107rpx;
-    display: block;
-}
-.hero-start:active {
-    transform: translateX(-50%) translateY(3rpx);
-}
-.hero-start--pressed {
-    transform: translateX(-50%) translateY(3rpx);
-    opacity: 0.94;
+.hero-footnote-note {
+    font-size: 17rpx;
+    font-weight: 500;
+    color: #7c6041;
+    letter-spacing: 0.5rpx;
+    line-height: 1.3;
 }
 
-/* 已答态：owner 1223 切图「看今日诊断」，与未答态共用 .hero-start-img 盒子（310×107rpx） */
-.hero-start-img--done {
-    animation: heroStartDoneIn 0.26s ease;
-}
-@keyframes heroStartDoneIn {
-    from {
-        opacity: 0;
-        transform: scale(0.92) translateY(4rpx);
-    }
-    to {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-    }
+/* ---------- 首屏之下：老功能保留区 ---------- */
+.lower {
+    position: relative;
+    padding-top: 8rpx;
 }
 
 /* ===== 今日选项（整块 cream 容器 + 黄 pill + 换一批 + 5 格竖分隔线） ===== */
@@ -1671,151 +2327,7 @@ page {
     justify-content: center;
 }
 
-/* ===== 数据卡（奶油底 + 图标 + 暖黄进度条 + 右 chevron） ===== */
-.cards-row {
-    display: flex;
-    gap: 16rpx;
-    padding: 18rpx 20rpx 0;
-}
-.stat-card {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 10rpx;
-    border-radius: 28rpx;
-    background: #fffdf8;
-    padding: 16rpx 14rpx;
-    box-sizing: border-box;
-    box-shadow: 0 10rpx 22rpx rgba(150, 110, 50, 0.12);
-}
-.stat-card:active {
-    transform: translateY(2rpx);
-}
-.stat-card--pressed {
-    transform: translateY(2rpx);
-    box-shadow: 0 4rpx 12rpx rgba(150, 110, 50, 0.12);
-}
-.stat-card-icon {
-    width: 54rpx;
-    height: 54rpx;
-    flex-shrink: 0;
-}
-.stat-card-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8rpx;
-}
-.stat-card-title {
-    font-size: 24rpx;
-    font-weight: 900;
-    color: #24201F;
-    line-height: 1.15;
-    white-space: nowrap;
-}
-.stat-card-sub {
-    font-size: 16rpx;
-    color: #8a7560;
-    font-weight: 500;
-    letter-spacing: 0;
-    line-height: 1.3;
-    white-space: nowrap;
-}
-.stat-card-bar {
-    height: 12rpx;
-    border-radius: 999rpx;
-    background: #f3e3c8;
-    overflow: hidden;
-}
-.stat-card-bar-fill {
-    height: 100%;
-    border-radius: 999rpx;
-    background: linear-gradient(90deg, #ffd23b 0%, #ff8a3c 100%);
-    transition: width 0.4s ease;
-}
-.stat-card-chevron {
-    font-size: 38rpx;
-    font-weight: 900;
-    color: #24201F;
-    line-height: 1;
-    flex-shrink: 0;
-}
-
-/* ===== 机器人横幅 ===== */
-.robot-banner {
-    position: relative;
-    margin: 18rpx 20rpx 0;
-    display: flex;
-    align-items: center;
-    gap: 14rpx;
-    background: #24201F;
-    border-radius: 28rpx;
-    padding: 14rpx 20rpx;
-    box-sizing: border-box;
-    overflow: hidden;
-    box-shadow: 0 10rpx 20rpx rgba(60, 40, 20, 0.22);
-}
-.robot-banner:active {
-    transform: translateY(2rpx);
-}
-.robot-banner--pressed {
-    transform: translateY(2rpx);
-    opacity: 0.94;
-    box-shadow: 0 4rpx 12rpx rgba(60, 40, 20, 0.2);
-}
-.robot-banner-img {
-    width: 96rpx;
-    height: 81rpx;
-    flex-shrink: 0;
-}
-.robot-banner-body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 4rpx;
-    position: relative;
-    z-index: 1;
-}
-.robot-banner-title {
-    font-size: 26rpx;
-    font-weight: 900;
-    color: #ffffff;
-    letter-spacing: 1rpx;
-    line-height: 1.2;
-}
-.robot-banner-sub {
-    font-size: 20rpx;
-    color: #9ee8b0;
-    letter-spacing: 1rpx;
-}
-.robot-banner-arrow {
-    font-size: 40rpx;
-    font-weight: 900;
-    color: #3fe05a;
-    line-height: 1;
-    flex-shrink: 0;
-    position: relative;
-    z-index: 1;
-}
-.robot-banner-checker {
-    position: absolute;
-    right: -10rpx;
-    bottom: -10rpx;
-    width: 120rpx;
-    height: 70rpx;
-    opacity: 0.55;
-    background-image:
-        linear-gradient(45deg, #3fe05a 25%, transparent 25%, transparent 75%, #3fe05a 75%),
-        linear-gradient(45deg, #3fe05a 25%, transparent 25%, transparent 75%, #3fe05a 75%);
-    background-size: 26rpx 26rpx;
-    background-position: 0 0, 13rpx 13rpx;
-    pointer-events: none;
-}
-
-/* ===== 情绪天气 · 今日值班（右下角悬浮按钮 + 浮层面板） ===== */
+/* ===== 情绪天气 · 今日值班（云朵入口点开 + 底部浮层面板；fixed 弹层挂 .nh-page 直属，不在 perspective 容器内） ===== */
 /* 透明遮罩：点面板外任意处收起；盖在页面内容之上、面板之下 */
 .mood-backdrop {
     position: fixed;
@@ -1827,130 +2339,13 @@ page {
     background: transparent;
 }
 
-/* FAB：贴纸硬阴影圆形按钮，原生 tabBar（webview 外）之上 36rpx；H5 叠 --window-bottom 避开 DOM tabBar */
-.mood-fab {
-    position: fixed;
-    right: 24rpx;
-    bottom: 36rpx;
-    bottom: calc(36rpx + env(safe-area-inset-bottom, 0px) + var(--window-bottom, 0px));
-    z-index: 62;
-    width: 112rpx;
-    height: 112rpx;
-    border-radius: 999rpx;
-    background: #fffdf8;
-    border: 3rpx solid #24201F;
-    box-shadow: 5rpx 5rpx 0 #24201F;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2rpx;
-    box-sizing: border-box;
-}
-.mood-fab:active,
-.mood-fab--pressed {
-    transform: translate(2rpx, 2rpx);
-    box-shadow: 2rpx 2rpx 0 #24201F;
-}
-.mood-fab-ico {
-    width: 48rpx;
-    height: 48rpx;
-    display: block;
-    transition: transform 0.2s ease;
-}
-.mood-fab--open .mood-fab-ico {
-    transform: rotate(-8deg);
-}
-.mood-fab-tag {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3rpx 12rpx;
-    border: 2rpx solid #24201F;
-    border-radius: 999rpx;
-    background: #ffd23b;
-    color: #24201F;
-    font-size: 18rpx;
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: 1rpx;
-    white-space: nowrap;
-    box-sizing: border-box;
-}
-.mood-fab-tag--dark {
-    color: #ffffff;
-}
-/* 未记录提示徽标：右上角「记」 */
-.mood-fab-dot {
-    position: absolute;
-    top: -4rpx;
-    right: -4rpx;
-    min-width: 30rpx;
-    height: 30rpx;
-    padding: 0 6rpx;
-    border: 2rpx solid #24201F;
-    border-radius: 999rpx;
-    background: #ffd23b;
-    color: #24201F;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18rpx;
-    font-weight: 900;
-    line-height: 1;
-    box-sizing: border-box;
-    z-index: 1;
-}
-/* 选中弹跳：a/b 两套同名不同 keyframes，连续重选也能重播 */
-@keyframes moodFabPopA {
-    0% {
-        transform: scale(1);
-    }
-    45% {
-        transform: scale(1.12);
-    }
-    100% {
-        transform: scale(1);
-    }
-}
-@keyframes moodFabPopB {
-    0% {
-        transform: scale(1);
-    }
-    45% {
-        transform: scale(1.12);
-    }
-    100% {
-        transform: scale(1);
-    }
-}
-.mood-fab--pop-a {
-    animation: moodFabPopA 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.mood-fab--pop-b {
-    animation: moodFabPopB 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-/* 未记录且面板未开时的轻微漂浮（≤8rpx，只动 transform） */
-@keyframes moodFabFloat {
-    0%,
-    100% {
-        transform: translateY(0);
-    }
-    50% {
-        transform: translateY(-8rpx);
-    }
-}
-.mood-fab--idle {
-    animation: moodFabFloat 2.8s ease-in-out infinite;
-}
-
-/* 浮层面板：FAB 上方弹出，小尾巴指向 FAB；不设 overflow: hidden 以露出尾巴 */
+/* 浮层面板：贴底居中弹出（原生 tabBar 之上）；不设 overflow: hidden，避免影响底部安全区 */
 .mood-panel {
     position: fixed;
     left: 24rpx;
     right: 24rpx;
     bottom: 36rpx;
-    bottom: calc(36rpx + 112rpx + 22rpx + env(safe-area-inset-bottom, 0px) + var(--window-bottom, 0px));
+    bottom: calc(36rpx + env(safe-area-inset-bottom, 0px) + var(--window-bottom, 0px));
     z-index: 61;
     background: #fffdf8;
     border: 3rpx solid #24201F;
@@ -1958,7 +2353,7 @@ page {
     box-shadow: 6rpx 6rpx 0 #24201F;
     padding: 20rpx 18rpx 18rpx;
     box-sizing: border-box;
-    transform-origin: right bottom;
+    transform-origin: 50% 100%;
     animation: moodPanelIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .mood-panel--out {
@@ -1983,18 +2378,6 @@ page {
         opacity: 0;
         transform: translateY(12rpx) scale(0.96);
     }
-}
-.mood-panel-tail {
-    position: absolute;
-    right: 44rpx;
-    bottom: -15rpx;
-    width: 26rpx;
-    height: 26rpx;
-    background: #fffdf8;
-    border-right: 3rpx solid #24201F;
-    border-bottom: 3rpx solid #24201F;
-    transform: rotate(45deg);
-    box-sizing: border-box;
 }
 
 .mood-zone-head {
@@ -2379,24 +2762,6 @@ page {
     margin-left: 4rpx;
 }
 
-.home-footnote {
-    margin-top: 26rpx;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6rpx;
-    font-size: 20rpx;
-    color: #b39b76;
-    text-align: center;
-    line-height: 1.6;
-}
-.home-footnote-meta {
-    font-size: 18rpx;
-    font-weight: 600;
-    letter-spacing: 2rpx;
-    color: #b39b76;
-}
-
 /* ===== 通用动效 ===== */
 @keyframes fadeIn {
     from {
@@ -2410,17 +2775,18 @@ page {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .hero-bubble,
+    .hero-mascot-anim,
+    .hero-mascot-anim--poke-a,
+    .hero-mascot-anim--poke-b,
+    .hero-bubble-anim,
+    .hero-start-done,
+    .hero-entry--pop-a,
+    .hero-entry--pop-b,
     .mood-chip,
     .mood-reselect,
-    .mood-fab,
-    .mood-fab--idle,
-    .mood-fab--pop-a,
-    .mood-fab--pop-b,
     .mood-panel,
     .mood-panel--out,
     .mood-option--sel,
-    .hero-start-img--done,
     .today-options--swap-a .today-options-row--out .today-option,
     .today-options--swap-b .today-options-row--out .today-option,
     .today-options--swap-a .today-options-row--in .today-option,
@@ -2430,7 +2796,11 @@ page {
     .hero-burst-p {
         animation: none !important;
     }
-    .mood-fab-ico {
+    .hero-mascot-anim,
+    .hero-entry-art,
+    .hero-entry-tag,
+    .hero-entry-label,
+    .hero-start {
         transition: none !important;
     }
     .hero-burst-layer {
