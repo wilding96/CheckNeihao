@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { resolve as resolvePath } from "node:path";
 
@@ -19,6 +19,15 @@ import {
     saveLastQuizScene,
     pickNextQuizScene,
 } from "../src/composables/use-home-entries.ts";
+import {
+    HOME3D_POSE_KEYS,
+    HOME3D_POSE_FILE_ID,
+    HOME3D_POSE_PREFETCH_ORDER,
+    MOOD_POSE,
+    POKE_POSE,
+    COMBO_POSE,
+    ANSWERED_POSE,
+} from "../src/data/home-3d-poses.ts";
 
 const root = resolvePath(import.meta.dirname, "..");
 const read = (rel) => readFileSync(resolvePath(root, rel), "utf8");
@@ -957,9 +966,218 @@ test("item 81 仓鼠肚皮色带：派生 hamster.png 开抖动重导出（只�
         "仓鼠图片不得叠加蒙层 / 混合模式 / 滤镜遮丑",
     );
     assert.ok(!/hero-mascot[^{}]*\{[^}]*(?:backdrop-filter|mix-blend-mode|image-rendering)/.test(home), "仓鼠层不得新增渲染覆盖");
-    assert.match(home, /<image class="hero-mascot-img" :src="HOME3D_ART\.hamster" mode="scaleToFill" \/>/, "仓鼠仍直接用派生 hamster.png（scaleToFill），无 Canvas/WebP 二次绘制");
+    assert.match(home, /<image class="hero-mascot-img" :src="mascotSrc" mode="scaleToFill" \/>/, "仓鼠仍只有一张 <image>（scaleToFill）承载本地默认图 / 云表情，默认回退 HOME3D_ART.hamster，无 Canvas/WebP 二次绘制");
     const art = read("src/data/home-3d-art.ts");
     assert.match(art, /import hamster from "@\/static\/home-3d\/hamster\.png"/, "仓鼠位图来源仍是派生的 indexed hamster.png");
     assert.match(art, /\bhamster,/, "HOME3D_ART 仍导出 hamster");
     assert.ok(!/createCanvas|toDataURL|\.webp/.test(home), "首页不得走 Canvas / WebP 二次绘制");
+});
+
+test("表情系统：15 张云存储表情 ↔ key 映射 / 管线与索引 PNG / 首页兜底与静默降级（不进包、不改 3D 红线）", () => {
+    // ===== 1. 数据与映射：src/data/home-3d-poses.ts =====
+    assert.equal(HOME3D_POSE_KEYS.length, 15, "15 个表情 key");
+    assert.equal(new Set(HOME3D_POSE_KEYS).size, 15, "15 个 key 不重复");
+    assert.equal(Object.keys(HOME3D_POSE_FILE_ID).length, 15, "15 个 fileID 条目");
+    const fileIds = Object.values(HOME3D_POSE_FILE_ID);
+    assert.equal(new Set(fileIds).size, 15, "15 个 fileID 互不重复");
+    assert.deepEqual([...Object.keys(HOME3D_POSE_FILE_ID)].sort(), [...HOME3D_POSE_KEYS].sort(), "fileID 表与 key 表一一对应");
+    const POSE_PREFIX = "cloud://neihao-1-d2g9o2uhpf8b734cb.6e65-neihao-1-d2g9o2uhpf8b734cb-1511164789/home-3d/poses/";
+    for (const key of HOME3D_POSE_KEYS) {
+        assert.equal(HOME3D_POSE_FILE_ID[key], `${POSE_PREFIX}${key}.png`, `${key} → 云存储 home-3d/poses/${key}.png 的 fileID`);
+    }
+    assert.equal(HOME3D_POSE_PREFETCH_ORDER.length, 15, "预取清单覆盖 15 张");
+    assert.equal(new Set(HOME3D_POSE_PREFETCH_ORDER).size, 15, "预取清单不重复");
+    assert.deepEqual([...HOME3D_POSE_PREFETCH_ORDER].sort(), [...HOME3D_POSE_KEYS].sort(), "预取清单 = 全部 15 个 key");
+    assert.deepEqual(
+        HOME3D_POSE_PREFETCH_ORDER.slice(0, 5),
+        ["cheer", "wink", "hopeful", "content", "gasp"],
+        "预取先下 5 张情绪天气（选完心情立刻要）",
+    );
+
+    // 情绪天气 5 档 → 表情
+    assert.deepEqual({ ...MOOD_POSE }, { sunny: "cheer", breeze: "wink", cloudy: "hopeful", rain: "content", storm: "gasp" });
+    assert.equal(Object.keys(MOOD_POSE).length, 5, "MOOD_POSE 覆盖全部 5 种情绪天气");
+    // 戳一戳 7 句 ↔ 7 表情（与 POKE_LINES 同序）
+    assert.deepEqual([...POKE_POSE], ["hooray", "hop", "dizzy", "sit-wave", "back", "grumpy", "doze"]);
+    assert.equal(POKE_POSE.length, 7, "POKE_POSE 长度 7（逐句对应 POKE_LINES）");
+    // 连击 4 档
+    assert.deepEqual({ ...COMBO_POSE }, { 5: "shock", 7: "grumpy", 9: "dizzy", 12: "seeds" });
+    // 已答态
+    assert.equal(ANSWERED_POSE, "magnifier");
+    for (const key of [
+        ...Object.values(MOOD_POSE),
+        ...POKE_POSE,
+        ...Object.values(COMBO_POSE),
+        ANSWERED_POSE,
+    ]) {
+        assert.ok(HOME3D_POSE_KEYS.includes(key), `映射出的表情 ${key} 必须在 15 个 key 内`);
+    }
+
+    // ===== 2. 处理脚本：scripts/process-home3d-poses.mjs =====
+    const script = read("scripts/process-home3d-poses.mjs");
+    assert.match(script, /源目录：F:\/我的南京\/素材\/1229/, "脚本注明只读源目录 1229");
+    assert.match(script, /const SRC_DIR = arg\("src", "F:\/我的南京\/素材\/1229"\);/, "默认源目录 1229（支持 --src 覆盖）");
+    assert.match(
+        script,
+        /const OUT_DIR = arg\("out", path\.join\(root, "cloud-assets\/home3d-poses"\)\);|const OUT_DIR = arg\("out", path\.join\(root, 'cloud-assets\/home3d-poses'\)\);/,
+        "默认输出 cloud-assets/home3d-poses（仓库根目录、不进包，支持 --out 覆盖）",
+    );
+    assert.doesNotMatch(script, /const OUT_DIR = [^\n]*src\/static/, "输出目录不得位于 src/static 下");
+    assert.doesNotMatch(script, /process\.argv[^\n]*out[^\n]*src\/static/, "命令行参数不得把产物写进 src/static");
+    assert.match(script, /const CANVAS_W = 580;/, "画布宽 580（与 hamster.png 同几何）");
+    assert.match(script, /const CANVAS_H = 572;/, "画布高 572");
+    assert.match(script, /Math\.round\(\(CANVAS_W - resized\.width\) \/ 2\)/, "水平居中摆放");
+    assert.match(script, /CANVAS_H - resized\.height/, "底边对齐画布底部");
+    assert.match(script, /dither: true/, "15 张默认开抖动（Floyd–Steinberg，抑制 256 色色带）");
+    assert.match(
+        script,
+        /const indices = pose\.dither \? quantizeDithered\(canvas, palette\) : quantizeDithered\(canvas, palette, 0\);/,
+        "抖动分支真正被使用",
+    );
+    assert.match(script, /function quantizeDithered\(/, "抖动量化实现保留");
+    assert.match(script, /ihdr\[9\] = 3; \/\/ indexed color/, "写出索引 PNG（colorType 3）");
+    assert.match(script, /chunk\("IHDR", ihdr\),\s*chunk\("PLTE", plte\),\s*chunk\("tRNS", trns\),\s*chunk\("IDAT", idat\),/, "索引 PNG 写 PLTE + tRNS + IDAT（软 alpha 边）");
+    const posesBlock = script.match(/const POSES = \[([\s\S]*?)\]\.map\(/);
+    assert.ok(posesBlock, "脚本应有 POSES 表");
+    const poseEntries = [...posesBlock[1].matchAll(/\{ key: "([a-z-]+)", src: "([^"]+)", kind: "(full|half)"/g)];
+    assert.equal(poseEntries.length, 15, "POSES 15 项");
+    assert.deepEqual(poseEntries.map((m) => m[1]), HOME3D_POSE_KEYS, "POSES 顺序/ key 与 home-3d-poses.ts 一致");
+    assert.equal(new Set(poseEntries.map((m) => m[2])).size, 15, "15 张表情一一对应 1229 的 15 个源文件");
+    assert.ok(poseEntries.every((m) => m[2].startsWith("Gemini_Generated_Image")), "源文件名来自 1229 原始命名");
+
+    // ===== 3. 产物：cloud-assets/home3d-poses 15 张索引 PNG（不入包） =====
+    const outDir = resolvePath(root, "cloud-assets/home3d-poses");
+    const poseFiles = readdirSync(outDir).filter((f) => f.endsWith(".png")).sort();
+    assert.deepEqual(
+        poseFiles,
+        HOME3D_POSE_KEYS.map((k) => `${k}.png`).sort(),
+        "cloud-assets/home3d-poses 恰好 15 张，与 15 个 key 一一对应",
+    );
+    const staticHome3d = readdirSync(resolvePath(root, "src/static/home-3d")).sort();
+    assert.equal(staticHome3d.length, 8, "src/static/home-3d 仍 8 张本地素材（新表情不进包）");
+    assert.ok(!staticHome3d.some((f) => poseFiles.includes(f)), "新表情不得出现在 src/static/home-3d");
+    const staticAll = readdirSync(resolvePath(root, "src/static"), { recursive: true }).map((f) => String(f).split(/[\\/]/).pop());
+    assert.ok(!staticAll.some((f) => poseFiles.includes(f)), "src/static 任意目录都不得出现表情 PNG（主包体积红线）");
+    assert.ok(!staticAll.some((f) => /home3d-poses/.test(f)), "src/static 不得有 home3d-poses 目录");
+
+    const W = 580;
+    const H = 572;
+    for (const f of poseFiles) {
+        const buf = readFileSync(resolvePath(outDir, f));
+        const kb = (buf.length / 1024).toFixed(1);
+        assert.ok(buf.length <= 160 * 1024, `${f} 应 ≤160 KB，实际 ${buf.length} B（${kb} KB）`);
+        assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${f} 应为 PNG`);
+        const chunks = {};
+        for (let pos = 8; pos < buf.length; ) {
+            const len = buf.readUInt32BE(pos);
+            const type = buf.toString("ascii", pos + 4, pos + 8);
+            chunks[type] = buf.subarray(pos + 8, pos + 8 + len);
+            pos += 12 + len;
+        }
+        const ihdr = chunks.IHDR;
+        assert.ok(ihdr, `${f} 缺少 IHDR`);
+        assert.equal(ihdr.readUInt32BE(0), W, `${f} 宽应 580（与 hamster.png 同画布几何）`);
+        assert.equal(ihdr.readUInt32BE(4), H, `${f} 高应 572`);
+        assert.equal(ihdr[8], 8, `${f} 位深 8`);
+        assert.equal(ihdr[9], 3, `${f} 应为索引色 colorType 3`);
+        assert.ok(chunks.PLTE, `${f} 缺少 PLTE`);
+        assert.ok(chunks.tRNS, `${f} 缺少 tRNS（需保留 8-bit 软 alpha 边）`);
+        assert.equal(chunks.PLTE.length / 3, 256, `${f} 调色板 256 色`);
+        assert.ok(chunks.tRNS.length >= 1 && chunks.tRNS.length <= 256, `${f} tRNS 长度合法`);
+        assert.ok(chunks.IDAT, `${f} 缺少 IDAT`);
+        // 手工解码：解压后应为 H 行 × (W+1)（每行 1 字节 filter + W 个索引），filter 只能是 0~4
+        const raw = inflateSync(chunks.IDAT);
+        assert.equal(raw.length, H * (W + 1), `${f} 解压后应为 ${H} 行 × (${W}+1)`);
+        for (let y = 0; y < H; y += 1) {
+            const ft = raw[y * (W + 1)];
+            assert.ok(ft >= 0 && ft <= 4, `${f} 第 ${y} 行 filter 类型非法：${ft}`);
+        }
+    }
+
+    // ===== 4. 首页接入：src/pages/home/index.vue =====
+    const home = read("src/pages/home/index.vue");
+    // 仍只有一张 <image class="hero-mascot-img">，只换 :src 绑定（scaleToFill 不变）
+    const mascotImgs = home.match(/<image[^>]*class="hero-mascot-img"[^>]*\/>/g) ?? [];
+    assert.equal(mascotImgs.length, 1, "仓鼠仍只有一张 <image>（不新增第二张/蒙层）");
+    assert.equal(mascotImgs[0], '<image class="hero-mascot-img" :src="mascotSrc" mode="scaleToFill" />', "仓鼠 <image> 绑定 mascotSrc（scaleToFill）");
+    assert.match(home, /from "@\/data\/home-3d-poses";/, "首页从 src/data/home-3d-poses.ts 取映射");
+    assert.match(home, /HOME3D_POSE_FILE_ID/, "首页用 HOME3D_POSE_FILE_ID");
+    assert.match(home, /MOOD_POSE/, "首页用 MOOD_POSE");
+    assert.match(home, /POKE_POSE/, "首页用 POKE_POSE");
+    assert.match(home, /COMBO_POSE/, "首页用 COMBO_POSE");
+    assert.match(home, /ANSWERED_POSE/, "首页用 ANSWERED_POSE");
+
+    // mascotPoseKey 优先级：戳一戳临时态 > 当天情绪天气 > 今日已答 > 本地默认
+    const pkBlock = home.match(/const mascotPoseKey = computed<Home3DPoseKey \| null>\(\(\) => \{([\s\S]*?)\n\}\);/);
+    assert.ok(pkBlock, "首页应有 mascotPoseKey computed");
+    const pk = pkBlock[1];
+    assert.match(pk, /if \(pokePose\.value\) return pokePose\.value;/, "第一优先级：戳一戳临时表情");
+    assert.ok(pk.indexOf("pokePose.value") < pk.indexOf("MOOD_POSE[moodKey]") && pk.indexOf("MOOD_POSE[moodKey]") < pk.indexOf("ANSWERED_POSE"), "优先级顺序：戳 > 心情 > 已答");
+    assert.match(pk, /MOOD_POSE\[moodKey\]/, "第二优先级：当天情绪天气 → MOOD_POSE");
+    assert.match(pk, /if \(hasAnswered\.value\) return ANSWERED_POSE;/, "第三优先级：今日已答 → ANSWERED_POSE（magnifier）");
+    assert.match(pk, /return null;/, "都未命中 → null（本地默认 hamster.png）");
+
+    // mascotSrc：本地缓存命中用缓存路径，否则 / 下载失败 / 离线回退本地默认 HOME3D_ART.hamster
+    const srcBlock = home.match(/const mascotSrc = computed<string>\(\(\) => \{([\s\S]*?)\n\}\);/);
+    assert.ok(srcBlock, "首页应有 mascotSrc computed");
+    const sb = srcBlock[1];
+    assert.match(sb, /const key = mascotPoseKey\.value;/, "mascotSrc 由 mascotPoseKey 决定");
+    assert.match(sb, /poseLocalPath\.value\[key\]/, "本地缓存命中时用本地文件路径");
+    assert.match(sb, /return local \|\| HOME3D_ART\.hamster;/, "未命中 / 离线 / 下载失败时回退本地默认 HOME3D_ART.hamster");
+
+    // 下载 + 持久缓存：wx.cloud.downloadFile → USER_DATA_PATH/home-3d-poses/<key>.png（saveFile），二次启动 accessSync 命中直接用
+    assert.match(home, /const POSE_CACHE_DIR = "home-3d-poses";/);
+    assert.match(home, /USER_DATA_PATH/, "缓存目录在 wx.env.USER_DATA_PATH 下");
+    assert.match(home, /const fileID = HOME3D_POSE_FILE_ID\[key\];/, "按 key 取云存储 fileID");
+    assert.match(home, /cloud\.downloadFile\(\{/, "用 wx.cloud.downloadFile 下载（不把 cloud:// 直接塞进 <image>）");
+    assert.match(home, /fs\.saveFile\(\{/, "下载后 saveFile 持久化到本地固定子目录");
+    assert.match(home, /accessSync\(filePath\)/, "下次启动先 access 命中本地缓存，直接用");
+    assert.match(home, /typeof wx === "undefined"/, "非小程序环境 / 无 wx.cloud 时静默跳过");
+    assert.match(home, /if \(!cloud \|\| typeof cloud\.downloadFile !== "function"\) return null;/, "无 wx.cloud 时静默跳过");
+
+    // 失败静默：下载/保存失败不 toast、不打印错误，保持当前图、下次触发重试
+    const ensureBlock = home.match(/function ensurePose\([\s\S]*?\n\}\n/);
+    assert.ok(ensureBlock, "首页应有 ensurePose 下载/缓存入口");
+    assert.ok(ensureBlock[0].includes("fail: () => finish(false)"), "downloadFile 失败走静默 finish(false)，不改当前图");
+    assert.doesNotMatch(ensureBlock[0], /showToast|console\.(error|warn|log|info|debug)|throw /, "下载/保存失败不 toast、不打印、不抛错（静默兜底，下次触发重试）");
+    assert.doesNotMatch(home, /console\.(error|warn)\([^)]*(?:pose|downloadFile|saveFile)/i, "表情下载链路不得 console.error/warn");
+
+    // 卸载后不再写状态；隐藏 / 卸载 / 切心情 / 切换回来都与 pokeLine 同步清理戳表情
+    assert.match(home, /let poseDisposed = false;/, "有卸载标记，回调后不再写状态");
+    assert.match(home, /if \(poseDisposed\) \{[\s\S]{0,80}resolve\(false\);/, "页面卸载后下载回调丢弃、不写状态");
+    assert.match(home, /if \(poseDisposed\) return Promise\.resolve\(false\);/, "卸载后不再发起新下载");
+    assert.match(home, /function disposePoseSystem\(\) \{[\s\S]*?poseDisposed = true;[\s\S]*?posePrefetchTimer = null;[\s\S]*?poseInflight\.clear\(\);/, "disposePoseSystem 标记卸载并清理预取定时器");
+    assert.match(home, /onUnload\(\(\) => \{\s*disposePoseSystem\(\);/, "onUnload 清理表情系统");
+    assert.match(home, /onBeforeUnmount\(\(\) => \{\s*disposePoseSystem\(\);/, "onBeforeUnmount 清理表情系统");
+
+    // 戳一戳：7 句普通戳 + 连击 ×5/×7/×9/×12 各自切表情；1.6s 与 pokeLine 同步清理
+    assert.match(home, /function pokeLead\(\) \{[\s\S]*?pose = COMBO_POSE\[12\];/, "连击 ≥12 → 瓜子爆仓 seeds 表情");
+    assert.match(home, /function pokeLead\(\) \{[\s\S]*?pose = COMBO_POSE\[9\];/, "连击 ≥9 → dizzy");
+    assert.match(home, /function pokeLead\(\) \{[\s\S]*?pose = COMBO_POSE\[7\];/, "连击 ≥7 → grumpy");
+    assert.match(home, /function pokeLead\(\) \{[\s\S]*?pose = COMBO_POSE\[5\];/, "连击 ≥5 → shock");
+    assert.match(home, /const idx = pokeIndex\.value % POKE_LINES\.length;\s*line = POKE_LINES\[idx\];\s*pose = POKE_POSE\[idx % POKE_POSE\.length\];\s*pokeIndex\.value \+= 1;/, "普通戳句与表情同一序号（逐句对应）");
+    assert.match(home, /pokeLine\.value = line;\s*pokePose\.value = pose;/, "戳文案与戳表情同时生效");
+    assert.match(home, /pokeLineTimer = setTimeout\(\(\) => \{\s*pokeLine\.value = "";\s*pokePose\.value = null;\s*pokeLineTimer = null;\s*\}, 1600\);/, "戳表情与 pokeLine 同生命周期 1.6s 后清理");
+    assert.match(home, /function clearHomeFxTimers\(\) \{[\s\S]*?pokePose\.value = null;[\s\S]*?resetSwapIdle\(\);/, "clearHomeFxTimers 同步清理 pokePose");
+    assert.match(home, /function selectMood\(key: string\) \{[\s\S]*?pokeLine\.value = "";\s*pokePose\.value = null;/, "selectMood 同步清理 pokePose");
+    assert.match(home, /function restoreTodayMood\(\) \{[\s\S]*?pokeLine\.value = "";\s*pokePose\.value = null;/, "restoreTodayMood 同步清理 pokePose");
+    assert.match(home, /onHide\(\(\) => \{\s*clearHomeFxTimers\(\);/, "onHide 走 clearHomeFxTimers 清理 pokePose");
+    assert.match(home, /onUnload\(\(\) => \{\s*clearHomeFxTimers\(\);/, "onUnload 走 clearHomeFxTimers 清理 pokePose");
+
+    // 预取：首屏后延迟 ≥300ms 启动、并发 ≤3、先情绪 5 张再补齐；绝不阻塞首屏（默认帧仍是本地 hamster.png）
+    const delayM = home.match(/const POSE_PREFETCH_DELAY_MS = (\d+);/);
+    assert.ok(delayM, "应有预取延迟常量");
+    assert.ok(Number(delayM[1]) >= 300, `预取延迟应 ≥300ms，实际 ${delayM[1]}`);
+    const concM = home.match(/const POSE_PREFETCH_CONCURRENCY = (\d+);/);
+    assert.ok(concM, "应有预取并发常量");
+    assert.ok(Number(concM[1]) >= 1 && Number(concM[1]) <= 3, `预取并发应 ≤3，实际 ${concM[1]}`);
+    assert.match(home, /const queue = HOME3D_POSE_PREFETCH_ORDER\.slice\(\);/, "预取按 HOME3D_POSE_PREFETCH_ORDER（情绪 5 张在前）");
+    assert.match(home, /function schedulePosePrefetch\(\) \{[\s\S]*?setTimeout\(\(\) => \{[\s\S]*?startPosePrefetch\(\);[\s\S]*?\}, POSE_PREFETCH_DELAY_MS\);/, "预取在定时器里延迟启动");
+    assert.match(home, /onMounted\(\(\) => \{[\s\S]*?nextTick\(\(\) => \{\s*maybeShowHomeGuide\(\);\s*\}\);[\s\S]{0,200}?schedulePosePrefetch\(\);\s*\}\);/, "首屏挂载后再安排预取（不阻塞首屏）");
+    assert.match(home, /function hydratePoseCache\(\) \{[\s\S]*?poseLocalPath\.value = next;/, "启动时同步命中本地缓存（二次启动零下载）");
+    assert.match(home, /\nwatch\(mascotPoseKey, \(key\) => \{\s*if \(key\) ensurePose\(key\);\s*\}\);/, "表情切换时按需下载");
+
+    // 红线：无 Canvas / WebP 二次绘制（首页与数据文件都不碰）
+    assert.ok(!/createCanvas|toDataURL|\.webp/.test(home), "首页不得走 Canvas / WebP 二次绘制");
+    assert.ok(!/createCanvas|toDataURL|\.webp/.test(read("src/data/home-3d-poses.ts")), "表情数据文件不得涉及 Canvas / WebP");
 });

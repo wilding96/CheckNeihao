@@ -59,7 +59,7 @@
                                 @click.stop="pokeLead"
                             >
                                 <view class="hero-mascot-clip">
-                                    <image class="hero-mascot-img" :src="HOME3D_ART.hamster" mode="scaleToFill" />
+                                    <image class="hero-mascot-img" :src="mascotSrc" mode="scaleToFill" />
                                 </view>
                             </view>
                         </view>
@@ -378,7 +378,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, getCurrentInstance, onBeforeUnmount } from "vue";
+import { ref, computed, watch, onMounted, nextTick, getCurrentInstance, onBeforeUnmount } from "vue";
 import { scenes as sceneList } from "@/data/questions";
 import { onLoad, onShow, onHide, onUnload, onShareAppMessage, onShareTimeline } from "@dcloudio/uni-app";
 import {
@@ -407,6 +407,17 @@ import {
     HOME_ICON,
 } from "@/data/home-art";
 import { HOME3D_ART } from "@/data/home-3d-art";
+import {
+    HOME3D_POSE_FILE_ID,
+    HOME3D_POSE_KEYS,
+    HOME3D_POSE_PREFETCH_ORDER,
+    MOOD_POSE,
+    POKE_POSE,
+    COMBO_POSE,
+    ANSWERED_POSE,
+    type Home3DPoseKey,
+    type MoodWeatherPoseKey,
+} from "@/data/home-3d-poses";
 import PetMascot from "@/components/pet-mascot.vue";
 import GuideTour from "@/components/guide-tour.vue";
 import { hasSeenGuide, type GuideStep } from "@/composables/use-guide";
@@ -453,6 +464,8 @@ const selectedMood = computed(
 );
 // 戳一戳互动会临时覆盖气泡文案，结束后回落到情绪天气态
 const pokeLine = ref("");
+// 戳一戳临时表情（与 pokeLine 同生命周期 1.6s；null = 不覆盖情绪/已答/默认表情）
+const pokePose = ref<Home3DPoseKey | null>(null);
 const speechText = computed(
     () => pokeLine.value || selectedMood.value?.reply || "今天状态不错，给自己点个赞吧。",
 );
@@ -553,6 +566,7 @@ function restoreTodayMood() {
     selectedMoodKey.value = valid ? key : null;
     resetMoodPanel();
     pokeLine.value = "";
+    pokePose.value = null;
 }
 
 function selectMood(key: string) {
@@ -561,6 +575,7 @@ function selectMood(key: string) {
     reselecting.value = false;
     setTodayMoodKey(key);
     pokeLine.value = "";
+    pokePose.value = null;
     // 云朵入口弹跳反馈；面板停留展示「今天 · X / 连续 N 天」后自动收起
     bumpEntryPop("cloud");
     try {
@@ -719,28 +734,38 @@ function pokeLead() {
     }, 1200);
 
     let line: string;
+    let pose: Home3DPoseKey;
     let triggerBurst = false;
     if (tapCount.value >= 12) {
         line = COMBO_LINES[3];
+        pose = COMBO_POSE[12];
         // 只在第 12 下放一次粒子；13+ 保持文案不再放
         triggerBurst = tapCount.value === 12;
     } else if (tapCount.value >= 9) {
         line = COMBO_LINES[2];
+        pose = COMBO_POSE[9];
     } else if (tapCount.value >= 7) {
         line = COMBO_LINES[1];
+        pose = COMBO_POSE[7];
     } else if (tapCount.value >= 5) {
         line = COMBO_LINES[0];
+        pose = COMBO_POSE[5];
     } else {
-        line = POKE_LINES[pokeIndex.value % POKE_LINES.length];
+        // 7 句戳句与 7 个表情逐句对齐（同一序号，先取后自增）
+        const idx = pokeIndex.value % POKE_LINES.length;
+        line = POKE_LINES[idx];
+        pose = POKE_POSE[idx % POKE_POSE.length];
         pokeIndex.value += 1;
     }
 
     pokeLine.value = line;
+    pokePose.value = pose;
     pokeNonce.value += 1;
 
     if (pokeLineTimer) clearTimeout(pokeLineTimer);
     pokeLineTimer = setTimeout(() => {
         pokeLine.value = "";
+        pokePose.value = null;
         pokeLineTimer = null;
     }, 1600);
 
@@ -761,6 +786,7 @@ function clearHomeFxTimers() {
         clearTimeout(pokeLineTimer);
         pokeLineTimer = null;
     }
+    pokePose.value = null;
     resetSwapIdle();
     resetMoodPanel();
 }
@@ -1095,6 +1121,215 @@ function refreshHomeStats() {
     latestNeihao.value = getLatestNeihaoValue();
 }
 
+// ===== 3D 仓鼠状态表情系统（15 张云存储表情；下载优先、本地兜底） =====
+// 展示优先级：戳一戳临时态（1.6s，与 pokeLine 同生命周期，含连击 4 档）> 当天情绪天气 > 今日已答 > 本地 hamster.png
+// 图片仍只有模板里那一张 <image class="hero-mascot-img">，只切 src（本地缓存文件路径 / 本地默认图），
+// 不做 Canvas / WebP 二次绘制，不改 3D 层结构、clip-path、滤镜与尺寸。
+const POSE_CACHE_DIR = "home-3d-poses";
+const POSE_PREFETCH_DELAY_MS = 600;
+const POSE_PREFETCH_CONCURRENCY = 3;
+
+// key → 当前可用的本地文件路径（持久缓存命中 / 本次会话刚下载）
+const poseLocalPath = ref<Partial<Record<Home3DPoseKey, string>>>({});
+// 非响应式的下载中标记，防止同一 key 重复下载（预取与按需触发共用）
+const poseInflight = new Set<Home3DPoseKey>();
+let posePrefetchTimer: ReturnType<typeof setTimeout> | null = null;
+// 页面卸载后不再写任何状态（下载回调一律丢弃）
+let poseDisposed = false;
+
+const mascotPoseKey = computed<Home3DPoseKey | null>(() => {
+    if (pokePose.value) return pokePose.value;
+    const moodKey = selectedMoodKey.value as MoodWeatherPoseKey | null;
+    if (moodKey && Object.prototype.hasOwnProperty.call(MOOD_POSE, moodKey)) {
+        return MOOD_POSE[moodKey];
+    }
+    if (hasAnswered.value) return ANSWERED_POSE;
+    return null;
+});
+
+const mascotSrc = computed<string>(() => {
+    const key = mascotPoseKey.value;
+    const local = key ? poseLocalPath.value[key] : "";
+    // 还没下到 / 离线 / 下载失败：保持本地默认图（不空白不破图）
+    return local || HOME3D_ART.hamster;
+});
+
+interface PoseRuntime {
+    cloud: any;
+    fs: any;
+    userDir: string;
+}
+
+function getPoseRuntime(): PoseRuntime | null {
+    if (typeof wx === "undefined" || !wx) return null;
+    const cloud = (wx as any).cloud;
+    if (!cloud || typeof cloud.downloadFile !== "function") return null;
+    if (typeof (wx as any).getFileSystemManager !== "function") return null;
+    const userDir = (wx as any).env && (wx as any).env.USER_DATA_PATH;
+    if (!userDir) return null;
+    try {
+        return { cloud, fs: (wx as any).getFileSystemManager(), userDir };
+    } catch {
+        return null;
+    }
+}
+
+function poseCacheFilePath(rt: PoseRuntime, key: Home3DPoseKey): string {
+    return `${rt.userDir}/${POSE_CACHE_DIR}/${key}.png`;
+}
+
+// 读缓存：USER_DATA_PATH/home-3d-poses/<key>.png 已存在且非空 → 直接可用（二次启动零下载、离线可用）
+function readPoseCache(rt: PoseRuntime, key: Home3DPoseKey): string | null {
+    const filePath = poseCacheFilePath(rt, key);
+    try {
+        rt.fs.accessSync(filePath);
+        const stat = typeof rt.fs.statSync === "function" ? rt.fs.statSync(filePath) : null;
+        if (stat && typeof stat.size === "number" && stat.size <= 0) return null;
+        return filePath;
+    } catch {
+        return null;
+    }
+}
+
+function hydratePoseCache() {
+    const rt = getPoseRuntime();
+    if (!rt) return;
+    const next: Partial<Record<Home3DPoseKey, string>> = { ...poseLocalPath.value };
+    for (const key of HOME3D_POSE_KEYS) {
+        if (next[key]) continue;
+        const hit = readPoseCache(rt, key);
+        if (hit) next[key] = hit;
+    }
+    poseLocalPath.value = next;
+}
+
+// 确保某个表情可用：命中缓存直接用；未命中则云存储 downloadFile → saveFile 持久化。
+// 全程静默：失败不 toast、不打印错误，保持当前图，下次触发再重试。
+function ensurePose(key: Home3DPoseKey): Promise<boolean> {
+    if (poseDisposed) return Promise.resolve(false);
+    if (poseLocalPath.value[key]) return Promise.resolve(true);
+    if (poseInflight.has(key)) return Promise.resolve(false);
+    const rt = getPoseRuntime();
+    if (!rt) return Promise.resolve(false);
+    const fileID = HOME3D_POSE_FILE_ID[key];
+    if (!fileID) return Promise.resolve(false);
+
+    const hit = readPoseCache(rt, key);
+    if (hit) {
+        poseLocalPath.value = { ...poseLocalPath.value, [key]: hit };
+        return Promise.resolve(true);
+    }
+
+    poseInflight.add(key);
+    return new Promise<boolean>((resolve) => {
+        const finish = (ok: boolean, src?: string) => {
+            poseInflight.delete(key);
+            if (poseDisposed) {
+                resolve(false);
+                return;
+            }
+            if (ok && src) poseLocalPath.value = { ...poseLocalPath.value, [key]: src };
+            resolve(ok);
+        };
+        const persist = (tempFilePath: string) => {
+            const dir = `${rt.userDir}/${POSE_CACHE_DIR}`;
+            const target = poseCacheFilePath(rt, key);
+            try {
+                rt.fs.mkdirSync(dir, true);
+            } catch {
+                // 目录已存在等情况静默
+            }
+            try {
+                rt.fs.saveFile({
+                    tempFilePath,
+                    filePath: target,
+                    success: () => finish(true, target),
+                    fail: () => {
+                        // 持久化失败时，本次会话先直接用临时文件路径（仍可显示）；下次触发再走下载重试持久化
+                        finish(true, tempFilePath);
+                    },
+                });
+            } catch {
+                finish(true, tempFilePath);
+            }
+        };
+        try {
+            rt.cloud.downloadFile({
+                fileID,
+                success: (res: any) => {
+                    const tempFilePath = res && res.tempFilePath;
+                    if (!tempFilePath) {
+                        finish(false);
+                        return;
+                    }
+                    persist(tempFilePath);
+                },
+                fail: () => finish(false),
+            });
+        } catch {
+            finish(false);
+        }
+    });
+}
+
+// 首屏渲染后延迟预取全部 15 张：先情绪 5 张 + 已答放大镜，再其余；并发 ≤3，不阻塞首屏
+function startPosePrefetch() {
+    if (poseDisposed) return;
+    const rt = getPoseRuntime();
+    if (!rt) return;
+    const queue = HOME3D_POSE_PREFETCH_ORDER.slice();
+    let active = 0;
+    let cursor = 0;
+    const pump = () => {
+        while (!poseDisposed && active < POSE_PREFETCH_CONCURRENCY && cursor < queue.length) {
+            const key = queue[cursor];
+            cursor += 1;
+            if (poseLocalPath.value[key] || poseInflight.has(key)) continue;
+            active += 1;
+            ensurePose(key).then(
+                () => {
+                    active -= 1;
+                    pump();
+                },
+                () => {
+                    active -= 1;
+                    pump();
+                },
+            );
+        }
+    };
+    pump();
+}
+
+function schedulePosePrefetch() {
+    if (posePrefetchTimer !== null) clearTimeout(posePrefetchTimer);
+    posePrefetchTimer = setTimeout(() => {
+        posePrefetchTimer = null;
+        startPosePrefetch();
+    }, POSE_PREFETCH_DELAY_MS);
+}
+
+function disposePoseSystem() {
+    poseDisposed = true;
+    if (posePrefetchTimer !== null) {
+        clearTimeout(posePrefetchTimer);
+        posePrefetchTimer = null;
+    }
+    poseInflight.clear();
+}
+
+// 同步命中本地缓存（二次启动首帧即用缓存表情，零下载）；后续切换由 watcher 按需下载
+hydratePoseCache();
+watch(mascotPoseKey, (key) => {
+    if (key) ensurePose(key);
+});
+onUnload(() => {
+    disposePoseSystem();
+});
+onBeforeUnmount(() => {
+    disposePoseSystem();
+});
+
 // ===== 每日工具入口（日历 / 周报） =====
 const totalChecked = ref(0);
 const weeklyUnlocked = computed(() => totalChecked.value >= 7);
@@ -1136,6 +1371,8 @@ onMounted(() => {
     nextTick(() => {
         maybeShowHomeGuide();
     });
+    // 首屏出来后再后台预取表情（默认帧仍是本地 hamster.png）
+    schedulePosePrefetch();
 });
 
 onShow(() => {
