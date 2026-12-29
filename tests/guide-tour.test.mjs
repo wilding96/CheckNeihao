@@ -22,9 +22,13 @@ globalThis.uni = {
     },
 };
 
-const { hasSeenGuide, markGuideSeen } = await import(
-    "../src/composables/use-guide.ts"
-);
+const {
+    GUIDE_IGNORE_ALL_KEY,
+    hasIgnoredAllGuides,
+    hasSeenGuide,
+    markAllGuidesIgnored,
+    markGuideSeen,
+} = await import("../src/composables/use-guide.ts");
 
 test("use-guide：未写为 false，markGuideSeen 后为 true", () => {
     store = {};
@@ -47,6 +51,78 @@ test("use-guide：storage 抛错时 hasSeenGuide 返回 false，markGuideSeen �
     throwOnStorage = false;
     markGuideSeen("neihao_guide_throw_v1");
     assert.equal(hasSeenGuide("neihao_guide_throw_v1"), true);
+});
+
+test("use-guide：全局忽略（不再提示）后任意引导都视为已看过，且只写全局 key", () => {
+    store = {};
+    throwOnStorage = false;
+    assert.equal(GUIDE_IGNORE_ALL_KEY, "neihao_guide_all_ignored_v1");
+    assert.equal(hasIgnoredAllGuides(), false);
+    assert.equal(hasSeenGuide("neihao_guide_home_v1"), false);
+
+    markAllGuidesIgnored();
+    assert.equal(store[GUIDE_IGNORE_ALL_KEY], true);
+    assert.deepEqual(Object.keys(store), [GUIDE_IGNORE_ALL_KEY], "全局忽略不应顺带写其它数据 key");
+    assert.equal(hasIgnoredAllGuides(), true);
+    // 23 个引导 key 全部视为已看过（宿主守卫 + GuideTour.startTour 自动不再弹）
+    for (const key of [
+        "neihao_guide_home_v1",
+        "neihao_guide_daily_answer_v1",
+        "neihao_guide_daily_trick_v1",
+        "neihao_guide_result_v1",
+        "neihao_guide_release_balloon_v1",
+        "neihao_guide_weekly_v1",
+        "neihao_guide_popup_v1",
+    ]) {
+        assert.equal(hasSeenGuide(key), true, `${key} 应在全局忽略后视为已看过`);
+    }
+    // 其它业务 storage 不受影响（只影响引导判断）
+    store.score = 42;
+    assert.equal(hasIgnoredAllGuides(), true);
+    assert.equal(store.score, 42);
+
+    // 严格 === true（字符串 "true" 不算）
+    store = {};
+    store[GUIDE_IGNORE_ALL_KEY] = "true";
+    assert.equal(hasIgnoredAllGuides(), false);
+    assert.equal(hasSeenGuide("neihao_guide_home_v1"), false);
+
+    // storage 抛错仍不抛
+    store = {};
+    throwOnStorage = true;
+    assert.equal(hasIgnoredAllGuides(), false);
+    assert.equal(hasSeenGuide("neihao_guide_home_v1"), false);
+    assert.doesNotThrow(() => markAllGuidesIgnored());
+    throwOnStorage = false;
+    store = {};
+});
+
+test("item 87：GuideTour 每一步都有「跳过」+「不再提示」（最后一步/单步也一样）", () => {
+    const guide = read("src/components/guide-tour.vue");
+    // 跳过不再受「不是最后一步」限制
+    assert.doesNotMatch(guide, /v-if="!isLastStep"/, ".guide-skip 不应再有 v-if=\"!isLastStep\"");
+    const actions = guide.match(/<view class="guide-actions"[\s\S]*?<\/view>\s*<\/view>/);
+    assert.ok(actions, "应存在 guide-actions 区块");
+    assert.ok(actions[0].includes('class="guide-skip"'), "actions 内应有跳过");
+    assert.ok(actions[0].includes('@click.stop="onSkip"'), "跳过应走 onSkip");
+    assert.ok(actions[0].includes('class="guide-ignore"'), "actions 内应有不再提示");
+    assert.ok(actions[0].includes('@click.stop="onIgnoreAll"'), "不再提示应走 onIgnoreAll");
+    assert.ok(actions[0].includes("{{ ignoreLabel }}"), "不再提示文案应可配置 ignoreLabel");
+    assert.ok(guide.includes("ignoreLabel?: string"), "应声明 ignoreLabel prop");
+    assert.match(guide, /ignoreLabel:\s*"不再提示"/, "ignoreLabel 默认文案应为「不再提示」");
+    // 全局忽略 + 当前 key + 收尾关闭
+    assert.match(guide, /import\s*\{[\s\S]*?markAllGuidesIgnored[\s\S]*?\}\s*from\s*"@\/composables\/use-guide"/);
+    assert.match(guide, /function onIgnoreAll\(\)\s*\{\s*closeByUser\(true\);\s*\}/);
+    assert.match(
+        guide,
+        /function closeByUser\(ignoreAll: boolean\) \{[\s\S]*?if \(ignoreAll\) markAllGuidesIgnored\(\);[\s\S]*?markGuideSeen\(props\.storageKey\);[\s\S]*?emit\("update:visible", false\);[\s\S]*?emit\("skip"\);/,
+    );
+    // 最后一步动作区与普通步一致：不再 flex-end；两个文字链接热区加大且不换行
+    assert.doesNotMatch(guide, /\.guide-actions--last\s*\{[^}]*flex-end/);
+    assert.match(guide, /\.guide-actions--last\s*\{[^}]*justify-content:\s*space-between/);
+    assert.match(guide, /\.guide-skip,\s*\.guide-ignore\s*\{[^}]*padding:\s*18rpx 18rpx[^}]*white-space:\s*nowrap/);
+    assert.match(guide, /\.guide-links\s*\{[^}]*flex-wrap:\s*nowrap/);
+    assert.match(guide, /\.guide-next\s*\{[^}]*flex-shrink:\s*0/);
 });
 
 test("guide-tour.vue 关键实现齐全", () => {

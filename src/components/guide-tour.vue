@@ -48,11 +48,16 @@
             <text class="guide-text">{{ currentStep.text }}</text>
 
             <view class="guide-actions" :class="{ 'guide-actions--last': isLastStep }">
-                <text
-                    v-if="!isLastStep"
-                    class="guide-skip"
-                    @click.stop="onSkip"
-                >{{ skipLabel }}</text>
+                <view class="guide-links">
+                    <text
+                        class="guide-skip"
+                        @click.stop="onSkip"
+                    >{{ skipLabel }}</text>
+                    <text
+                        class="guide-ignore"
+                        @click.stop="onIgnoreAll"
+                    >{{ ignoreLabel }}</text>
+                </view>
                 <view
                     class="guide-next"
                     hover-class="guide-next--pressed"
@@ -78,7 +83,12 @@ import {
     ref,
     watch,
 } from "vue";
-import { hasSeenGuide, markGuideSeen, type GuideStep } from "@/composables/use-guide";
+import {
+    hasSeenGuide,
+    markAllGuidesIgnored,
+    markGuideSeen,
+    type GuideStep,
+} from "@/composables/use-guide";
 
 const props = withDefaults(
     defineProps<{
@@ -96,11 +106,14 @@ const props = withDefaults(
         finishLabel?: string;
         /** 跳过按钮文案 */
         skipLabel?: string;
+        /** 不再提示按钮文案（点击后全局忽略所有引导） */
+        ignoreLabel?: string;
     }>(),
     {
         character: "/static/home-art/mascot_peek.png",
         finishLabel: "知道啦",
         skipLabel: "跳过",
+        ignoreLabel: "不再提示",
     },
 );
 
@@ -695,8 +708,10 @@ function onNext() {
     goToStep(stepIndex.value + 1, token);
 }
 
-function onSkip() {
+/** 用户主动关闭引导（跳过 / 不再提示）：写当前 key，按现有收尾流程关闭并通知宿主 */
+function closeByUser(ignoreAll: boolean) {
     if (!active.value) return;
+    if (ignoreAll) markAllGuidesIgnored();
     markGuideSeen(props.storageKey);
     active.value = false;
     layout.value = null;
@@ -704,6 +719,15 @@ function onSkip() {
     runToken++;
     emit("update:visible", false);
     emit("skip");
+}
+
+function onSkip() {
+    closeByUser(false);
+}
+
+/** 不再提示：全局忽略全站所有引导（neihao_guide_all_ignored_v1）+ 当前 key */
+function onIgnoreAll() {
+    closeByUser(true);
 }
 
 /* ===================== 样式绑定 ===================== */
@@ -950,22 +974,36 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: nowrap;
     gap: 16rpx;
     margin-top: 24rpx;
 }
+/* item 87：最后一步同样「左：跳过 / 不再提示，右：知道啦」，不再单独右对齐 */
 .guide-actions--last {
-    justify-content: flex-end;
+    justify-content: space-between;
 }
-.guide-skip {
+.guide-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 4rpx;
+    min-width: 0;
+}
+.guide-skip,
+.guide-ignore {
     font-size: 24rpx;
     font-weight: 700;
     color: #7A6552;
-    padding: 8rpx 6rpx;
+    line-height: 1.2;
+    padding: 18rpx 18rpx;
+    white-space: nowrap;
 }
 .guide-next {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     height: 72rpx;
     padding: 0 36rpx;
     box-sizing: border-box;
