@@ -162,12 +162,14 @@
                 <!-- 三件 3D 入口：云朵（情绪天气，GuideTour 目标 .mood-zone）/ 掌机（解压释放）/ 玻璃瓶（情绪寄存） -->
                 <view
                     class="hero-entry hero-entry--cloud mood-zone"
-                    :class="moodPopClass"
+                    :class="entryPopClass('cloud')"
                     hover-class="hero-entry--pressed"
                     :hover-stay-time="60"
                     @click.stop="toggleMoodPanel"
                 >
-                    <image class="hero-entry-art hero-entry-art--cloud" :src="HOME3D_ART.cloud" mode="scaleToFill" />
+                    <view class="hero-entry-float hero-entry-float--cloud">
+                        <image class="hero-entry-art hero-entry-art--cloud" :src="HOME3D_ART.cloud" mode="scaleToFill" />
+                    </view>
                     <view class="hero-entry-tag">
                         <text>{{ moodTagText }}</text>
                     </view>
@@ -175,11 +177,14 @@
 
                 <view
                     class="hero-entry hero-entry--console"
+                    :class="entryPopClass('console')"
                     hover-class="hero-entry--pressed"
                     :hover-stay-time="60"
                     @click="onConsoleEntryTap"
                 >
-                    <image class="hero-entry-art hero-entry-art--console" :src="HOME3D_ART.console" mode="scaleToFill" />
+                    <view class="hero-entry-float hero-entry-float--console">
+                        <image class="hero-entry-art hero-entry-art--console" :src="HOME3D_ART.console" mode="scaleToFill" />
+                    </view>
                     <view class="hero-entry-label hero-entry-label--console">
                         <text>解压释放</text>
                     </view>
@@ -187,11 +192,14 @@
 
                 <view
                     class="hero-entry hero-entry--bottle"
+                    :class="entryPopClass('bottle')"
                     hover-class="hero-entry--pressed"
                     :hover-stay-time="60"
                     @click="onBottleEntryTap"
                 >
-                    <image class="hero-entry-art hero-entry-art--bottle" :src="HOME3D_ART.bottle" mode="scaleToFill" />
+                    <view class="hero-entry-float hero-entry-float--bottle">
+                        <image class="hero-entry-art hero-entry-art--bottle" :src="HOME3D_ART.bottle" mode="scaleToFill" />
+                    </view>
                     <view v-if="dueCount > 0" class="hero-entry-due"><text>{{ dueCount }}</text></view>
                     <view class="hero-entry-label hero-entry-label--bottle">
                         <text>情绪寄存</text>
@@ -428,12 +436,14 @@ interface MoodWeather {
     petAction: PetAction;
 }
 
+// 五色板（背景 #FFF2DF / 主色暖黄 #F6C95D / 辅色粉 #F4A9B5 / 深色可可棕 #46352D / 辅助薄荷 #B9DCC1）
+// 天气色也收敛到五色板：晴朗=暖黄、微风=薄荷、阴天=可可棕浅调（#D6C8B8）、小雨=可可棕中调、暴雨=可可棕深调
 const moods: MoodWeather[] = [
-    { key: "sunny", icon: WEATHER_ICON.sunny, label: "晴朗", color: "#F6C445", dark: false, reply: "今天状态不错，去晒晒太阳吧。", petAction: "happy" },
-    { key: "breeze", icon: WEATHER_ICON.breeze, label: "微风", color: "#9DD9C5", dark: false, reply: "有点飘也没关系，站稳就好。", petAction: "wave" },
-    { key: "cloudy", icon: WEATHER_ICON.cloudy, label: "阴天", color: "#A8B0BC", dark: false, reply: "闷闷的，喝口水缓缓。", petAction: "sleep" },
-    { key: "rain", icon: WEATHER_ICON.rain, label: "小雨", color: "#6E8FB0", dark: true, reply: "下雨也没关系，我陪你待一会儿。", petAction: "heart" },
-    { key: "storm", icon: WEATHER_ICON.storm, label: "暴雨", color: "#4B4E6D", dark: true, reply: "雨大就先躲躲，我在这儿。", petAction: "idle" },
+    { key: "sunny", icon: WEATHER_ICON.sunny, label: "晴朗", color: "#F6C95D", dark: false, reply: "今天状态不错，去晒晒太阳吧。", petAction: "happy" },
+    { key: "breeze", icon: WEATHER_ICON.breeze, label: "微风", color: "#B9DCC1", dark: false, reply: "有点飘也没关系，站稳就好。", petAction: "wave" },
+    { key: "cloudy", icon: WEATHER_ICON.cloudy, label: "阴天", color: "#D6C8B8", dark: false, reply: "闷闷的，喝口水缓缓。", petAction: "sleep" },
+    { key: "rain", icon: WEATHER_ICON.rain, label: "小雨", color: "#6E5A4E", dark: true, reply: "下雨也没关系，我陪你待一会儿。", petAction: "heart" },
+    { key: "storm", icon: WEATHER_ICON.storm, label: "暴雨", color: "#46352D", dark: true, reply: "雨大就先躲躲，我在这儿。", petAction: "idle" },
 ];
 
 const selectedMoodKey = ref<string | null>(null);
@@ -457,12 +467,17 @@ const MOOD_PANEL_OUT_MS = 160;
 const MOOD_COLLAPSE_DELAY_MS = 650;
 const moodPanelPhase = ref<MoodPanelPhase>("closed");
 const moodPanelOpen = computed(() => moodPanelPhase.value !== "closed");
-// 云朵入口选中弹跳用奇偶两套「同名不同 keyframes」的类，连续重选也能重播
-const moodPopRound = ref(0);
-const moodPopClass = computed(() => {
-    if (moodPopRound.value === 0) return "";
-    return moodPopRound.value % 2 === 1 ? "hero-entry--pop-a" : "hero-entry--pop-b";
-});
+// 三入口点击弹性回弹：奇偶两套「同名不同 keyframes」的类，连续点击（含连续重选）都能重播
+type EntryKey = "cloud" | "console" | "bottle";
+const entryPopRounds = ref<Record<EntryKey, number>>({ cloud: 0, console: 0, bottle: 0 });
+function entryPopClass(key: EntryKey) {
+    const round = entryPopRounds.value[key];
+    if (round === 0) return "";
+    return round % 2 === 1 ? "hero-entry--pop-a" : "hero-entry--pop-b";
+}
+function bumpEntryPop(key: EntryKey) {
+    entryPopRounds.value[key] += 1;
+}
 let moodCollapseTimer: ReturnType<typeof setTimeout> | null = null;
 let moodOutTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -512,6 +527,7 @@ function closeMoodPanel() {
 }
 
 function toggleMoodPanel() {
+    bumpEntryPop("cloud");
     if (moodPanelPhase.value === "in") {
         closeMoodPanel();
         return;
@@ -546,7 +562,7 @@ function selectMood(key: string) {
     setTodayMoodKey(key);
     pokeLine.value = "";
     // 云朵入口弹跳反馈；面板停留展示「今天 · X / 连续 N 天」后自动收起
-    moodPopRound.value += 1;
+    bumpEntryPop("cloud");
     try {
         sfx.ding();
     } catch {
@@ -646,7 +662,7 @@ interface HeroBurstParticle {
     color: string;
 }
 const HERO_BURST_CHARS = ["🌰", "🥜", "🌻", "✨", "●", "◆"];
-const HERO_BURST_COLORS = ["#FFD34E", "#FFB8C8", "#FF6659", "#FFA670"];
+const HERO_BURST_COLORS = ["#F6C95D", "#F4A9B5", "#FF6659", "#B9DCC1"];
 const HERO_BURST_MS = 1400;
 const burstParticles = ref<HeroBurstParticle[]>([]);
 let burstSeq = 0;
@@ -928,6 +944,7 @@ function onEntryTap(key: HomeEntryKey) {
 
 // 3D 入口：掌机 → 解压释放（relax），玻璃瓶 → 情绪寄存（locker），复用现有入口埋点
 function onConsoleEntryTap() {
+    bumpEntryPop("console");
     try {
         sfx.pop();
     } catch {
@@ -937,6 +954,7 @@ function onConsoleEntryTap() {
 }
 
 function onBottleEntryTap() {
+    bumpEntryPop("bottle");
     try {
         sfx.pop();
     } catch {
@@ -1181,7 +1199,7 @@ const startQuiz = () => {
 
 <style>
 page {
-    background-color: #f4e1c7;
+    background-color: #FFF2DF;
 }
 </style>
 
@@ -1196,17 +1214,17 @@ page {
 .nh-page {
     position: relative;
     padding: 0 0 64rpx;
-    /* 柔和上下过渡（设计稿 750×1616rpx：#fff6ea → #ffe9c8 约 55% → #f7d9b5），首屏之下再缓缓回到浅奶油 */
+    /* 五色板背景：奶油米白 #FFF2DF 为基准，向下微微加暖到沙色（#FFE9C9 / #F9DDB4 均为 #FFF2DF×#F6C95D 的浅调），Hero 之后回到 #FFF2DF */
     background: linear-gradient(
         180deg,
-        #fff6ea 0rpx,
-        #ffe9c8 890rpx,
-        #f7d9b5 1466rpx,
-        #f6e2c6 1900rpx,
-        #f7ead6 100%
+        #FFF2DF 0rpx,
+        #FFE9C9 890rpx,
+        #F9DDB4 1340rpx,
+        #FBEBD5 1780rpx,
+        #FFF2DF 100%
     );
     min-height: 100vh;
-    color: #24201F;
+    color: #46352D;
     font-family:
         -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
         "Microsoft YaHei", sans-serif;
@@ -1216,14 +1234,15 @@ page {
 /* ===== Hero 容器：仅负责顶部状态栏留白 + 渐变底；不设 overflow / filter / opacity，避免干扰 3D 舞台 ===== */
 .hero {
     position: relative;
-    /* 与 .nh-page 同一组 rpx 色标（首屏内无缝衔接），底部 #f7d9b5 接 .nh-page 1466rpx 之后的回浅段 */
-    background: linear-gradient(180deg, #fff6ea 0rpx, #ffe9c8 890rpx, #f7d9b5 1466rpx);
+    /* 与 .nh-page 同一组 rpx 色标（首屏内无缝衔接），Hero 底（1340rpx）接 .nh-page 的回浅段 */
+    background: linear-gradient(180deg, #FFF2DF 0rpx, #FFE9C9 890rpx, #F9DDB4 1340rpx);
     box-sizing: border-box;
 }
 /* 设计稿坐标系：以 44pt(88rpx) 状态栏为基准，-88rpx 抵消 .hero 的 statusBar paddingTop */
+/* 竖收后 Hero 高 1340rpx（原 1466rpx）：375×812（可见约 1458rpx）首屏底部露出「今日选项」上沿 ≈94rpx */
 .hero-coords {
     position: relative;
-    height: 1466rpx;
+    height: 1340rpx;
     margin-top: -88rpx;
 }
 
@@ -1233,7 +1252,7 @@ page {
     left: 0;
     top: 0;
     width: 750rpx;
-    height: 1466rpx;
+    height: 1340rpx;
     z-index: 0;
     pointer-events: none;
 }
@@ -1244,8 +1263,8 @@ page {
     position: absolute;
     left: 0;
     right: 0;
-    top: 820rpx;
-    height: 646rpx;
+    top: 800rpx;
+    height: 540rpx;
     overflow: hidden;
     z-index: 0;
     pointer-events: none;
@@ -1264,8 +1283,8 @@ page {
     pointer-events: none;
     /* 正交细线网格（暖棕低透明度，隐约看出地面透视即可，不抢 3D 道具） */
     background-image:
-        linear-gradient(to right, rgba(168, 118, 62, 0.14) 2rpx, transparent 2rpx),
-        linear-gradient(to bottom, rgba(168, 118, 62, 0.14) 2rpx, transparent 2rpx);
+        linear-gradient(to right, rgba(70, 53, 45, 0.10) 2rpx, transparent 2rpx),
+        linear-gradient(to bottom, rgba(70, 53, 45, 0.10) 2rpx, transparent 2rpx);
     background-size: 72rpx 72rpx;
     /* 核心：绕底边放倒成透视地面（近大远小）；3D 不可用时退化为平面网格，由外层遮罩淡出 */
     transform: rotateX(62deg);
@@ -1285,8 +1304,8 @@ page {
     position: absolute;
     left: 0;
     right: 0;
-    top: 930rpx;
-    height: 170rpx;
+    top: 904rpx;
+    height: 150rpx;
     z-index: 0;
     pointer-events: none;
     background: radial-gradient(
@@ -1317,23 +1336,23 @@ page {
 /* 四角星 */
 .deco-star {
     position: absolute;
-    background: #f8c65b;
+    background: #F6C95D;
     clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
 }
 .deco-star--pink-r {
     left: 640rpx;
-    top: 246rpx;
+    top: 216rpx;
     width: 50rpx;
     height: 58rpx;
-    background: #f7b6a6;
+    background: #F4A9B5;
     transform: rotate(12deg);
 }
 .deco-star--gold-l {
     left: 50rpx;
-    top: 814rpx;
+    top: 784rpx;
     width: 44rpx;
     height: 50rpx;
-    background: #f7c557;
+    background: #F6C95D;
     transform: rotate(-12deg);
 }
 /* 爆闪射线（词标左右） */
@@ -1344,11 +1363,11 @@ page {
 }
 .deco-burst--l {
     left: 44rpx;
-    top: 190rpx;
+    top: 160rpx;
 }
 .deco-burst--r {
     left: 536rpx;
-    top: 146rpx;
+    top: 116rpx;
 }
 .deco-ray {
     position: absolute;
@@ -1358,8 +1377,8 @@ page {
     height: 48rpx;
     margin: -24rpx 0 0 -7rpx;
     border-radius: 7rpx;
-    background: linear-gradient(180deg, #ffe27a 0%, #f6b934 100%);
-    box-shadow: 0 3rpx 0 rgba(180, 120, 20, 0.25);
+    background: linear-gradient(180deg, #FADB8F 0%, #F6C95D 100%);
+    box-shadow: 0 3rpx 0 rgba(70, 53, 45, 0.25);
 }
 .deco-ray--l1 {
     transform: translate(-42rpx, -4rpx) rotate(-54deg);
@@ -1386,61 +1405,61 @@ page {
 }
 .deco-confetti--pink-top {
     left: 194rpx;
-    top: 170rpx;
+    top: 140rpx;
     width: 16rpx;
     height: 34rpx;
-    background: #f7aca6;
+    background: #F4A9B5;
     transform: rotate(30deg);
 }
 .deco-confetti--yellow-l {
     left: 84rpx;
-    top: 842rpx;
+    top: 812rpx;
     width: 12rpx;
     height: 30rpx;
-    background: #f6c558;
+    background: #F6C95D;
     transform: rotate(-32deg);
 }
 .deco-confetti--orange-r {
     left: 620rpx;
-    top: 896rpx;
+    top: 866rpx;
     width: 24rpx;
     height: 14rpx;
-    background: #f5a45a;
+    background: #F6C95D;
     transform: rotate(-22deg);
     border-radius: 10rpx 4rpx 10rpx 4rpx;
 }
 .deco-confetti--yellow-r {
     left: 616rpx;
-    top: 300rpx;
+    top: 270rpx;
     width: 18rpx;
     height: 12rpx;
-    background: #f6c558;
+    background: #F6C95D;
     transform: rotate(28deg);
 }
 .deco-confetti--pink-r {
     left: 652rpx;
-    top: 516rpx;
+    top: 486rpx;
     width: 16rpx;
     height: 12rpx;
-    background: #f6b3ab;
+    background: #F4A9B5;
     transform: rotate(-24deg);
 }
 /* 白球 */
 .deco-ball {
     position: absolute;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f5efe6 55%, #dcc9b2 100%);
-    box-shadow: 0 4rpx 6rpx rgba(160, 120, 70, 0.25);
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #FFF2DF 55%, #E8D0B0 100%);
+    box-shadow: 0 4rpx 6rpx rgba(70, 53, 45, 0.25);
 }
 .deco-ball--r {
     left: 652rpx;
-    top: 594rpx;
+    top: 564rpx;
     width: 30rpx;
     height: 30rpx;
 }
 .deco-ball--l {
     left: 52rpx;
-    top: 724rpx;
+    top: 694rpx;
     width: 16rpx;
     height: 16rpx;
 }
@@ -1449,7 +1468,7 @@ page {
 .hero-stage {
     position: absolute;
     left: 0;
-    top: 180rpx;
+    top: 150rpx;
     width: 750rpx;
     height: 820rpx;
     z-index: 2;
@@ -1485,7 +1504,10 @@ page {
     width: 100%;
     height: 100%;
     display: block;
-    filter: drop-shadow(4rpx 10rpx 10rpx rgba(120, 72, 24, 0.26));
+    /* 光左上→影右下：接触影（实短，可可棕）+ 远影（虚长，暖棕），贴地最实 */
+    filter:
+        drop-shadow(3rpx 6rpx 4rpx rgba(70, 53, 45, 0.30))
+        drop-shadow(8rpx 20rpx 20rpx rgba(120, 78, 36, 0.18));
 }
 
 /* 层 2：粉仓鼠（translateZ 正值浮出；放大 1.18× 并上移右移做「破框」——右爪压到黄框外沿；
@@ -1514,8 +1536,10 @@ page {
     width: 100%;
     height: 100%;
     display: block;
-    /* 破框后的右下暖棕投影（顺着透明 PNG 真实轮廓） */
-    filter: drop-shadow(12rpx 18rpx 16rpx rgba(130, 82, 20, 0.28));
+    /* 破框后的右下暖棕投影（顺着透明 PNG 真实轮廓）：接触影实短 + 远影虚长，同向光左上→影右下 */
+    filter:
+        drop-shadow(4rpx 8rpx 6rpx rgba(70, 53, 45, 0.26))
+        drop-shadow(12rpx 18rpx 16rpx rgba(120, 78, 36, 0.26));
 }
 /* 按下反馈（hover-class 加在 .hero-mascot-anim 上） */
 .hero-mascot--pressed {
@@ -1591,22 +1615,22 @@ page {
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    background: linear-gradient(180deg, #fbf1de 0%, #f3e6d1 100%);
-    border: 3rpx solid #e3cfa8;
+    background: linear-gradient(180deg, #FFF6E6 0%, #FBEBD5 100%);
+    border: 3rpx solid #EAD5B4;
     border-radius: 28rpx;
     padding: 10rpx 10rpx;
     display: flex;
     align-items: center;
     justify-content: center;
     box-shadow:
-        7rpx 11rpx 0 rgba(150, 100, 50, 0.16),
-        0 14rpx 20rpx rgba(150, 100, 50, 0.18);
+        6rpx 10rpx 0 rgba(120, 78, 36, 0.14),
+        6rpx 14rpx 20rpx rgba(120, 78, 36, 0.18);
 }
 .hero-bubble-text {
     font-size: 28rpx;
     font-weight: 700;
     line-height: 1.36;
-    color: #4e3019;
+    color: #46352D;
     letter-spacing: 0;
 }
 .hero-bubble-tail {
@@ -1615,9 +1639,9 @@ page {
     bottom: -12rpx;
     width: 24rpx;
     height: 24rpx;
-    background: #f5e8d3;
-    border-left: 3rpx solid #e3cfa8;
-    border-bottom: 3rpx solid #e3cfa8;
+    background: #FBEBD5;
+    border-left: 3rpx solid #EAD5B4;
+    border-bottom: 3rpx solid #EAD5B4;
     border-bottom-left-radius: 6rpx;
     transform: rotate(45deg);
     box-sizing: border-box;
@@ -1655,10 +1679,10 @@ page {
     width: 100%;
     height: 100%;
     display: block;
-    /* 加厚按键底座感：先 0 模糊下移 6rpx 做实体暗边，再叠大投影（3D 变换仍只在 .hero-layer--cta 上，不重复加） */
+    /* 加厚按键底座感（光左上→影右下）：接触影=0 模糊实体暗边（实短）+ 远影（虚长），均为暖棕两族 */
     filter:
-        drop-shadow(0rpx 6rpx 0 rgba(80, 48, 12, 0.32))
-        drop-shadow(0rpx 18rpx 14rpx rgba(80, 48, 12, 0.36));
+        drop-shadow(3rpx 6rpx 0rpx rgba(70, 53, 45, 0.32))
+        drop-shadow(6rpx 18rpx 14rpx rgba(120, 78, 36, 0.30));
 }
 .hero-start--pressed {
     transform: translateY(4rpx) scale(0.985);
@@ -1674,20 +1698,20 @@ page {
     justify-content: center;
     gap: 10rpx;
     border-radius: 999rpx;
-    background: linear-gradient(180deg, #56483f 0%, #43372f 52%, #382e28 100%);
-    border: 6rpx solid #f4c04e;
+    background: linear-gradient(180deg, #5A463D 0%, #4C3A31 52%, #46352D 100%);
+    border: 6rpx solid #F6C95D;
     box-shadow:
         inset 0 4rpx 0 rgba(255, 255, 255, 0.14),
         inset 0 -8rpx 0 rgba(0, 0, 0, 0.18),
-        0 0 0 2rpx #b97f1e,
-        0 6rpx 0 rgba(58, 34, 12, 0.6),
-        0 18rpx 14rpx rgba(80, 48, 12, 0.35);
+        0 0 0 2rpx #D9A63C,
+        3rpx 6rpx 0 rgba(70, 53, 45, 0.55),
+        6rpx 18rpx 14rpx rgba(120, 78, 36, 0.32);
     animation: heroStartDoneIn 0.26s ease;
 }
 .hero-start-done-text {
     font-size: 40rpx;
     font-weight: 900;
-    color: #f7ecd6;
+    color: #FFF2DF;
     letter-spacing: 4rpx;
     line-height: 1;
     text-shadow: 0 3rpx 0 rgba(0, 0, 0, 0.35);
@@ -1695,7 +1719,7 @@ page {
 .hero-start-done-chev {
     font-size: 44rpx;
     font-weight: 900;
-    color: #f6c453;
+    color: #F6C95D;
     line-height: 1;
     margin-top: -4rpx;
 }
@@ -1714,7 +1738,7 @@ page {
 .hero-wordmark {
     position: absolute;
     left: 114rpx;
-    top: 194rpx;
+    top: 164rpx;
     width: 470rpx;
     height: 160rpx;
     z-index: 5;
@@ -1740,25 +1764,25 @@ page {
 }
 .deco-star--cream-c {
     left: 380rpx;
-    top: 552rpx;
+    top: 522rpx;
     width: 20rpx;
     height: 22rpx;
-    background: #fff3dc;
+    background: #FFF2DF;
 }
 .deco-star--gold-c {
     left: 548rpx;
-    top: 570rpx;
+    top: 540rpx;
     width: 32rpx;
     height: 36rpx;
-    background: #f8cc62;
+    background: #F6C95D;
     transform: rotate(10deg);
 }
 .deco-star--pink-s {
     left: 176rpx;
-    top: 556rpx;
+    top: 526rpx;
     width: 26rpx;
     height: 28rpx;
-    background: #f9c9bb;
+    background: #F4A9B5;
     transform: rotate(-8deg);
 }
 
@@ -1766,7 +1790,7 @@ page {
 .hero-burst-layer {
     position: absolute;
     left: 181rpx;
-    top: 440rpx;
+    top: 410rpx;
     width: 380rpx;
     height: 380rpx;
     z-index: 6;
@@ -1832,41 +1856,46 @@ page {
     }
 }
 
-/* ---------- 状态行：小机器人 + 奶油胶囊（三热区） ---------- */
+/* ---------- 状态行：小机器人（76×106）+ 奶油胶囊（高 76 / 字号 26 / 自适应宽；三热区不变） ---------- */
 .hero-robot {
     position: absolute;
-    left: 382rpx;
-    top: 1004rpx;
-    width: 56rpx;
-    height: 78rpx;
-    z-index: 4;
+    left: 210rpx;
+    top: 966rpx;
+    width: 76rpx;
+    height: 106rpx;
+    z-index: 5;
     transition: transform 0.14s ease;
 }
 .hero-robot-img {
     width: 100%;
     height: 100%;
     display: block;
-    filter: drop-shadow(0 6rpx 6rpx rgba(120, 80, 40, 0.22));
+    /* 光左上→影右下：接触影实短 + 远影虚长（暖棕两族） */
+    filter:
+        drop-shadow(2rpx 4rpx 3rpx rgba(70, 53, 45, 0.28))
+        drop-shadow(5rpx 10rpx 10rpx rgba(120, 78, 36, 0.20));
 }
 .hero-robot--pressed {
     transform: translateY(4rpx) scale(0.94);
 }
 .hero-status-pill {
     position: absolute;
-    left: 422rpx;
-    top: 978rpx;
-    width: 290rpx;
-    height: 58rpx;
-    z-index: 4;
+    right: 36rpx;
+    top: 948rpx;
+    width: auto;
+    min-width: 420rpx;
+    height: 76rpx;
+    padding: 0 26rpx 0 32rpx;
+    z-index: 5;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
     white-space: nowrap;
-    background: #fdf3e6;
+    background: #FFF8EC;
     border-radius: 999rpx;
     box-shadow:
-        0 8rpx 16rpx rgba(150, 105, 55, 0.18),
+        4rpx 8rpx 16rpx rgba(120, 78, 36, 0.18),
         inset 0 0 0 2rpx rgba(255, 255, 255, 0.7);
     transform: rotate(-6deg);
     transform-origin: 50% 50%;
@@ -1874,134 +1903,178 @@ page {
 .hero-status-hit {
     display: flex;
     align-items: center;
-    height: 58rpx;
-    padding: 0 4rpx;
+    height: 76rpx;
+    padding: 0 6rpx;
     box-sizing: border-box;
 }
 .hero-status-hit text,
 .hero-status-sep {
-    font-size: 21rpx;
+    font-size: 26rpx;
     font-weight: 800;
-    color: #4e3019;
+    color: #46352D;
     line-height: 1;
     letter-spacing: 0;
 }
 .hero-status-sep {
-    color: #8a6a4a;
+    color: rgba(70, 53, 45, 0.5);
     padding: 0 2rpx;
 }
 .hero-status-hit--pressed text {
-    color: #b0622f;
+    color: rgba(70, 53, 45, 0.55);
 }
 .hero-status-hit--pressed {
     opacity: 0.7;
 }
 
-/* ---------- 三件 3D 入口：云朵 / 掌机 / 玻璃瓶 ---------- */
+/* ---------- 三件 3D 入口：云朵 / 掌机 / 玻璃瓶 ----------
+   三框等宽等高（200×250）三等分：left 25 / 275 / 525 → 中心 x = 125 / 375 / 625，框顶同一水平线 1024
+   框内：图标底边齐平同一条水平线（y=196）且水平居中；近大远小只保留轻微尺寸差：掌机 1.06× > 云朵 1.0× > 玻璃瓶 0.95×
+   三个标签（云朵黄色贴纸 / 掌机·玻璃瓶描边字）top 204、高 44、垂直居中 → 同一基线 */
 .hero-entry {
     position: absolute;
+    top: 1024rpx;
+    width: 200rpx;
+    height: 250rpx;
     z-index: 4;
 }
 .hero-entry--cloud {
-    left: 42rpx;
-    top: 1036rpx;
-    width: 268rpx;
-    height: 256rpx;
+    left: 25rpx;
 }
 .hero-entry--console {
-    left: 300rpx;
-    top: 1068rpx;
-    width: 224rpx;
-    height: 284rpx;
+    left: 275rpx;
 }
 .hero-entry--bottle {
-    left: 540rpx;
-    top: 1062rpx;
-    width: 200rpx;
-    height: 232rpx;
+    left: 525rpx;
 }
-.hero-entry-art {
+/* 内层悬浮包装：只动这一层（不动 .hero-entry / .hero-layer），错峰轻微漂浮 ±4~8rpx，3.6 / 4.0 / 4.4s */
+.hero-entry-float {
     position: absolute;
-    display: block;
-    transition: transform 0.14s ease, filter 0.14s ease;
+    transition: transform 0.14s ease;
 }
-/* 近大远小三层景深（都在各自 .hero-entry 热区内调，标签/角标随动）：
-   - 云朵（左侧中景）：1.0×，略靠上，投影拉长更虚（飘在半空）
-   - 掌机（C 位前景）：1.12×，稍靠下，投影更实更短
-   - 玻璃瓶（右侧远景）：0.92×，稍靠上
-   统一暖棕双层 drop-shadow（顺着透明 PNG 真实轮廓，避免脏灰） */
-.hero-entry-art--cloud {
-    left: 26rpx;
-    top: 10rpx;
+.hero-entry-float--cloud {
+    left: 17rpx;
+    top: 34rpx;
     width: 166rpx;
     height: 162rpx;
+    animation: entryFloatCloud 3.6s ease-in-out 0s infinite;
+}
+.hero-entry-float--console {
+    left: 12.5rpx;
+    top: 1rpx;
+    width: 175rpx;
+    height: 195rpx;
+    animation: entryFloatConsole 4s ease-in-out -1.3s infinite;
+}
+.hero-entry-float--bottle {
+    left: 37.5rpx;
+    top: 47rpx;
+    width: 125rpx;
+    height: 149rpx;
+    animation: entryFloatBottle 4.4s ease-in-out -2.7s infinite;
+}
+@keyframes entryFloatCloud {
+    0%,
+    100% {
+        transform: translateY(2rpx);
+    }
+    50% {
+        transform: translateY(-6rpx);
+    }
+}
+@keyframes entryFloatConsole {
+    0%,
+    100% {
+        transform: translateY(2rpx);
+    }
+    50% {
+        transform: translateY(-4rpx);
+    }
+}
+@keyframes entryFloatBottle {
+    0%,
+    100% {
+        transform: translateY(2rpx);
+    }
+    50% {
+        transform: translateY(-5rpx);
+    }
+}
+/* 叶子图标：drop-shadow 只在这层（顺着透明 PNG 真实轮廓）；光左上→影右下，接触影实短 + 远影虚长 */
+.hero-entry-art {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.14s ease, filter 0.14s ease;
+}
+.hero-entry-art--cloud {
     filter:
-        drop-shadow(0rpx 18rpx 14rpx rgba(120, 78, 36, 0.15))
-        drop-shadow(0rpx 36rpx 32rpx rgba(120, 78, 36, 0.10));
+        drop-shadow(2rpx 8rpx 6rpx rgba(70, 53, 45, 0.20))
+        drop-shadow(6rpx 26rpx 26rpx rgba(120, 78, 36, 0.14));
 }
 .hero-entry-art--console {
-    left: 27rpx;
-    top: 42rpx;
-    width: 185rpx;
-    height: 206rpx;
     filter:
-        drop-shadow(0rpx 10rpx 8rpx rgba(120, 78, 36, 0.22))
-        drop-shadow(0rpx 18rpx 16rpx rgba(120, 78, 36, 0.12));
+        drop-shadow(3rpx 6rpx 4rpx rgba(70, 53, 45, 0.30))
+        drop-shadow(5rpx 14rpx 12rpx rgba(120, 78, 36, 0.18));
 }
 .hero-entry-art--bottle {
-    left: 22rpx;
-    top: 6rpx;
-    width: 121rpx;
-    height: 144rpx;
     filter:
-        drop-shadow(0rpx 14rpx 12rpx rgba(120, 78, 36, 0.16))
-        drop-shadow(0rpx 28rpx 28rpx rgba(120, 78, 36, 0.10));
+        drop-shadow(2rpx 6rpx 4rpx rgba(70, 53, 45, 0.24))
+        drop-shadow(5rpx 18rpx 18rpx rgba(120, 78, 36, 0.15));
 }
-/* 按压反馈（hover-class 加在 .hero-entry 上，只动内部叶子，不碰容器定位；保留双层暖棕影） */
+/* 按压反馈（hover-class 加在 .hero-entry 上，只动内部叶子，不碰容器定位；按压态仍为暖棕两族接触影 + 远影） */
+.hero-entry--pressed .hero-entry-float {
+    animation-play-state: paused;
+}
 .hero-entry--pressed .hero-entry-art {
     transform: translateY(8rpx) scale(0.955);
     filter:
         brightness(0.96)
-        drop-shadow(0rpx 6rpx 6rpx rgba(120, 78, 36, 0.2))
-        drop-shadow(0rpx 12rpx 12rpx rgba(120, 78, 36, 0.12));
+        drop-shadow(2rpx 4rpx 4rpx rgba(70, 53, 45, 0.26))
+        drop-shadow(4rpx 10rpx 10rpx rgba(120, 78, 36, 0.16));
 }
 .hero-entry--pressed .hero-entry-tag,
 .hero-entry--pressed .hero-entry-label {
     transform: rotate(-7deg) translateY(4rpx) scale(0.97);
 }
-/* 云朵贴纸标签「今天 · 天气｜连续 N 天」 */
+/* 云朵贴纸标签「今天 · 天气｜连续 N 天」（黄贴纸 = 主色 #F6C95D） */
 .hero-entry-tag {
     position: absolute;
-    left: -6rpx;
-    top: 180rpx;
-    width: 270rpx;
-    height: 52rpx;
+    left: -19rpx;
+    top: 204rpx;
+    width: 246rpx;
+    height: 44rpx;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #fbd898;
+    background: #F6C95D;
     border-radius: 14rpx;
-    border: 2rpx solid #e8b55c;
+    border: 2rpx solid #D9A63C;
     box-shadow:
-        0 4rpx 0 rgba(190, 130, 50, 0.25),
-        0 8rpx 12rpx rgba(160, 110, 50, 0.18);
+        2rpx 4rpx 0 rgba(70, 53, 45, 0.20),
+        4rpx 8rpx 12rpx rgba(120, 78, 36, 0.16);
     transform: rotate(-7deg);
     transform-origin: 50% 50%;
     white-space: nowrap;
     transition: transform 0.14s ease;
 }
 .hero-entry-tag text {
-    font-size: 23rpx;
+    font-size: 22rpx;
     font-weight: 800;
-    color: #4e3019;
+    color: #46352D;
     line-height: 1;
     letter-spacing: 0;
 }
-/* 掌机 / 玻璃瓶下方深棕粗描边字 */
+/* 掌机 / 玻璃瓶下方可可棕粗描边字（与云朵贴纸同一基线：同 top 204 / 同高 44 垂直居中） */
 .hero-entry-label {
     position: absolute;
+    left: 0;
+    top: 204rpx;
+    width: 200rpx;
+    height: 44rpx;
     display: flex;
+    align-items: center;
     justify-content: center;
     white-space: nowrap;
     transform: rotate(-6deg);
@@ -2011,46 +2084,36 @@ page {
 .hero-entry-label text {
     font-size: 30rpx;
     font-weight: 900;
-    color: #3d2a1f;
-    line-height: 1.1;
+    color: #46352D;
+    line-height: 1;
     letter-spacing: 1rpx;
     text-shadow:
-        3rpx 0 0 #fbebd2,
-        -3rpx 0 0 #fbebd2,
-        0 3rpx 0 #fbebd2,
-        0 -3rpx 0 #fbebd2,
-        2rpx 2rpx 0 #fbebd2,
-        -2rpx -2rpx 0 #fbebd2,
-        2rpx -2rpx 0 #fbebd2,
-        -2rpx 2rpx 0 #fbebd2;
+        3rpx 0 0 #FFF2DF,
+        -3rpx 0 0 #FFF2DF,
+        0 3rpx 0 #FFF2DF,
+        0 -3rpx 0 #FFF2DF,
+        2rpx 2rpx 0 #FFF2DF,
+        -2rpx -2rpx 0 #FFF2DF,
+        2rpx -2rpx 0 #FFF2DF,
+        -2rpx 2rpx 0 #FFF2DF;
 }
-.hero-entry-label--console {
-    left: -23rpx;
-    top: 240rpx;
-    width: 224rpx;
-}
-.hero-entry-label--bottle {
-    left: -38rpx;
-    top: 160rpx;
-    width: 200rpx;
-}
-/* 瓶口待办角标 */
+/* 瓶口待办角标（警示红 #FF6659 例外保留；位置仍在玻璃瓶瓶口右上） */
 .hero-entry-due {
     position: absolute;
-    right: 28rpx;
-    top: 2rpx;
+    right: 8rpx;
+    top: 42rpx;
     min-width: 34rpx;
     height: 34rpx;
     padding: 0 8rpx;
     box-sizing: border-box;
     border-radius: 999rpx;
-    background: #ff6659;
+    background: #FF6659;
     color: #fff;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 3rpx solid #fff6ea;
-    box-shadow: 0 4rpx 8rpx rgba(180, 60, 40, 0.3);
+    border: 3rpx solid #FFF2DF;
+    box-shadow: 2rpx 4rpx 8rpx rgba(120, 78, 36, 0.28);
     z-index: 2;
 }
 .hero-entry-due text {
@@ -2058,41 +2121,53 @@ page {
     font-weight: 900;
     line-height: 1;
 }
-/* 选中弹跳：a/b 两套同名不同 keyframes，连续重选也能重播 */
+/* 点击弹性回弹：a/b 两套同名不同 keyframes，连续点击 / 连续重选都能重播（三入口通用） */
 @keyframes moodEntryPopA {
     0% {
-        transform: scale(1);
+        transform: scale(1) rotate(0deg);
     }
-    45% {
-        transform: scale(1.07) rotate(-2deg);
+    35% {
+        transform: scale(1.06) rotate(-1.6deg);
+    }
+    60% {
+        transform: scale(0.97) rotate(0.6deg);
+    }
+    82% {
+        transform: scale(1.015) rotate(0deg);
     }
     100% {
-        transform: scale(1);
+        transform: scale(1) rotate(0deg);
     }
 }
 @keyframes moodEntryPopB {
     0% {
-        transform: scale(1);
+        transform: scale(1) rotate(0deg);
     }
-    45% {
-        transform: scale(1.07) rotate(-2deg);
+    35% {
+        transform: scale(1.06) rotate(-1.6deg);
+    }
+    60% {
+        transform: scale(0.97) rotate(0.6deg);
+    }
+    82% {
+        transform: scale(1.015) rotate(0deg);
     }
     100% {
-        transform: scale(1);
+        transform: scale(1) rotate(0deg);
     }
 }
 .hero-entry--pop-a {
-    animation: moodEntryPopA 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: moodEntryPopA 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .hero-entry--pop-b {
-    animation: moodEntryPopB 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    animation: moodEntryPopB 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ---------- 脚注 ---------- */
 .hero-footnote {
     position: absolute;
     left: 0;
-    top: 1394rpx;
+    top: 1280rpx;
     width: 750rpx;
     z-index: 4;
     display: flex;
@@ -2105,14 +2180,14 @@ page {
 .hero-footnote-meta {
     font-size: 19rpx;
     font-weight: 600;
-    color: #8b7253;
+    color: rgba(70, 53, 45, 0.6);
     letter-spacing: 1rpx;
     line-height: 1.2;
 }
 .hero-footnote-note {
     font-size: 17rpx;
     font-weight: 500;
-    color: #7c6041;
+    color: rgba(70, 53, 45, 0.55);
     letter-spacing: 0.5rpx;
     line-height: 1.3;
 }
@@ -2120,19 +2195,19 @@ page {
 /* ---------- 首屏之下：老功能保留区 ---------- */
 .lower {
     position: relative;
-    padding-top: 8rpx;
+    padding-top: 0;
 }
 
 /* ===== 今日选项（整块 cream 容器 + 黄 pill + 换一批 + 5 格竖分隔线） ===== */
 .section {
-    padding: 30rpx 20rpx 0;
+    padding: 24rpx 20rpx 0;
 }
 .today-options {
     position: relative;
     border-radius: 34rpx;
-    background: #fffdf8;
+    background: #FFFDF8;
     padding: 52rpx 10rpx 18rpx;
-    box-shadow: 0 10rpx 24rpx rgba(150, 110, 50, 0.14);
+    box-shadow: 4rpx 10rpx 24rpx rgba(120, 78, 36, 0.14);
     box-sizing: border-box;
 }
 .today-options-pill {
@@ -2142,12 +2217,12 @@ page {
     display: inline-flex;
     padding: 10rpx 30rpx;
     border-radius: 999rpx;
-    background: #ffd23b;
+    background: #F6C95D;
     font-size: 24rpx;
     font-weight: 900;
     letter-spacing: 2rpx;
-    color: #24201F;
-    box-shadow: 0 6rpx 14rpx rgba(210, 160, 30, 0.34);
+    color: #46352D;
+    box-shadow: 3rpx 6rpx 14rpx rgba(120, 78, 36, 0.26);
 }
 .today-options-swap {
     position: absolute;
@@ -2158,7 +2233,7 @@ page {
     gap: 6rpx;
     font-size: 22rpx;
     font-weight: 600;
-    color: #746e68;
+    color: rgba(70, 53, 45, 0.6);
     letter-spacing: 1rpx;
     padding: 4rpx 6rpx;
 }
@@ -2326,7 +2401,7 @@ page {
 .today-options-divider {
     width: 2rpx;
     margin: 18rpx 0;
-    background: #eee2cf;
+    background: rgba(70, 53, 45, 0.10);
     flex-shrink: 0;
 }
 .today-option {
@@ -2359,7 +2434,7 @@ page {
 .today-option-label {
     font-size: 22rpx;
     font-weight: 700;
-    color: #24201F;
+    color: #46352D;
     letter-spacing: 0;
     line-height: 1.1;
     white-space: nowrap;
@@ -2371,8 +2446,8 @@ page {
     width: 30rpx;
     height: 30rpx;
     border-radius: 50%;
-    background: #FF6659;
-    color: #ffffff;
+    background: #B9DCC1;
+    color: #46352D;
     font-size: 18rpx;
     font-weight: 900;
     display: flex;
@@ -2420,10 +2495,10 @@ page {
     bottom: 36rpx;
     bottom: calc(36rpx + env(safe-area-inset-bottom, 0px) + var(--window-bottom, 0px));
     z-index: 61;
-    background: #fffdf8;
-    border: 3rpx solid #24201F;
+    background: #FFFDF8;
+    border: 3rpx solid #46352D;
     border-radius: 32rpx;
-    box-shadow: 6rpx 6rpx 0 #24201F;
+    box-shadow: 6rpx 6rpx 0 #46352D;
     padding: 20rpx 18rpx 18rpx;
     box-sizing: border-box;
     transform-origin: 50% 100%;
@@ -2463,7 +2538,7 @@ page {
 .mood-zone-title {
     font-size: 22rpx;
     font-weight: 900;
-    color: #24201F;
+    color: #46352D;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
@@ -2472,16 +2547,16 @@ page {
     align-items: center;
     gap: 8rpx;
     padding: 6rpx 14rpx 6rpx 10rpx;
-    border: 2rpx solid #24201F;
+    border: 2rpx solid #46352D;
     border-radius: 999rpx;
     background: #ffffff;
-    box-shadow: 2rpx 2rpx 0 rgba(36, 32, 31, 0.16);
+    box-shadow: 2rpx 2rpx 0 rgba(70, 53, 45, 0.16);
     flex-shrink: 0;
 }
 .hero-next-label {
     font-size: 16rpx;
     font-weight: 700;
-    color: #8a7560;
+    color: rgba(70, 53, 45, 0.6);
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
@@ -2493,7 +2568,7 @@ page {
 .hero-next-name {
     font-size: 20rpx;
     font-weight: 900;
-    color: #24201F;
+    color: #46352D;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
@@ -2502,14 +2577,14 @@ page {
 }
 .hero-next--pressed {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(36, 32, 31, 0.16);
+    box-shadow: 0 0 0 rgba(70, 53, 45, 0.16);
 }
 
 .dock {
     display: flex;
     gap: 6rpx;
     width: 100%;
-    background: #fdf6e9;
+    background: #FFF6E6;
     border-radius: 20rpx;
     padding: 8rpx;
     box-sizing: border-box;
@@ -2524,7 +2599,7 @@ page {
     border: 2rpx solid transparent;
     border-radius: 18rpx;
     background: transparent;
-    color: #24201F;
+    color: #46352D;
     padding: 10rpx 2rpx 8rpx;
     box-sizing: border-box;
     transition: background-color 0.2s ease, transform 0.2s ease;
@@ -2537,8 +2612,8 @@ page {
     transform: translate(1rpx, 1rpx);
 }
 .mood-option--sel {
-    border-color: #24201F;
-    box-shadow: 2rpx 2rpx 0 #24201F;
+    border-color: #46352D;
+    box-shadow: 2rpx 2rpx 0 #46352D;
     transform: translate(-2rpx, -2rpx);
     animation: moodOptionPop 0.28s ease;
 }
@@ -2584,14 +2659,14 @@ page {
 .mood-meta-hint {
     font-size: 20rpx;
     font-weight: 600;
-    color: rgba(36, 32, 31, 0.45);
+    color: rgba(70, 53, 45, 0.45);
     letter-spacing: 2rpx;
 }
 .mood-chip {
-    border: 2rpx solid #24201F;
+    border: 2rpx solid #46352D;
     border-radius: 999rpx;
-    background: #ffffff;
-    color: #24201F;
+    background: #B9DCC1;
+    color: #46352D;
     padding: 8rpx 20rpx;
     font-size: 22rpx;
     font-weight: 700;
@@ -2610,32 +2685,32 @@ page {
     }
 }
 .mood-chip--accent {
-    background: #ffd23b;
-    color: #24201F;
+    background: #F6C95D;
+    color: #46352D;
 }
 .mood-reselect {
     display: inline-flex;
     align-items: center;
     gap: 6rpx;
-    border: 2rpx solid #24201F;
+    border: 2rpx solid #46352D;
     border-radius: 999rpx;
     background: #ffffff;
-    color: #FF6659;
+    color: #46352D;
     padding: 8rpx 18rpx;
     font-size: 20rpx;
     font-weight: 700;
     letter-spacing: 1rpx;
     line-height: 1;
-    box-shadow: 2rpx 2rpx 0 rgba(36, 32, 31, 0.18);
+    box-shadow: 2rpx 2rpx 0 rgba(70, 53, 45, 0.18);
     animation: chipIn 0.25s ease;
 }
 .mood-reselect:active {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(36, 32, 31, 0.18);
+    box-shadow: 0 0 0 rgba(70, 53, 45, 0.18);
 }
 .mood-reselect--pressed {
     transform: translate(1rpx, 1rpx);
-    box-shadow: 0 0 0 rgba(36, 32, 31, 0.18);
+    box-shadow: 0 0 0 rgba(70, 53, 45, 0.18);
     opacity: 0.9;
 }
 .mood-reselect-ico {
@@ -2645,9 +2720,9 @@ page {
 
 /* ===== 好友挑战卡片 ===== */
 .pk-card {
-    margin: 22rpx 20rpx 0;
-    background: #fffdf8;
-    box-shadow: 0 10rpx 22rpx rgba(150, 110, 50, 0.14);
+    margin: 24rpx 20rpx 0;
+    background: #FFFDF8;
+    box-shadow: 4rpx 10rpx 22rpx rgba(120, 78, 36, 0.14);
     padding: 24rpx 28rpx;
     display: flex;
     flex-direction: column;
@@ -2668,7 +2743,7 @@ page {
 }
 .pk-close {
     font-size: 26rpx;
-    color: #8a7560;
+    color: rgba(70, 53, 45, 0.6);
     padding: 4rpx 10rpx;
 }
 .pk-close--pressed {
@@ -2679,11 +2754,11 @@ page {
     font-weight: 700;
     line-height: 1.5;
     margin-top: 6rpx;
-    color: #24201F;
+    color: #46352D;
 }
 .pk-sub {
     font-size: 20rpx;
-    color: #8a7560;
+    color: rgba(70, 53, 45, 0.6);
     letter-spacing: 2rpx;
 }
 .pk-btn {
@@ -2692,7 +2767,7 @@ page {
     display: flex;
     align-items: center;
     gap: 12rpx;
-    border: 3rpx solid #24201F;
+    border: 3rpx solid #46352D;
     background: #FF6659;
     padding: 12rpx 28rpx;
     font-size: 24rpx;
@@ -2710,14 +2785,14 @@ page {
     transform: translate(2rpx, 2rpx);
 }
 .pk-btn-arrow {
-    color: #ffd23b;
+    color: #F6C95D;
 }
 
 /* ===== 六场景宫格 ===== */
 .scene-grid {
     display: flex;
     gap: 8rpx;
-    padding: 22rpx 20rpx 0;
+    padding: 24rpx 20rpx 0;
 }
 .scene-card {
     position: relative;
@@ -2727,24 +2802,24 @@ page {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 3rpx solid #24201F;
+    border: 3rpx solid #46352D;
     border-radius: 14rpx;
     padding: 16rpx 2rpx;
-    box-shadow: 0 3rpx 0 rgba(36, 32, 31, 0.14);
+    box-shadow: 2rpx 3rpx 0 rgba(70, 53, 45, 0.14);
     box-sizing: border-box;
 }
 .scene-card:active {
     transform: translateY(2rpx);
-    box-shadow: 0 1rpx 0 rgba(36, 32, 31, 0.14);
+    box-shadow: 1rpx 1rpx 0 rgba(70, 53, 45, 0.14);
 }
 .scene-card--pressed {
     transform: translateY(2rpx);
-    box-shadow: 0 1rpx 0 rgba(36, 32, 31, 0.14);
+    box-shadow: 1rpx 1rpx 0 rgba(70, 53, 45, 0.14);
 }
 .scene-card-name {
     font-size: 26rpx;
     font-weight: 900;
-    color: #24201F;
+    color: #46352D;
     line-height: 1.2;
     white-space: nowrap;
 }
@@ -2787,7 +2862,7 @@ page {
 .tools-row {
     display: flex;
     gap: 16rpx;
-    padding: 22rpx 20rpx 0;
+    padding: 24rpx 20rpx 0;
 }
 .tool {
     flex: 1;
@@ -2795,19 +2870,19 @@ page {
     align-items: center;
     justify-content: center;
     gap: 10rpx;
-    border: 3rpx solid #24201F;
+    border: 3rpx solid #46352D;
     border-radius: 22rpx;
-    background: #fffdf8;
+    background: #FFFDF8;
     padding: 20rpx 0;
-    box-shadow: 0 4rpx 0 rgba(36, 32, 31, 0.12);
+    box-shadow: 2rpx 4rpx 0 rgba(70, 53, 45, 0.12);
 }
 .tool:active {
     transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.12);
+    box-shadow: 1rpx 2rpx 0 rgba(70, 53, 45, 0.12);
 }
 .tool--pressed {
     transform: translateY(2rpx);
-    box-shadow: 0 2rpx 0 rgba(36, 32, 31, 0.12);
+    box-shadow: 1rpx 2rpx 0 rgba(70, 53, 45, 0.12);
 }
 .tool-ico {
     font-size: 28rpx;
@@ -2825,13 +2900,13 @@ page {
 .tool-label {
     font-size: 24rpx;
     font-weight: 900;
-    color: #24201F;
+    color: #46352D;
     letter-spacing: 2rpx;
 }
 .tool-badge {
     font-size: 16rpx;
     font-weight: 900;
-    color: #FF6659;
+    color: #46352D;
     margin-left: 4rpx;
 }
 
@@ -2853,6 +2928,10 @@ page {
     .hero-mascot-anim--poke-b,
     .hero-bubble-anim,
     .hero-start-done,
+    .hero-entry-float,
+    .hero-entry-float--cloud,
+    .hero-entry-float--console,
+    .hero-entry-float--bottle,
     .hero-entry--pop-a,
     .hero-entry--pop-b,
     .mood-chip,
@@ -2870,6 +2949,7 @@ page {
         animation: none !important;
     }
     .hero-mascot-anim,
+    .hero-entry-float,
     .hero-entry-art,
     .hero-entry-tag,
     .hero-entry-label,
