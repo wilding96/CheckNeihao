@@ -8,9 +8,16 @@
              ============================================================ -->
         <view class="hero" :style="heroPadding">
             <view class="hero-coords">
-                <!-- 背景装饰：等距网格地面 + 爆闪 / 四角星 / 彩纸 / 白球（2D，aria-hidden） -->
+                <!-- 背景装饰：透视网格地面 + 地平线高光 + 柔光光晕 + 爆闪 / 四角星 / 彩纸 / 白球（2D，aria-hidden） -->
                 <view class="hero-bg" aria-hidden="true">
-                    <view class="hero-floor"></view>
+                    <!-- 透视网格地面（2D 装饰层，在 .hero-stage 之外）：外层 2D 容器负责 perspective / 雾化遮罩 / 裁边 -->
+                    <view class="bg-floor-stage">
+                        <view class="bg-floor"></view>
+                    </view>
+                    <!-- 地平线高光：网格远端上沿的极淡横向亮带 -->
+                    <view class="bg-horizon"></view>
+                    <!-- 展示框后的柔光光晕（2D 层，衬在 3D 舞台后面） -->
+                    <view class="stage-glow"></view>
                     <view class="deco-burst deco-burst--l">
                         <view class="deco-ray deco-ray--l1"></view>
                         <view class="deco-ray deco-ray--l2"></view>
@@ -678,8 +685,6 @@ function spawnBurst() {
     }, HERO_BURST_MS);
 }
 
-const isCombo = computed(() => tapCount.value >= 5);
-
 function pokeLead() {
     try {
         uni.vibrateShort();
@@ -1191,7 +1196,15 @@ page {
 .nh-page {
     position: relative;
     padding: 0 0 64rpx;
-    background: linear-gradient(180deg, #f2d9ba 0rpx, #f4e2c8 1460rpx, #f7ead6 100%);
+    /* 柔和上下过渡（设计稿 750×1616rpx：#fff6ea → #ffe9c8 约 55% → #f7d9b5），首屏之下再缓缓回到浅奶油 */
+    background: linear-gradient(
+        180deg,
+        #fff6ea 0rpx,
+        #ffe9c8 890rpx,
+        #f7d9b5 1466rpx,
+        #f6e2c6 1900rpx,
+        #f7ead6 100%
+    );
     min-height: 100vh;
     color: #24201F;
     font-family:
@@ -1203,22 +1216,8 @@ page {
 /* ===== Hero 容器：仅负责顶部状态栏留白 + 渐变底；不设 overflow / filter / opacity，避免干扰 3D 舞台 ===== */
 .hero {
     position: relative;
-    background:
-        radial-gradient(
-            52% 22% at 50% 86%,
-            rgba(208, 166, 110, 0.32) 0%,
-            rgba(208, 166, 110, 0) 100%
-        ),
-        linear-gradient(
-        180deg,
-        #fae4c9 0%,
-        #fbead1 18%,
-        #fcefd8 42%,
-        #f6e3c5 62%,
-        #f0d9b8 72%,
-        #f6e3c6 88%,
-        #f8e7cf 100%
-    );
+    /* 与 .nh-page 同一组 rpx 色标（首屏内无缝衔接），底部 #f7d9b5 接 .nh-page 1466rpx 之后的回浅段 */
+    background: linear-gradient(180deg, #fff6ea 0rpx, #ffe9c8 890rpx, #f7d9b5 1466rpx);
     box-sizing: border-box;
 }
 /* 设计稿坐标系：以 44pt(88rpx) 状态栏为基准，-88rpx 抵消 .hero 的 statusBar paddingTop */
@@ -1238,30 +1237,82 @@ page {
     z-index: 0;
     pointer-events: none;
 }
-/* 等距网格地面：y≈980rpx 起向下淡入 */
-.hero-floor {
+/* 透视网格地面（替换旧斜菱形平贴网）：2D 装饰层，在 .hero-stage 之外。
+   外层 .bg-floor-stage 是纯 2D 容器：负责 perspective / 雾化遮罩 / 裁边（overflow:hidden），
+   内层 .bg-floor 是正交细线网格平面，绕底边 rotateX(62deg) 放倒成地面 → 近大远小 + 远端被透视压密。 */
+.bg-floor-stage {
     position: absolute;
-    left: -80rpx;
-    right: -80rpx;
-    top: 900rpx;
-    height: 566rpx;
+    left: 0;
+    right: 0;
+    top: 820rpx;
+    height: 646rpx;
+    overflow: hidden;
+    z-index: 0;
+    pointer-events: none;
+    perspective: 600rpx;
+    perspective-origin: 50% 0rpx;
+    /* 屏幕空间雾化：近端（底部中央）实、远端（上）与左右边缘自然淡出，融进奶油背景 */
+    -webkit-mask-image: radial-gradient(ellipse 72% 96% at 50% 100%, #000 42%, transparent 92%);
+    mask-image: radial-gradient(ellipse 72% 96% at 50% 100%, #000 42%, transparent 92%);
+}
+.bg-floor {
+    position: absolute;
+    left: -100%;
+    right: -100%;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+    /* 正交细线网格（暖棕低透明度，隐约看出地面透视即可，不抢 3D 道具） */
     background-image:
-        repeating-linear-gradient(
-            62deg,
-            rgba(190, 146, 94, 0.38) 0,
-            rgba(190, 146, 94, 0.38) 2rpx,
-            transparent 2rpx,
-            transparent 128rpx
-        ),
-        repeating-linear-gradient(
-            -62deg,
-            rgba(190, 146, 94, 0.38) 0,
-            rgba(190, 146, 94, 0.38) 2rpx,
-            transparent 2rpx,
-            transparent 128rpx
-        );
-    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
-    mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+        linear-gradient(to right, rgba(168, 118, 62, 0.14) 2rpx, transparent 2rpx),
+        linear-gradient(to bottom, rgba(168, 118, 62, 0.14) 2rpx, transparent 2rpx);
+    background-size: 72rpx 72rpx;
+    /* 核心：绕底边放倒成透视地面（近大远小）；3D 不可用时退化为平面网格，由外层遮罩淡出 */
+    transform: rotateX(62deg);
+    transform-origin: bottom center;
+    /* 平面内径向雾化：远端（上方）融进背景，不出现硬边 */
+    -webkit-mask-image: radial-gradient(ellipse 65% 85% at 50% 85%, #000 35%, transparent 90%);
+    mask-image: radial-gradient(ellipse 65% 85% at 50% 85%, #000 35%, transparent 90%);
+}
+/* mask 完全不支持时退化为不渲染网格地面（避免露出硬边矩形） */
+@supports not ((-webkit-mask-image: radial-gradient(#000, transparent)) or (mask-image: radial-gradient(#000, transparent))) {
+    .bg-floor-stage {
+        display: none;
+    }
+}
+/* 地平线高光：网格远端上沿的极淡横向亮带（微缩摄影棚打光板） */
+.bg-horizon {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 930rpx;
+    height: 170rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(
+        ellipse 68% 100% at 50% 55%,
+        rgba(255, 250, 240, 0.8) 0%,
+        rgba(255, 243, 222, 0.34) 44%,
+        rgba(255, 238, 210, 0) 78%
+    );
+}
+/* 展示框后的柔光光晕（2D 层，衬在 3D 舞台后面）：让黄框浮起来，拉开前中后景 */
+.stage-glow {
+    position: absolute;
+    top: 16%;
+    left: 50%;
+    width: 680rpx;
+    height: 680rpx;
+    transform: translateX(-50%);
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(
+        circle,
+        rgba(255, 255, 255, 0.72) 0%,
+        rgba(255, 232, 185, 0.35) 45%,
+        transparent 72%
+    );
+    filter: blur(20rpx);
 }
 /* 四角星 */
 .deco-star {
@@ -1437,13 +1488,14 @@ page {
     filter: drop-shadow(4rpx 10rpx 10rpx rgba(120, 72, 24, 0.26));
 }
 
-/* 层 2：粉仓鼠（translateZ 正值浮出；下沿按托盘开口斜线裁切；点本体戳一戳） */
+/* 层 2：粉仓鼠（translateZ 正值浮出；放大 1.18× 并上移右移做「破框」——右爪压到黄框外沿；
+   下沿仍按托盘开口斜线裁切，polygon 按放大后的坐标重算以贴合同一条开口线；点本体戳一戳） */
 .hero-layer--mascot {
-    left: 159rpx;
-    top: 282rpx;
-    width: 392rpx;
-    height: 387rpx;
-    transform: translateY(2rpx) scale(0.99);
+    left: 140rpx;
+    top: 222rpx;
+    width: 462rpx;
+    height: 456rpx;
+    transform: translateY(2rpx);
     transform: translate3d(0, 0, 24rpx) rotateX(2deg) rotateY(3deg);
 }
 .hero-mascot-anim {
@@ -1456,12 +1508,14 @@ page {
 .hero-mascot-clip {
     width: 100%;
     height: 100%;
-    clip-path: polygon(0 0, 100% 0, 100% 77.5%, 0 87.8%);}
+    clip-path: polygon(0 0, 100% 0, 100% 77.8%, 0 88.1%);
+}
 .hero-mascot-img {
     width: 100%;
     height: 100%;
     display: block;
-    filter: drop-shadow(2rpx 8rpx 8rpx rgba(110, 55, 35, 0.22));
+    /* 破框后的右下暖棕投影（顺着透明 PNG 真实轮廓） */
+    filter: drop-shadow(12rpx 18rpx 16rpx rgba(130, 82, 20, 0.28));
 }
 /* 按下反馈（hover-class 加在 .hero-mascot-anim 上） */
 .hero-mascot--pressed {
@@ -1601,7 +1655,10 @@ page {
     width: 100%;
     height: 100%;
     display: block;
-    filter: drop-shadow(4rpx 16rpx 10rpx rgba(70, 40, 10, 0.38));
+    /* 加厚按键底座感：先 0 模糊下移 6rpx 做实体暗边，再叠大投影（3D 变换仍只在 .hero-layer--cta 上，不重复加） */
+    filter:
+        drop-shadow(0rpx 6rpx 0 rgba(80, 48, 12, 0.32))
+        drop-shadow(0rpx 18rpx 14rpx rgba(80, 48, 12, 0.36));
 }
 .hero-start--pressed {
     transform: translateY(4rpx) scale(0.985);
@@ -1622,7 +1679,9 @@ page {
     box-shadow:
         inset 0 4rpx 0 rgba(255, 255, 255, 0.14),
         inset 0 -8rpx 0 rgba(0, 0, 0, 0.18),
-        0 0 0 2rpx #b97f1e;
+        0 0 0 2rpx #b97f1e,
+        0 6rpx 0 rgba(58, 34, 12, 0.6),
+        0 18rpx 14rpx rgba(80, 48, 12, 0.35);
     animation: heroStartDoneIn 0.26s ease;
 }
 .hero-start-done-text {
@@ -1706,8 +1765,8 @@ page {
 /* ---------- 12 连击「囤粮爆仓」粒子层：独立于带 drop-shadow 的仓鼠层，位置对齐仓鼠中心 ---------- */
 .hero-burst-layer {
     position: absolute;
-    left: 164rpx;
-    top: 450rpx;
+    left: 181rpx;
+    top: 440rpx;
     width: 380rpx;
     height: 380rpx;
     z-index: 6;
@@ -1866,31 +1925,45 @@ page {
     display: block;
     transition: transform 0.14s ease, filter 0.14s ease;
 }
+/* 近大远小三层景深（都在各自 .hero-entry 热区内调，标签/角标随动）：
+   - 云朵（左侧中景）：1.0×，略靠上，投影拉长更虚（飘在半空）
+   - 掌机（C 位前景）：1.12×，稍靠下，投影更实更短
+   - 玻璃瓶（右侧远景）：0.92×，稍靠上
+   统一暖棕双层 drop-shadow（顺着透明 PNG 真实轮廓，避免脏灰） */
 .hero-entry-art--cloud {
     left: 26rpx;
-    top: 20rpx;
+    top: 10rpx;
     width: 166rpx;
     height: 162rpx;
-    filter: drop-shadow(0 12rpx 10rpx rgba(120, 95, 70, 0.2));
+    filter:
+        drop-shadow(0rpx 18rpx 14rpx rgba(120, 78, 36, 0.15))
+        drop-shadow(0rpx 36rpx 32rpx rgba(120, 78, 36, 0.10));
 }
 .hero-entry-art--console {
-    left: 37rpx;
-    top: 37rpx;
-    width: 165rpx;
-    height: 184rpx;
-    filter: drop-shadow(0 14rpx 10rpx rgba(120, 85, 45, 0.24));
+    left: 27rpx;
+    top: 42rpx;
+    width: 185rpx;
+    height: 206rpx;
+    filter:
+        drop-shadow(0rpx 10rpx 8rpx rgba(120, 78, 36, 0.22))
+        drop-shadow(0rpx 18rpx 16rpx rgba(120, 78, 36, 0.12));
 }
 .hero-entry-art--bottle {
-    left: 17rpx;
-    top: 10rpx;
-    width: 132rpx;
-    height: 157rpx;
-    filter: drop-shadow(0 12rpx 12rpx rgba(120, 95, 70, 0.22));
+    left: 22rpx;
+    top: 6rpx;
+    width: 121rpx;
+    height: 144rpx;
+    filter:
+        drop-shadow(0rpx 14rpx 12rpx rgba(120, 78, 36, 0.16))
+        drop-shadow(0rpx 28rpx 28rpx rgba(120, 78, 36, 0.10));
 }
-/* 按压反馈（hover-class 加在 .hero-entry 上，只动内部叶子，不碰容器定位） */
+/* 按压反馈（hover-class 加在 .hero-entry 上，只动内部叶子，不碰容器定位；保留双层暖棕影） */
 .hero-entry--pressed .hero-entry-art {
     transform: translateY(8rpx) scale(0.955);
-    filter: brightness(0.96) drop-shadow(0 4rpx 4rpx rgba(120, 85, 45, 0.2));
+    filter:
+        brightness(0.96)
+        drop-shadow(0rpx 6rpx 6rpx rgba(120, 78, 36, 0.2))
+        drop-shadow(0rpx 12rpx 12rpx rgba(120, 78, 36, 0.12));
 }
 .hero-entry--pressed .hero-entry-tag,
 .hero-entry--pressed .hero-entry-label {
@@ -1953,19 +2026,19 @@ page {
 }
 .hero-entry-label--console {
     left: -23rpx;
-    top: 224rpx;
+    top: 240rpx;
     width: 224rpx;
 }
 .hero-entry-label--bottle {
     left: -38rpx;
-    top: 176rpx;
+    top: 160rpx;
     width: 200rpx;
 }
 /* 瓶口待办角标 */
 .hero-entry-due {
     position: absolute;
-    right: 14rpx;
-    top: 0;
+    right: 28rpx;
+    top: 2rpx;
     min-width: 34rpx;
     height: 34rpx;
     padding: 0 8rpx;
