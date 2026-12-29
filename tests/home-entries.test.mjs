@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { resolve as resolvePath } from "node:path";
 
 import {
@@ -847,4 +848,118 @@ test("use-analytics 注册 home_entry_click 与 trackHomeEntry", () => {
     assert.match(analytics, /function trackHomeEntry/);
     assert.match(analytics, /track\("home_entry_click", \{ \.\.\.\(data \?\? \{\}\), entry \}\)/);
     assert.match(analytics, /trackHomeEntry,/);
+});
+
+test("item 81 仓鼠肚皮色带：派生 hamster.png 开抖动重导出（只动管线与派生图，不改原素材 / index.vue）", () => {
+    // —— 管线：hamster 条目开 dither（与 tray 同机制），且抖动分支真正被使用 ——
+    const script = read("scripts/process-home3d-assets.mjs");
+    assert.match(
+        script,
+        /\{ out: 'hamster\.png',\s*src: 'Gemini_Generated_Image_be5040b7160d7f02\.png',\s*width: 580,\s*indexed: true,\s*dither: true \}/,
+        "脚本 hamster 条目应开 dither: true（Floyd–Steinberg 抑制 256 色量化色带）",
+    );
+    assert.match(script, /\{ out: 'tray\.png',[^}]*dither: true \}/, "tray 仍保持 dither: true");
+    assert.match(script, /asset\.dither \? quantizeDithered\(resized, palette\) : quantize\(resized, palette\)/);
+    assert.match(script, /function quantizeDithered\(/, "抖动量化实现应保留");
+
+    // —— 派生图本体：580×572、8-bit 索引色（colorType 3）+ PLTE + tRNS、体积受控 ——
+    const file = resolvePath(root, "src/static/home-3d/hamster.png");
+    const buf = readFileSync(file);
+    assert.deepEqual([...buf.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "应为 PNG");
+    const chunks = {};
+    for (let pos = 8; pos < buf.length; ) {
+        const len = buf.readUInt32BE(pos);
+        const type = buf.toString("ascii", pos + 4, pos + 8);
+        chunks[type] = buf.subarray(pos + 8, pos + 8 + len);
+        pos += 12 + len;
+    }
+    const ihdr = chunks.IHDR;
+    assert.ok(ihdr, "缺少 IHDR");
+    assert.equal(ihdr.readUInt32BE(0), 580, "hamster.png 宽应保持 580");
+    assert.equal(ihdr.readUInt32BE(4), 572, "hamster.png 高应保持 572");
+    assert.equal(ihdr[8], 8, "位深 8");
+    assert.equal(ihdr[9], 3, "应为索引色 colorType 3");
+    assert.ok(chunks.PLTE && chunks.tRNS, "索引 PNG 应带 PLTE + tRNS（保留 8-bit 软 alpha 边）");
+    assert.equal(chunks.PLTE.length / 3, 256, "调色板 256 色");
+    assert.ok(buf.length <= 146272, `hamster.png 应 ≤146,272 B（抖动量级），实际 ${buf.length}`);
+    assert.ok(buf.length > 60000, `开抖动后应明显大于未抖动 57,057 B，实际 ${buf.length}（若未变大说明 dither 未生效）`);
+
+    // —— 解码索引像素（与管线写出格式一致：8-bit 索引、每行 filter 0~4） ——
+    const w = 580;
+    const h = 572;
+    const raw = inflateSync(Buffer.concat([chunks.IDAT]));
+    const stride = w;
+    const pix = Buffer.alloc(stride * h);
+    let prev = Buffer.alloc(stride);
+    for (let y = 0; y < h; y += 1) {
+        const ft = raw[y * (stride + 1)];
+        const row = Buffer.from(raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride));
+        for (let i = 0; i < stride; i += 1) {
+            const a = i >= 1 ? row[i - 1] : 0;
+            const b = prev[i];
+            const c = i >= 1 ? prev[i - 1] : 0;
+            let v = row[i];
+            if (ft === 1) v = (v + a) & 255;
+            else if (ft === 2) v = (v + b) & 255;
+            else if (ft === 3) v = (v + ((a + b) >> 1)) & 255;
+            else if (ft === 4) {
+                const pa = Math.abs(b - c);
+                const pb = Math.abs(a - c);
+                const pc = Math.abs(a + b - 2 * c);
+                const pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+                v = (v + pr) & 255;
+            }
+            row[i] = v;
+        }
+        row.copy(pix, y * stride);
+        prev = row;
+    }
+    const pal = chunks.PLTE;
+    const colorOf = (idx) => (pal[idx * 3] << 16) | (pal[idx * 3 + 1] << 8) | pal[idx * 3 + 2];
+
+    // —— 肚皮色带指标：嘴下白肚皮 ROI（x 200–419、y 330–519），逐列统计沿 y 方向的颜色变化次数 ——
+    // 未开抖动（最近邻量化）时平滑渐变被切成硬边色阶：avg ≈ 37、min ≈ 22，肉眼见水平波纹；
+    // 开抖动后误差扩散打散色阶：avg ≈ 79、min ≈ 54，波纹消失。阈值取 avg ≥ 60 / min ≥ 50。
+    const X0 = 200;
+    const X1 = 420;
+    const Y0 = 330;
+    const Y1 = 520;
+    let sum = 0;
+    let min = Infinity;
+    let cols = 0;
+    for (let x = X0; x < X1; x += 1) {
+        let changes = 0;
+        for (let y = Y0 + 1; y < Y1; y += 1) {
+            if (colorOf(pix[(y - 1) * w + x]) !== colorOf(pix[y * w + x])) changes += 1;
+        }
+        sum += changes;
+        cols += 1;
+        if (changes < min) min = changes;
+    }
+    const avg = sum / cols;
+    assert.ok(avg >= 60, `肚皮每列平均颜色变化应 ≥60（无抖动约 37 会出波纹），实际 ${avg.toFixed(1)}`);
+    assert.ok(min >= 50, `肚皮最平滑一列颜色变化应 ≥50（无抖动约 22），实际 ${min}`);
+
+    // —— 红线：修复只在管线与派生图，首页 CSS / 蒙层 / 滤镜不变 ——
+    const home = read("src/pages/home/index.vue");
+    const rule = (sel) => {
+        const escaped = sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const m = home.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]*)\\}`));
+        assert.ok(m, `缺少 ${sel} 规则`);
+        return m[1];
+    };
+    const mascotImg = rule(".hero-mascot-img");
+    assert.match(mascotImg, /drop-shadow\(4rpx 8rpx 6rpx rgba\(70, 53, 45, 0\.26\)\)/, "仓鼠叶子仍只保留两族 drop-shadow");
+    assert.match(mascotImg, /drop-shadow\(12rpx 18rpx 16rpx rgba\(120, 78, 36, 0\.26\)\)/);
+    assert.doesNotMatch(
+        mascotImg,
+        /backdrop-filter|mix-blend-mode|(?<![-\w])mask(?:-image)?\s*:|opacity\s*:|image-rendering|filter:\s*(?!\s*drop-shadow)/,
+        "仓鼠图片不得叠加蒙层 / 混合模式 / 滤镜遮丑",
+    );
+    assert.ok(!/hero-mascot[^{}]*\{[^}]*(?:backdrop-filter|mix-blend-mode|image-rendering)/.test(home), "仓鼠层不得新增渲染覆盖");
+    assert.match(home, /<image class="hero-mascot-img" :src="HOME3D_ART\.hamster" mode="scaleToFill" \/>/, "仓鼠仍直接用派生 hamster.png（scaleToFill），无 Canvas/WebP 二次绘制");
+    const art = read("src/data/home-3d-art.ts");
+    assert.match(art, /import hamster from "@\/static\/home-3d\/hamster\.png"/, "仓鼠位图来源仍是派生的 indexed hamster.png");
+    assert.match(art, /\bhamster,/, "HOME3D_ART 仍导出 hamster");
+    assert.ok(!/createCanvas|toDataURL|\.webp/.test(home), "首页不得走 Canvas / WebP 二次绘制");
 });

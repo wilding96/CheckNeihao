@@ -33,7 +33,8 @@ const BG = [142, 137, 131]; // 源图 alpha=0 区域的暖灰 RGB 残留
 /** 7 张单件：输出名 / 源文件 / 目标宽度（px，约 2x~3x 展示尺寸） */
 const ASSETS = [
     { out: 'tray.png', src: 'Gemini_Generated_Image_be5040b7160d7f02 (1).png', width: 780, indexed: true, dither: true },
-    { out: 'hamster.png', src: 'Gemini_Generated_Image_be5040b7160d7f02.png', width: 580, indexed: true },
+    // 仓鼠有嘴下/白肚皮大面积平滑渐变：开抖动（同 tray）抑制 256 色最近邻量化的色带/波纹
+    { out: 'hamster.png', src: 'Gemini_Generated_Image_be5040b7160d7f02.png', width: 580, indexed: true, dither: true },
     { out: 'start-button.png', src: 'Gemini_Generated_Image_be5040b7160d7f02 (2).png', width: 600, indexed: true },
     { out: 'cloud.png', src: 'Gemini_Generated_Image_be5040b7160d7f02 (3).png', width: 300, indexed: true },
     { out: 'console.png', src: 'Gemini_Generated_Image_be5040b7160d7f02 (4).png', width: 320, indexed: true },
