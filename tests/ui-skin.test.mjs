@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { relative, resolve as resolvePath, sep } from "node:path";
+import {
+    DIST_RAW_MAX,
+    ESTIMATE_TARGET,
+    computeUploadEstimate,
+} from "../scripts/estimate-upload-size.mjs";
 
 const root = resolvePath(import.meta.dirname, "..");
 const read = (rel) => readFileSync(resolvePath(root, rel), "utf8");
@@ -175,7 +180,7 @@ test("GuideTour 目标类名未改", () => {
     }
 });
 
-test("src/static 图片资源清单保持不变", () => {
+test("src/static 图片资源清单保持不变（item 84 已移除 5 张死图：mascot_main/star/back、start_button、start_button_done）", () => {
     const expected = [
         "daily/stamp-high.png",
         "daily/stamp-low.png",
@@ -205,15 +210,10 @@ test("src/static 图片资源清单保持不变", () => {
         "home-art/icon_sun.png",
         "home-art/icon_trophy.png",
         "home-art/icon_weather_bottle.png",
-        "home-art/mascot_back.png",
         "home-art/mascot_cheer.png",
-        "home-art/mascot_main.png",
         "home-art/mascot_peek.png",
-        "home-art/mascot_star.png",
         "home-art/pixel_robot.png",
         "home-art/release-trigger.png",
-        "home-art/start_button.png",
-        "home-art/start_button_done.png",
         "home-art/unlock-master.png",
         "home-art/unlock-mix.png",
         "home-art/unlock-theme.png",
@@ -256,4 +256,132 @@ test("src/static 图片资源清单保持不变", () => {
         return out;
     };
     assert.deepEqual(walk(resolvePath(root, "src/static")).sort(), expected);
+});
+
+test("item 84：死资源（home-mascot.vue + 5 张死图 + START_BUTTON_SRC）已删除且源码零引用", () => {
+    const dead = [
+        "src/components/home-mascot.vue",
+        "src/static/home-art/mascot_main.png",
+        "src/static/home-art/mascot_star.png",
+        "src/static/home-art/mascot_back.png",
+        "src/static/home-art/start_button.png",
+        "src/static/home-art/start_button_done.png",
+    ];
+    for (const rel of dead) {
+        assert.equal(existsSync(resolvePath(root, rel)), false, `${rel} 应已删除`);
+    }
+
+    const art = read("src/data/home-art.ts");
+    assert.doesNotMatch(
+        art,
+        /from ["']@\/static\/home-art\/(mascot_main|mascot_star|mascot_back|start_button)/,
+        "home-art.ts 不应再 import 已删除的静态图",
+    );
+    assert.doesNotMatch(art, /export const START_BUTTON/, "START_BUTTON_SRC / START_BUTTON_DONE_SRC 应已移除");
+    const mascotBlock = art.match(/export const MASCOT[^=]*=\s*\{([\s\S]*?)\};/);
+    assert.ok(mascotBlock, "home-art.ts 应仍导出 MASCOT");
+    assert.deepEqual(
+        mascotBlock[1]
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .map((s) => s.split(":")[0].trim()),
+        ["peek"],
+        "MASCOT 只保留 peek（每日一题诊断屏仍在用）",
+    );
+
+    const exts = [".vue", ".ts", ".js", ".json", ".scss", ".css"];
+    const walkSrc = (dir) => {
+        const out = [];
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const full = resolvePath(dir, entry.name);
+            if (entry.isDirectory()) out.push(...walkSrc(full));
+            else if (exts.includes(entry.name.slice(entry.name.lastIndexOf(".")))) out.push(full);
+        }
+        return out;
+    };
+    const stalePattern = /mascot_main|mascot_star|mascot_back|start_button(?:_done)?\.png|home-mascot/i;
+    for (const file of walkSrc(resolvePath(root, "src"))) {
+        const rel = relative(root, file).split(sep).join("/");
+        const text = readFileSync(file, "utf8");
+        assert.doesNotMatch(text, stalePattern, `${rel} 仍在引用已删除的资源`);
+    }
+});
+
+test("item 84：上传设置强制 minified + ignoreUploadUnusedFiles（manifest / sync 脚本 / dist）", () => {
+    const manifest = JSON.parse(read("src/manifest.json"));
+    const setting = manifest["mp-weixin"].setting;
+    assert.equal(setting.minified, true, "manifest mp-weixin.setting.minified 应为 true");
+    assert.equal(setting.ignoreUploadUnusedFiles, true, "manifest mp-weixin.setting.ignoreUploadUnusedFiles 应为 true");
+    assert.equal(setting.minifyWXSS, true, "manifest mp-weixin.setting.minifyWXSS 应为 true");
+    assert.equal(manifest["mp-weixin"].appid, "wx19bb32dd6dd48aba", "appid 不可改");
+
+    const sync = read("scripts/sync-cloudfunctions.mjs");
+    assert.match(sync, /minified:\s*true/);
+    assert.match(sync, /ignoreUploadUnusedFiles:\s*true/);
+    assert.match(sync, /minifyWXSS:\s*true/);
+    assert.match(sync, /process\.exit\(1\)/, "sync 脚本必须回读断言、失败退出");
+    assert.match(sync, /project\.private\.config\.json/, "sync 脚本需检查私有配置是否覆盖上传设置");
+
+    const distDir = resolvePath(root, "dist/build/mp-weixin");
+    if (existsSync(resolvePath(distDir, "project.config.json"))) {
+        const r = computeUploadEstimate(distDir);
+        assert.deepEqual(r.issues, [], `dist 上传体积自检未通过：${r.issues.join("; ")}`);
+        assert.equal(r.ok, true);
+        assert.equal(r.setting.minified, true);
+        assert.equal(r.setting.ignoreUploadUnusedFiles, true);
+        assert.ok(r.raw <= DIST_RAW_MAX, `dist 原始体积 ${r.raw} B 应 ≤ ${DIST_RAW_MAX} B（1.85 MiB）`);
+        assert.ok(r.estimate <= ESTIMATE_TARGET, `估算编译后 wxpkg_size ${r.estimate} B 应 ≤ ${ESTIMATE_TARGET} B`);
+    }
+});
+
+test("item 84：重压素材生效（7 张 JPG q7 + 6 张 PNG 无损索引版），目标 80/81/82 资产未动", () => {
+    const jpgLimits = {
+        "src/static/erweima.jpg": 30000,
+        "src/static/mood-cards/back.jpg": 110000,
+        "src/static/mood-cards/gallery-stage.jpg": 30000,
+        "src/static/mood-cards/gallery-wall.jpg": 25000,
+        "src/static/mood-cards/front-egg.jpg": 45000,
+        "src/static/mood-cards/front-normal.jpg": 19000,
+        "src/static/home-art/bg-paper-cream.jpg": 4000,
+    };
+    for (const [rel, limit] of Object.entries(jpgLimits)) {
+        const buf = readFileSync(resolvePath(root, rel));
+        assert.equal(buf[0], 0xff, `${rel} 应是 JPEG`);
+        assert.equal(buf[1], 0xd8, `${rel} 应是 JPEG`);
+        assert.ok(buf.length <= limit, `${rel} ${buf.length} B 应 ≤ ${limit} B（ffmpeg -q:v 7 重压后）`);
+    }
+
+    const pngLimits = {
+        "src/static/home-art/icon_locker.png": 1500,
+        "src/static/home-art/icon_popup.png": 1300,
+        "src/static/home-art/icon_weather_bottle.png": 1800,
+        "src/static/release/mech-balloon.png": 900,
+        "src/static/release/mech-bug.png": 1100,
+        "src/static/release/mech-paper.png": 600,
+    };
+    let pngTotal = 0;
+    for (const [rel, limit] of Object.entries(pngLimits)) {
+        const buf = readFileSync(resolvePath(root, rel));
+        assert.equal(buf.readUInt32BE(0), 0x89504e47, `${rel} 应是 PNG`);
+        assert.equal(buf[25], 3, `${rel} 应是无损索引 PNG（colorType 3）`);
+        assert.ok(buf.length <= limit, `${rel} ${buf.length} B 应 ≤ ${limit} B`);
+        pngTotal += buf.length;
+    }
+    assert.ok(pngTotal <= 7000, `6 张索引 PNG 合计 ${pngTotal} B 应 ≤ 7000 B`);
+    assert.ok(existsSync(resolvePath(root, "scripts/optimize-static-pngs.mjs")), "无损索引转换脚本应存在");
+    assert.ok(existsSync(resolvePath(root, "scripts/estimate-upload-size.mjs")), "上传体积自检脚本应存在");
+
+    // item 80/81/82 视觉资产保持原样（不参与本次瘦身）
+    for (const rel of [
+        "src/static/home-3d/hamster.png",
+        "src/static/home-3d/tray.png",
+        "src/static/home-art/mascot_peek.png",
+        "src/static/home-art/mascot_cheer.png",
+        "cloud-assets/home3d-poses/cheer.png",
+        "scripts/process-home3d-poses.mjs",
+        "src/data/home-3d-poses.ts",
+    ]) {
+        assert.ok(statSync(resolvePath(root, rel)).size > 0, `${rel} 应仍在且非空`);
+    }
 });

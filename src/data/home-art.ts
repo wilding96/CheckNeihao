@@ -7,12 +7,8 @@
  * 透明底、边缘干净，供 <image :src> 使用（与现有静态图同一套方式）。
  */
 
-import mascotMain from "@/static/home-art/mascot_main.png";
-import mascotBack from "@/static/home-art/mascot_back.png";
 import mascotPeek from "@/static/home-art/mascot_peek.png";
-import mascotStar from "@/static/home-art/mascot_star.png";
 import wordmark from "@/static/home-art/brand_wordmark.png";
-import startButton from "@/static/home-art/start_button.png";
 import heroMarks from "@/static/home-art/hero_marks.png";
 import robot from "@/static/home-art/pixel_robot.png";
 import iconSun from "@/static/home-art/icon_sun.png";
@@ -25,7 +21,6 @@ import iconFlame from "@/static/home-art/icon_flame.png";
 import mascotCheer from "@/static/home-art/mascot_cheer.png";
 import iconRainbow from "@/static/home-art/icon_rainbow.png";
 import iconRainbowSquare from "@/static/home-art/icon_rainbow_square.png";
-import startButtonDone from "@/static/home-art/start_button_done.png";
 import weatherSunny from "@/static/home-art/weather-sunny.png";
 import weatherBreeze from "@/static/home-art/weather-breeze.png";
 import weatherCloudy from "@/static/home-art/weather-cloudy.png";
@@ -35,22 +30,19 @@ import iconLocker from "@/static/home-art/icon_locker.png";
 import iconWeatherBottle from "@/static/home-art/icon_weather_bottle.png";
 import iconPopup from "@/static/home-art/icon_popup.png";
 
-/** 吉祥物姿态（对应素材包 4 张原图） */
-export type MascotPose = "main" | "back" | "peek" | "star";
+/**
+ * 吉祥物姿态：仅保留仍在使用的 peek（每日一题诊断屏）。
+ * main / back / star 只被已删除的死组件引用，随 item 84 体积瘦身一并移除；
+ * START_BUTTON_SRC / START_BUTTON_DONE_SRC 首页 3D 重做后已无使用者，同样移除。
+ */
+export type MascotPose = "peek";
 
 export const MASCOT: Record<MascotPose, string> = {
-    main: mascotMain,
-    back: mascotBack,
     peek: mascotPeek,
-    star: mascotStar,
 };
 
 /** 品牌词标（黑字 + 白贴纸描边 + 黄色 swoosh/射线） */
 export const WORDMARK_SRC = wordmark;
-/** 「开始实验」黑胶囊按钮（含黄包边 + 右上黄射线） */
-export const START_BUTTON_SRC = startButton;
-/** 已答态「看今日诊断」按钮（1223 P0 切图，430×148，与 START_BUTTON_SRC 同尺寸同盒子） */
-export const START_BUTTON_DONE_SRC = startButtonDone;
 
 /** 情绪天气 5 个选项图标（1223 P0 切图，64×64） */
 export const WEATHER_ICON: Record<"sunny" | "breeze" | "cloudy" | "rain" | "storm", string> = {
